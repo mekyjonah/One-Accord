@@ -28,7 +28,9 @@ export function useSunday(sundayId) {
 import { insert, select } from './db.js';
 // Creates a service day (any weekday) with the service parts from the template.
 export async function createService(date, subtitle = '') {
-  const template = (await select('template_parts')).sort((a, b) => a.position - b.position);
+  // Thanksgiving is only on the first Sunday of the month (Bea, Dec 2026).
+  const firstSunday = Number(date.slice(8, 10)) <= 7;
+  const template = (await select('template_parts')).filter((t) => firstSunday || !/thanksgiving/i.test(t.name)).sort((a, b) => a.position - b.position);
   const [s] = await insert('sundays', { date, subtitle });
   if (template.length) await insert('sunday_parts', template.map((t) => ({ sunday_id: s.id, name: t.name, color: t.color, position: t.position, singer: '', band_key: '', notes: '' })));
   return s;
