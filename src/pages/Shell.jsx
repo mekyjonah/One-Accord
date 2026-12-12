@@ -20,6 +20,8 @@ export default function Shell({ ctx, route, children }) {
   const [year, setYear] = useState(Number((current?.date || today).slice(0, 4)));
   useEffect(() => { if (current) setYear(Number(current.date.slice(0, 4))); }, [current?.id]); // eslint-disable-line
   const yearMonths = months.filter((m) => m.startsWith(String(year)));
+  // Nothing planned in this year yet (e.g. December before the new year): show the next year that has services.
+  useEffect(() => { if (!current && months.length && !yearMonths.length) { const later = months.find((m) => Number(m.slice(0, 4)) > year); if (later) setYear(Number(later.slice(0, 4))); } }, [months.length]); // eslint-disable-line
   const [menuOpen, setMenuOpen] = useState(false);
   useEffect(() => { setMenuOpen(false); }, [route.join('/')]); // eslint-disable-line
 
