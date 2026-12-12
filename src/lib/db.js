@@ -169,7 +169,7 @@ export async function rpc(fn, args) {
     delete local.member_codes[args.p_member];
     const token = uid(); store.set('choir-device', token);
     local.member_sessions = { ...(local.member_sessions || {}), [token]: args.p_member };
-    saveLocal(); return null;
+    saveLocal(); return true;
   }
   if (fn === 'my_member') {
     const id = (local.member_sessions || {})[store.get('choir-device')];

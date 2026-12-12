@@ -73,7 +73,7 @@ export function MemberLogin({ members, onDone, onCancel }) {
   const list = [...members].filter((m) => m.active !== false).sort((a, b) => a.name.localeCompare(b.name));
   const submit = async (e) => {
     e.preventDefault(); setErr(''); setBusy(true);
-    try { await rpc('redeem_member_code', { p_member: sel, p_code: code.trim() }); onDone(sel); }
+    try { const ok = await rpc('redeem_member_code', { p_member: sel, p_code: code.trim() }); if (ok === false) throw new Error('Wrong or expired code'); onDone(sel); }
     catch { setErr('That code doesn’t match your name, or it was already used. Ask the admin for a new code.'); }
     finally { setBusy(false); }
   };

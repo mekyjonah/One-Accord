@@ -538,3 +538,40 @@ grant usage on schema public to anon, authenticated;
 grant select, insert, update, delete on all tables in schema public to authenticated;
 grant usage, select on all sequences in schema public to authenticated;
 grant execute on all functions in schema public to authenticated;
+
+-- Fix (2026-12-12): on Supabase, pgcrypto (crypt, gen_salt) lives in the "extensions" schema.
+-- Without this, making and using sign-in codes fails.
+alter function public.generate_member_code(uuid) set search_path = public, extensions;
+alter function public.redeem_member_code(uuid, text) set search_path = public, extensions;
+alter function public.set_leader_pin(uuid, text) set search_path = public, extensions;
+alter function public.unlock_leader(uuid, text) set search_path = public, extensions;
+-- Sign-in code lock: a wrong try must be counted. Raising an error undid the count,
+-- so the function now answers true (signed in) or false (wrong code) instead.
+drop function if exists public.redeem_member_code(uuid, text);
+create function public.redeem_member_code(p_member uuid, p_code text) returns boolean
+language plpgsql security definer set search_path = public, extensions as $$
+declare c public.member_codes;
+begin
+  select * into c from public.member_codes where member_id = p_member;
+  if not found or c.expires_at <= now() or c.tries >= 5 then return false; end if;
+  if c.code_hash <> crypt(p_code, c.code_hash) then
+    update public.member_codes set tries = tries + 1 where member_id = p_member;
+    return false;
+  end if;
+  delete from public.member_codes where member_id = p_member;            -- one use only
+  insert into public.leader_sessions(session_id, member_id) values (auth.jwt() ->> 'session_id', p_member)
+  on conflict (session_id) do update set member_id = excluded.member_id, created_at = now();
+  return true;
+end $$;
+grant execute on function public.redeem_member_code(uuid, text) to authenticated;
+revoke execute on function public.redeem_member_code(uuid, text) from anon, public;
+-- A new sign-in code starts with 0 wrong tries (before, a locked person stayed locked).
+create or replace function public.generate_member_code(p_member uuid) returns text
+language plpgsql security definer set search_path = public, extensions as $$
+declare code text := lpad((floor(random() * 1000000))::int::text, 6, '0');
+begin
+  if not public.has_perm('members') then raise exception 'Only the admin can make sign-in codes'; end if;
+  insert into public.member_codes(member_id, code_hash, expires_at, tries) values (p_member, crypt(code, gen_salt('bf')), now() + interval '7 days', 0)
+  on conflict (member_id) do update set code_hash = excluded.code_hash, expires_at = excluded.expires_at, tries = 0;
+  return code;
+end $$;
