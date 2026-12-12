@@ -1,5 +1,5 @@
 import { SingerInput } from '../components/LiveInput.jsx';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useRows, useLocal } from '../lib/useData.js';
 import { update, insert, remove } from '../lib/db.js';
 import { dayLabel, todayISO, MONTH_COLORS } from '../lib/dates.js';
@@ -44,6 +44,13 @@ function RosterCards({ ctx, tabs, byPerson }) {
   const { rows: parts } = useRows('sunday_parts', { sunday_id: ids.length ? ids : ['__none__'] }, ['sunday_parts', 'sundays']);
   const { rows: swaps } = useRows('swap_requests', { status: 'pending' });
   const [detail, setDetail] = useState(null);
+  // On opening: if the remembered month has no services, jump to the next month that has some.
+  const jumped = useRef(false);
+  useEffect(() => {
+    if (jumped.current || !sundays) return;
+    jumped.current = true;
+    if (!inMonth.length && nextOnes[0]) { setYear(Number(nextOnes[0].date.slice(0, 4))); setMonth(Number(nextOnes[0].date.slice(5, 7))); }
+  }, [sundays]); // eslint-disable-line react-hooks/exhaustive-deps
   if (!sundays || !parts || !swaps) return <div className="content muted">Loading…</div>;
   const partsOf = (sid) => parts.filter((p) => p.sunday_id === sid).sort((a, b) => a.position - b.position);
   const hasMonth = (m) => sorted.some((s) => s.date.startsWith(`${year}-${String(m).padStart(2, '0')}`));
