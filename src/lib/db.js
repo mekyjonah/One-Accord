@@ -52,8 +52,15 @@ if (DEMO) {
 
 export async function select(table, match = {}) {
   if (supa) {
+    // '__none__' is a stand-in for "nothing yet" (not a real id): ask the database nothing for it.
+    const m = {};
+    for (const [k, v] of Object.entries(match)) {
+      const vv = Array.isArray(v) ? v.filter((x) => x !== '__none__' && x != null) : v;
+      if (vv === '__none__' || vv == null || (Array.isArray(vv) && !vv.length)) return [];
+      m[k] = vv;
+    }
     let q = supa.from(table).select('*');
-    Object.entries(match).forEach(([k, v]) => { q = Array.isArray(v) ? q.in(k, v) : q.eq(k, v); });
+    Object.entries(m).forEach(([k, v]) => { q = Array.isArray(v) ? q.in(k, v) : q.eq(k, v); });
     const { data, error } = await q;
     if (error) throw error;
     return data;
