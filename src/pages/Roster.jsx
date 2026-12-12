@@ -1,0 +1,225 @@
+import { SingerInput } from '../components/LiveInput.jsx';
+import { useState } from 'react';
+import { useRows, useLocal } from '../lib/useData.js';
+import { update, insert, remove } from '../lib/db.js';
+import { dayLabel, todayISO, MONTH_COLORS } from '../lib/dates.js';
+import { createService } from '../lib/sundays.js';
+import { fold } from '../lib/sheet.js';
+import { Plus } from '../components/Icons.jsx';
+import RosterTable from './RosterTable.jsx';
+
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+import { splitNames, isMine } from '../lib/alerts.js';
+import { Down, Up } from '../components/Icons.jsx';
+const short = (n) => n.replace(/ songs$/i, '');
+
+export default function Roster({ ctx }) {
+  const [tab, setTab] = useLocal('choir-roster-tab', 'cards');
+  const tabs = (
+    <div className="seg" role="tablist" aria-label="Roster view">
+      {[['cards', 'Services'], ['person', 'By person'], ['table', 'Table']].map(([id, name]) => (
+        <button key={id} role="tab" aria-selected={tab === id} className={tab === id ? 'on' : ''} onClick={() => setTab(id)}>{name}</button>
+      ))}
+    </div>
+  );
+  if (tab === 'table') return <RosterTable ctx={ctx} tabs={tabs} />;
+  return <RosterCards ctx={ctx} tabs={tabs} byPerson={tab === 'person'} />;
+}
+
+function RosterCards({ ctx, tabs, byPerson }) {
+  const today = todayISO();
+  const [year, setYear] = useLocal('choir-roster-year', Number(today.slice(0, 4)));
+  const [month, setMonth] = useLocal('choir-roster-month', Number(today.slice(5, 7)));
+  const [editing, setEditing] = useState(null);
+  const [openIdRaw, setOpenId] = useLocal('choir-roster-open', '__default__');
+  const openId = openIdRaw === '__default__' ? undefined : openIdRaw;
+  const [newDate, setNewDate] = useState(today);
+  const [newLabel, setNewLabel] = useState('');
+  const { rows: sundays } = useRows('sundays');
+  const key = `${year}-${String(month).padStart(2, '0')}`;
+  const sorted = (sundays || []).filter((s) => s.kind !== 'event' || s.choir_sings !== false).sort((a, b) => a.date.localeCompare(b.date));
+  const inMonth = sorted.filter((s) => s.date.startsWith(key));
+  const nextOnes = sorted.filter((s) => s.date >= today).slice(0, 12);
+  const ids = [...new Set([...inMonth, ...nextOnes].map((s) => s.id))];
+  const { rows: parts } = useRows('sunday_parts', { sunday_id: ids.length ? ids : ['__none__'] }, ['sunday_parts', 'sundays']);
+  const { rows: swaps } = useRows('swap_requests', { status: 'pending' });
+  const [detail, setDetail] = useState(null);
+  if (!sundays || !parts || !swaps) return <div className="content muted">Loading…</div>;
+  const partsOf = (sid) => parts.filter((p) => p.sunday_id === sid).sort((a, b) => a.position - b.position);
+  const hasMonth = (m) => sorted.some((s) => s.date.startsWith(`${year}-${String(m).padStart(2, '0')}`));
+  const myTurns = nextOnes.flatMap((s) => partsOf(s.id).filter((p) => isMine(p.singer, ctx.me)).map((p) => ({ s, p })));
+
+  return (
+    <>
+      <header className="topbar">
+        <div><div className="muted" style={{ fontSize: 13, marginBottom: 4 }}>Who leads which songs</div><h1>Roster</h1></div>
+        <div className="row" style={{ gap: 6 }}>
+          {tabs}
+          <span className="row" style={{ gap: 6, flexWrap: 'nowrap' }}>
+            <button className="btn icon-btn" aria-label="Previous year" onClick={() => setYear(year - 1)}>‹</button>
+            <b style={{ fontSize: 16, minWidth: 48, textAlign: 'center' }}>{year}</b>
+            <button className="btn icon-btn" aria-label="Next year" onClick={() => setYear(year + 1)}>›</button>
+          </span>
+        </div>
+      </header>
+      <nav aria-label="Months" className="monthbar">
+        {MONTHS.map((m, i) => {
+          const on = month === i + 1;
+          return (
+            <button key={m} onClick={() => setMonth(i + 1)} aria-pressed={on} className="btn small" style={on ? { background: 'var(--accent)', borderColor: 'var(--accent)', color: '#fff' } : { color: hasMonth(i + 1) ? 'var(--ink)' : 'var(--faint)' }}>
+              <span className="pip" style={{ background: MONTH_COLORS[i], width: 8, height: 8 }} />{m}
+            </button>
+          );
+        })}
+      </nav>
+      <div className="content" style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
+        {ctx.me && (
+          <div className="card">
+            <b>Your next turns, {ctx.me.name}</b>
+            {!myTurns.length && <div className="muted" style={{ fontSize: 14, marginTop: 6 }}>You’re not leading any songs in the coming services.</div>}
+            <div className="row" style={{ marginTop: myTurns.length ? 10 : 0 }}>
+              {myTurns.map(({ s, p }) => <a key={p.id} href={'#/sunday/' + s.id} className="btn small" style={{ borderColor: p.color, color: p.color }}>{dayLabel(s.date)} · {short(p.name)}</a>)}
+            </div>
+          </div>
+        )}
+        {!inMonth.length && <div className="card muted">No services planned in this month yet.</div>}
+
+        {!byPerson && (
+          <div className="card" style={{ padding: 6, maxWidth: 760 }}>
+            {inMonth.map((s) => {
+              const ps = partsOf(s.id);
+              const filled = ps.filter((p) => (p.singer || '').trim());
+              const open = ps.filter((p) => !(p.singer || '').trim());
+              const isEditing = editing === s.id;
+              const defaultOpen = (inMonth.find((x) => x.date >= today) || inMonth[0])?.id;
+              const expanded = (openId === undefined ? defaultOpen : openId) === s.id;
+              const mineHere = ps.some((p) => isMine(p.singer, ctx.me));
+              const counts = {}; ps.forEach((p) => splitNames(p.singer).forEach((n) => { counts[n] = (counts[n] || 0) + 1; }));
+              const twice = Object.entries(counts).filter(([, c]) => c > 1).map(([n]) => ctx.members.find((m) => fold(m.name) === n)?.name || n);
+              return (
+                <section key={s.id} style={{ borderBottom: '1px solid var(--line2)', opacity: s.date < today ? 0.7 : 1 }}>
+                  <button onClick={() => { setOpenId(expanded ? null : s.id); setEditing(null); }} aria-expanded={expanded} className="row" style={{ width: '100%', justifyContent: 'space-between', border: 0, background: expanded ? '#FAF7F3' : 'transparent', borderRadius: 10, padding: '14px 14px', textAlign: 'left', flexWrap: 'nowrap' }}>
+                    <span>
+                      <span style={{ fontWeight: 700, fontSize: 16 }}>{dayLabel(s.date)}{s.kind === 'event' && <span style={{ color: 'var(--accent)', fontSize: 14 }}> · ★ {s.title}</span>}</span>
+                      {s.subtitle && <span style={{ color: 'var(--accent)', fontSize: 14 }}> · {s.subtitle}</span>}
+                    </span>
+                    <span className="row" style={{ gap: 10, flexWrap: 'nowrap' }}>
+                      {mineHere && <span className="badge" style={{ background: 'var(--accent-soft)', color: 'var(--accent)' }}>You</span>}
+                      {ctx.can('roster') && !!twice.length && <span className="badge" style={{ background: '#FBEAEA', color: '#7A1D20' }}>Planned twice</span>}
+                      <span className="muted" style={{ fontSize: 13 }}>{filled.length} of {ps.length}</span>
+                      {expanded ? <Up width={16} /> : <Down width={16} />}
+                    </span>
+                  </button>
+                  {expanded && (
+                  <div style={{ padding: '4px 14px 16px' }}>
+                  {ctx.can('roster') && !!twice.length && <div style={{ fontSize: 14, color: '#7A1D20', background: '#FBEAEA', borderRadius: 8, padding: '8px 10px', marginBottom: 8 }}>{twice.join(', ')} {twice.length === 1 ? 'is' : 'are'} planned twice in this service.</div>}
+                  <div className="row" style={{ justifyContent: 'space-between', marginBottom: 6 }}>
+                    <a href={'#/sunday/' + s.id} className="btn ghost small">Open song list</a>
+                    {ctx.can('roster') && <button className={'btn small' + (isEditing ? ' primary' : '')} onClick={() => setEditing(isEditing ? null : s.id)}>{isEditing ? 'Done' : 'Edit'}</button>}
+                  </div>
+                  {isEditing ? (
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+                      {ps.map((p, i) => (
+                        <label key={p.id} className="row" style={{ gap: 10, fontSize: 14, padding: '4px 6px', borderRadius: 8, background: i % 2 ? '#F2EFEB' : '#fff' }}>
+                          <span style={{ width: 120, color: p.color, fontWeight: 600, display: 'flex', alignItems: 'center', gap: 8 }}><span className="dot" style={{ background: p.color }} />{short(p.name)}</span>
+                          <SingerInput part={p} members={ctx.members} style={{ flex: 1, minHeight: 38, padding: '6px 10px', fontSize: 14 }} placeholder="Name" />
+                        </label>
+                      ))}
+                    </div>
+                  ) : (
+                    <>
+                      {filled.map((p, i) => {
+                        const mine = isMine(p.singer, ctx.me);
+                        const pend = s.date >= today ? swaps.filter((w) => w.part_id === p.id) : []; // after the day, unanswered requests expire
+                        const canCancel = pend.some((w) => (ctx.me && fold(w.from_name) === fold(ctx.me.name)) || ctx.can('roster'));
+                        const actionable = (mine && s.date >= today) || canCancel;
+                        const showing = detail === p.id;
+                        const pendTo = pend.map((w) => ctx.members.find((m) => m.id === w.to_member_id)?.name || '?');
+                        return (
+                          <div key={p.id} style={{ borderRadius: 8, background: i % 2 ? '#F2EFEB' : '#fff' }}>
+                            <button onClick={() => actionable && setDetail(showing ? null : p.id)} aria-expanded={actionable ? showing : undefined}
+                              style={{ width: '100%', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10, border: 0, background: 'transparent', padding: '8px 8px', fontSize: 15, textAlign: 'left', cursor: actionable ? 'pointer' : 'default' }}>
+                              <span style={{ display: 'flex', alignItems: 'center', gap: 8, color: p.color, fontWeight: 600 }}><span className="dot" style={{ background: p.color }} />{short(p.name)}</span>
+                              <span style={{ textAlign: 'right', display: 'flex', alignItems: 'center', gap: 6 }}>
+                                {pend.length
+                                  ? <span style={{ color: '#A3262A', fontWeight: 600 }}>{p.singer} → {pendTo.join(', ')} <span style={{ fontSize: 12, fontWeight: 500 }}>(pending)</span></span>
+                                  : <span style={{ fontWeight: mine ? 700 : 500 }}>{p.singer}</span>}
+                                {mine && !pend.length && <span className="badge" style={{ background: 'var(--accent-soft)', color: 'var(--accent)' }}>You</span>}
+                                {actionable && (showing ? <Up width={14} /> : <Down width={14} />)}
+                              </span>
+                            </button>
+                            {showing && (
+                              <div style={{ padding: '0 8px 10px' }}>
+                                {pend.map((w, j) => (
+                                  <div key={w.id} className="row" style={{ justifyContent: 'space-between', fontSize: 13, color: '#A3262A' }}>
+                                    <span>Waiting for {pendTo[j]} to accept.</span>
+                                    {canCancel && <button className="btn ghost small danger" onClick={() => remove('swap_requests', w.id)}>Cancel request</button>}
+                                  </div>
+                                ))}
+                                {mine && !pend.length && s.date >= today && (
+                                  <div className="row">
+                                    <select className="input" style={{ flex: 1, minHeight: 38, fontSize: 14 }} defaultValue="" aria-label="Ask someone to take over" onChange={async (e) => { if (!e.target.value) return; await insert('swap_requests', { part_id: p.id, from_name: ctx.me.name, to_member_id: e.target.value, status: 'pending' }); setDetail(null); }}>
+                                      <option value="">Ask someone to take over…</option>
+                                      {ctx.members.filter((m) => m.id !== ctx.me.id && m.active !== false).map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}
+                                    </select>
+                                  </div>
+                                )}
+                              </div>
+                            )}
+                          </div>
+                        );
+                      })}
+                      {!filled.length && <div className="muted" style={{ fontSize: 14, padding: '4px 8px' }}>Nobody planned yet</div>}
+                      {!!open.length && !!filled.length && <div style={{ fontSize: 13, color: 'var(--faint)', padding: '8px 8px 0', borderTop: '1px solid var(--line2)', marginTop: 6 }}>Still open: {open.map((p) => short(p.name)).join(', ')}</div>}
+                    </>
+                  )}
+                  </div>
+                  )}
+                </section>
+              );
+            })}
+          </div>
+        )}
+
+        {byPerson && <ByPerson ctx={ctx} services={inMonth} partsOf={partsOf} />}
+
+        {ctx.can('services') && !byPerson && (
+          <div className="card row">
+            <b style={{ fontSize: 14 }}>Add a service day</b>
+            <input type="date" className="input" style={{ width: 180 }} value={newDate} onChange={(e) => setNewDate(e.target.value)} aria-label="Date" />
+            <input className="input" style={{ width: 220 }} placeholder="Name, e.g. Good Friday" value={newLabel} onChange={(e) => setNewLabel(e.target.value)} aria-label="Name of the service" />
+            <button className="btn primary small" onClick={async () => { if (sorted.some((s) => s.date === newDate)) return; await createService(newDate, newLabel); setNewLabel(''); setYear(Number(newDate.slice(0, 4))); setMonth(Number(newDate.slice(5, 7))); }}><Plus width={16} />Add</button>
+          </div>
+        )}
+        <datalist id="member-names">{ctx.members.map((m) => <option key={m.id} value={m.name} />)}</datalist>
+      </div>
+    </>
+  );
+}
+
+function ByPerson({ ctx, services, partsOf }) {
+  const turns = (name) => services.flatMap((s) => partsOf(s.id).filter((p) => splitNames(p.singer).includes(fold(name))).map((p) => ({ s, p })));
+  const active = ctx.members.filter((m) => m.active !== false).sort((a, b) => a.name.localeCompare(b.name));
+  const withTurns = active.map((m) => ({ m, t: turns(m.name) })).sort((a, b) => b.t.length - a.t.length);
+  const free = withTurns.filter((x) => !x.t.length);
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(280px, 1fr))', gap: 12 }}>
+        {withTurns.filter((x) => x.t.length).map(({ m, t }) => (
+          <section key={m.id} className="card" style={ctx.me?.id === m.id ? { borderColor: '#D9C6D9', background: '#FDFBFD' } : null}>
+            <div className="row" style={{ justifyContent: 'space-between', marginBottom: 8 }}>
+              <b>{m.name}</b><span className="muted" style={{ fontSize: 13 }}>{t.length} {t.length === 1 ? 'time' : 'times'}</span>
+            </div>
+            {t.map(({ s, p }, i) => (
+              <a key={p.id} href={'#/sunday/' + s.id} className="row" style={{ justifyContent: 'space-between', padding: '6px 8px', borderRadius: 6, background: i % 2 ? '#F2EFEB' : '#fff', fontSize: 14, textDecoration: 'none', color: 'var(--ink)' }}>
+                <span>{dayLabel(s.date)}</span><span style={{ color: p.color, fontWeight: 600 }}>{short(p.name)}</span>
+              </a>
+            ))}
+          </section>
+        ))}
+      </div>
+      {!!free.length && <div className="card" style={{ fontSize: 14 }}><b>Not leading this month: </b><span className="muted">{free.map((x) => x.m.name).join(', ')}</span></div>}
+      {!active.length && <div className="card muted">Add members under Admin › Members to see this view.</div>}
+    </div>
+  );
+}

@@ -1,0 +1,384 @@
+import { useState } from 'react';
+import { useRows, go } from '../lib/useData.js';
+import { insert, update, remove, select, changeOwnPassword, DEMO, rpc, restoreBackup } from '../lib/db.js';
+import { PERMS } from '../lib/perms.js';
+import { longLabel, nextSundayISO, addDays, todayISO } from '../lib/dates.js';
+import { splitImport, fold, firstTwoLines } from '../lib/sheet.js';
+import { Plus } from '../components/Icons.jsx';
+import { useAlerts } from '../lib/alerts.js';
+import { dayLabel } from '../lib/dates.js';
+
+const TABS = [['alerts', 'Attention', 'roster'], ['sundays', 'Services', 'services'], ['members', 'Members', 'members'], ['leaders', 'Leaders', 'admin'], ['template', 'Service parts', 'admin'], ['pending', 'New songs', 'songs'], ['import', 'Import songs', 'songs'], ['settings', 'Passwords', 'admin'], ['backup', 'Backup', 'admin']];
+
+export default function Admin({ ctx, tab: wanted }) {
+  const tabs = TABS.filter(([, , need]) => (need === 'admin' ? ctx.admin : ctx.can(need)));
+  const tab = tabs.some((t) => t[0] === wanted) ? wanted : tabs[0]?.[0];
+  return (
+    <>
+      <header className="topbar">
+        <div><div className="muted" style={{ fontSize: 13, marginBottom: 4 }}>{ctx.admin ? 'Only you can see this' : `Leader: ${ctx.me?.name}`}</div><h1>{ctx.admin ? 'Admin' : 'Leader tools'}</h1></div>
+        <div className="seg" role="tablist">{tabs.map(([id, name]) => <button key={id} role="tab" aria-selected={tab === id} className={tab === id ? 'on' : ''} onClick={() => go('admin/' + id)}>{name}</button>)}</div>
+      </header>
+      <div className="content">
+        {tab === 'alerts' && <Alerts ctx={ctx} />}
+        {tab === 'sundays' && <Sundays />}
+        {tab === 'members' && <Members ctx={ctx} />}
+        {tab === 'leaders' && <Leaders />}
+        {tab === 'template' && <Template />}
+        {tab === 'pending' && <Pending />}
+        {tab === 'import' && <Import />}
+        {tab === 'settings' && <Settings ctx={ctx} />}
+        {tab === 'backup' && <Backup />}
+      </div>
+    </>
+  );
+}
+
+import { createService } from '../lib/sundays.js';
+
+function Sundays() {
+  const { rows: sundays } = useRows('sundays');
+  const { rows: template } = useRows('template_parts');
+  const [date, setDate] = useState(nextSundayISO());
+  const [label, setLabel] = useState('');
+  const [msg, setMsg] = useState('');
+  const thisYear = Number(todayISO().slice(0, 4));
+  const [newYear, setNewYear] = useState(thisYear + 1);
+  const [showYear, setShowYear] = useState(thisYear);
+  if (!sundays || !template) return <p className="muted">Loading…</p>;
+  const have = new Set(sundays.map((s) => s.date));
+  const add = async (d) => { if (have.has(d)) { setMsg('That Sunday already exists.'); return; } await createService(d, label); setLabel(''); setMsg('Added ' + longLabel(d) + '.'); };
+  const addFour = async () => {
+    const last = [...sundays].sort((a, b) => b.date.localeCompare(a.date))[0];
+    let d = last ? addDays(last.date, 7) : nextSundayISO();
+    for (let i = 0; i < 4; i++) { if (!have.has(d)) await createService(d); d = addDays(d, 7); }
+    setMsg('Added the next 4 Sundays.');
+  };
+  const addYear = async () => {
+    let d = nextSundayISO(newYear + '-01-01'); let n = 0;
+    while (d.startsWith(String(newYear))) { if (!have.has(d)) { await createService(d); n++; } d = addDays(d, 7); }
+    setMsg(n ? `Added ${n} Sundays for ${newYear}. Songs, members, leaders and service parts carry over.` : `All Sundays of ${newYear} already exist.`);
+    setShowYear(newYear);
+  };
+  const years = [...new Set(sundays.map((s) => Number(s.date.slice(0, 4))))].sort((a, b) => b - a);
+  const sorted = [...sundays].filter((s) => s.date.startsWith(String(showYear))).sort((a, b) => b.date.localeCompare(a.date));
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 18, maxWidth: 720 }}>
+      <div className="card" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+        <b>Add a service day</b>
+        <div className="muted" style={{ fontSize: 14 }}>Any day works, not only Sundays (e.g. Good Friday or a wedding). New days get the service parts from the “Service parts” tab.</div>
+        <div className="row">
+          <input type="date" className="input" style={{ width: 200 }} value={date} onChange={(e) => setDate(e.target.value)} aria-label="Date" />
+          <input className="input" style={{ width: 220 }} placeholder="Name, e.g. Good Friday" value={label} onChange={(e) => setLabel(e.target.value)} aria-label="Name of the service" />
+          <button className="btn primary" onClick={() => add(date)}><Plus width={16} />Add this day</button>
+          <button className="btn" onClick={addFour}>Add the next 4 Sundays</button>
+        </div>
+        {msg && <div className="muted" role="status">{msg}</div>}
+      </div>
+      <div className="card" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+        <b>Start a new year</b>
+        <div className="muted" style={{ fontSize: 14 }}>Creates every Sunday of the year in one go, with the service parts from the “Service parts” tab. Nothing from earlier years is deleted: old services stay as an archive (use the year arrows in the menu). Songs, members, leaders and rights carry over.</div>
+        <div className="row">
+          <select className="input" style={{ width: 120 }} value={newYear} onChange={(e) => setNewYear(Number(e.target.value))} aria-label="Year">
+            {[thisYear, thisYear + 1, thisYear + 2].map((y) => <option key={y} value={y}>{y}</option>)}
+          </select>
+          <button className="btn primary" onClick={addYear}><Plus width={16} />Add all Sundays of {newYear}</button>
+        </div>
+      </div>
+      <div className="card">
+        <div className="row" style={{ justifyContent: 'space-between' }}>
+          <b>All service days</b>
+          <div className="row">
+            {[...new Set([...years, showYear])].sort((a, b) => b - a).map((y) => <button key={y} className={'btn small' + (y === showYear ? ' primary' : '')} onClick={() => setShowYear(y)}>{y}</button>)}
+          </div>
+        </div>
+        {!sorted.length && <p className="muted">No services in {showYear} yet.</p>}
+        {sorted.map((s) => (
+          <div key={s.id} className="row" style={{ justifyContent: 'space-between', padding: '10px 0', borderBottom: '1px solid var(--line2)' }}>
+            <a href={'#/sunday/' + s.id} style={{ fontWeight: 600, textDecoration: 'none' }}>{longLabel(s.date)}{s.kind === 'event' && <span style={{ color: 'var(--accent)' }}> · ★ {s.title || 'Event'}</span>}</a>
+            <div className="row">
+              <input className="input" style={{ width: 200, minHeight: 36 }} placeholder="Note, e.g. Carol service" defaultValue={s.subtitle} onBlur={(e) => e.target.value !== s.subtitle && update('sundays', s.id, { subtitle: e.target.value })} aria-label="Note for this Sunday" />
+              <button className="btn small danger" onClick={() => window.confirm(`Delete ${longLabel(s.date)} and its song lists?`) && remove('sundays', s.id)}>Delete</button>
+            </div>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function Leaders() {
+  const { rows } = useRows('members');
+  if (!rows) return <p className="muted">Loading…</p>;
+  const list = rows.filter((m) => m.active !== false).sort((a, b) => (b.permissions?.length || 0) - (a.permissions?.length || 0) || a.name.localeCompare(b.name));
+  const toggle = (m, p) => { const cur = m.permissions || []; update('members', m.id, { permissions: cur.includes(p) ? cur.filter((x) => x !== p) : [...cur, p] }); };
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 16, maxWidth: 860 }}>
+      <div className="card" style={{ fontSize: 14 }}>
+        <b>Leaders help you run the choir.</b> Tick the rights you want to give someone. They get them as soon as they’re signed in with their personal code. Only you can give or take away rights, and only you can change the service parts and passwords.
+      </div>
+      {list.map((m) => {
+        const has = m.permissions || [];
+        return (
+          <section key={m.id} className="card" style={has.length ? { borderColor: '#D9C6D9' } : null}>
+            <div className="row" style={{ justifyContent: 'space-between', marginBottom: 10 }}>
+              <b style={{ fontSize: 16 }}>{m.name}{has.length ? <span className="badge" style={{ marginLeft: 8, background: 'var(--accent-soft)', color: 'var(--accent)' }}>Leader</span> : null}</b>
+              <span className="muted" style={{ fontSize: 13 }}>{m.section}</span>
+            </div>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(250px, 1fr))', gap: 6 }}>
+              {PERMS.map(([id, label]) => (
+                <label key={id} className="row" style={{ gap: 8, fontSize: 14, flexWrap: 'nowrap' }}>
+                  <input type="checkbox" checked={has.includes(id)} onChange={() => toggle(m, id)} style={{ width: 20, height: 20, flexShrink: 0 }} />{label}
+                </label>
+              ))}
+            </div>
+          </section>
+        );
+      })}
+      {!list.length && <div className="card muted">Add members first under Members.</div>}
+    </div>
+  );
+}
+
+function Alerts({ ctx }) {
+  const a = useAlerts(ctx);
+  if (!a) return <p className="muted">Loading…</p>;
+  const none = !a.doubles.length && !a.notComing.length && !a.pending;
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 16, maxWidth: 760 }}>
+      {none && <div className="card">All good. Nobody is planned twice and everyone scheduled is coming (next 6 weeks).</div>}
+      {!!a.doubles.length && (
+        <div className="card">
+          <b>Planned twice in one service</b>
+          {a.doubles.map((d, i) => (
+            <a key={i} href={'#/sunday/' + d.service.id} className="row" style={{ justifyContent: 'space-between', padding: '10px 0', borderBottom: '1px solid var(--line2)', textDecoration: 'none', color: 'var(--ink)' }}>
+              <span><b>{d.name}</b> · {dayLabel(d.service.date)}</span><span className="muted">{d.parts.map((p) => p.name).join(' + ')}</span>
+            </a>
+          ))}
+        </div>
+      )}
+      {!!a.notComing.length && (
+        <div className="card">
+          <b>Scheduled but not coming</b>
+          {a.notComing.map((n, i) => (
+            <div key={i} style={{ padding: '10px 0', borderBottom: '1px solid var(--line2)' }}>
+              <div className="row" style={{ justifyContent: 'space-between' }}><span><b>{n.member.name}</b> · {dayLabel(n.service.date)} · {n.part.name}</span><a className="btn small" href="#/roster">Change roster</a></div>
+              {n.note && <div className="muted" style={{ fontSize: 13 }}>{n.note}</div>}
+            </div>
+          ))}
+        </div>
+      )}
+      {!!a.pending && <div className="card row" style={{ justifyContent: 'space-between' }}><span><b>{a.pending}</b> new {a.pending === 1 ? 'song is' : 'songs are'} waiting for words</span><a className="btn small" href="#/admin/pending">Open</a></div>}
+    </div>
+  );
+}
+
+const SECTIONS = ['Soprano', 'Alto', 'Tenor', 'Bass', 'Band', 'Media', ''];
+// Renaming someone also renames them in the coming services, so their reminders keep working.
+async function renameMember(m, newName, canRoster) {
+  await update('members', m.id, { name: newName });
+  if (!canRoster) return;
+  const today = todayISO();
+  const future = new Set((await select('sundays')).filter((s) => s.date >= today).map((s) => s.id));
+  const esc = m.name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  for (const p of await select('sunday_parts')) {
+    if (!future.has(p.sunday_id) || !p.singer) continue;
+    const next = p.singer.replace(new RegExp('(^|[,&/]\\s*|\\band\\s+)' + esc + '(?=\\s*([,&/]|\\band\\b|$))', 'gi'), (all, pre) => pre + newName);
+    if (next !== p.singer) await update('sunday_parts', p.id, { singer: next });
+  }
+}
+
+function Members({ ctx }) {
+  const { rows } = useRows('members');
+  const [codes, setCodes] = useState({});
+  const [out, setOut] = useState({});
+  const signOutPhones = async (m) => {
+    if (!window.confirm(`Sign ${m.name} out on every phone? They will need a new sign-in code.`)) return;
+    try { await rpc('sign_out_member', { p_member: m.id }); setOut({ ...out, [m.id]: 'Signed out everywhere' }); } catch (e) { setOut({ ...out, [m.id]: 'Error: ' + e.message }); }
+  };
+  const makeCode = async (m) => { try { const c = await rpc('generate_member_code', { p_member: m.id }); setCodes({ ...codes, [m.id]: c }); } catch (e) { setCodes({ ...codes, [m.id]: 'Error: ' + e.message }); } };
+  const [name, setName] = useState('');
+  const [section, setSection] = useState('Soprano');
+  if (!rows) return <p className="muted">Loading…</p>;
+  const list = [...rows].sort((a, b) => (a.section || 'z').localeCompare(b.section || 'z') || a.name.localeCompare(b.name));
+  const add = async (e) => { e.preventDefault(); if (!name.trim()) return; await insert('members', { name: name.trim(), section, active: true }); setName(''); };
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 18, maxWidth: 720 }}>
+      <form className="card row" onSubmit={add}>
+        <input className="input" style={{ flex: 2, minWidth: 180 }} placeholder="Name" value={name} onChange={(e) => setName(e.target.value)} aria-label="Name" />
+        <select className="input" style={{ flex: 1, minWidth: 120 }} value={section} onChange={(e) => setSection(e.target.value)} aria-label="Section">{SECTIONS.map((x) => <option key={x} value={x}>{x || 'No section'}</option>)}</select>
+        <button className="btn primary"><Plus width={16} />Add member</button>
+      </form>
+      <div className="card">
+        <b>{list.length} members</b>
+        <div className="muted" style={{ fontSize: 14, margin: '4px 0 8px' }}>To sign in, a member needs a personal code: tap “New sign-in code” and give it to them in person or by private message. It works once and for 7 days. They need a new one for a new phone or after signing out. Lost phone or someone left? Tap “Sign out phones”, or “Not active”: that person can no longer do anything.</div>
+        {list.map((m) => (
+          <div key={m.id} className="row" style={{ justifyContent: 'space-between', padding: '8px 0', borderBottom: '1px solid var(--line2)', opacity: m.active === false ? 0.5 : 1 }}>
+            <input className="input" style={{ flex: 2, minWidth: 160, minHeight: 36 }} defaultValue={m.name} key={m.name} aria-label="Name" onBlur={(e) => e.target.value.trim() && e.target.value.trim() !== m.name && renameMember(m, e.target.value.trim(), ctx.can('roster'))} />
+            <select className="input" style={{ flex: 1, minWidth: 110, minHeight: 36 }} value={m.section} onChange={(e) => update('members', m.id, { section: e.target.value })} aria-label="Section">{SECTIONS.map((x) => <option key={x} value={x}>{x || 'No section'}</option>)}</select>
+            {codes[m.id]
+              ? <span style={{ fontSize: 13, background: 'var(--accent-soft)', color: 'var(--accent)', borderRadius: 8, padding: '6px 10px' }}>Code for {m.name}: <b style={{ fontSize: 16, letterSpacing: '0.15em' }}>{codes[m.id]}</b></span>
+              : <button className="btn small" onClick={() => makeCode(m)}>New sign-in code</button>}
+            <label className="row" style={{ gap: 6, fontSize: 13 }}><input type="checkbox" checked={!!m.reliable} onChange={(e) => update('members', m.id, { reliable: e.target.checked })} style={{ width: 18, height: 18 }} />Always there</label>
+            {out[m.id] ? <span className="muted" style={{ fontSize: 13 }}>{out[m.id]}</span> : <button className="btn small" title="Lost phone? Sign this person out everywhere" onClick={() => signOutPhones(m)}>Sign out phones</button>}
+            <button className="btn small" onClick={() => update('members', m.id, { active: m.active === false })}>{m.active === false ? 'Back in choir' : 'Not active'}</button>
+            <button className="btn small danger" onClick={() => window.confirm(`Remove ${m.name} and their attendance answers?`) && remove('members', m.id)}>Remove</button>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function Template() {
+  const { rows } = useRows('template_parts');
+  if (!rows) return <p className="muted">Loading…</p>;
+  const parts = [...rows].sort((a, b) => a.position - b.position);
+  const swap = async (a, b) => { await update('template_parts', a.id, { position: b.position }); await update('template_parts', b.id, { position: a.position }); };
+  return (
+    <div className="card" style={{ maxWidth: 720, display: 'flex', flexDirection: 'column', gap: 10 }}>
+      <b>Service parts for new Sundays</b>
+      <div className="muted" style={{ fontSize: 14 }}>Changes here are used for Sundays you add from now on. To change one existing Sunday, open it and use “Admin: change the service parts” at the bottom.</div>
+      {parts.map((p, i) => (
+        <div key={p.id} className="row">
+          <input type="color" aria-label="Colour" value={p.color} onChange={(e) => update('template_parts', p.id, { color: e.target.value })} style={{ width: 44, height: 44, border: 0, background: 'none' }} />
+          <input className="input" style={{ flex: 1, minWidth: 180 }} defaultValue={p.name} key={p.name} aria-label="Part name" onBlur={(e) => e.target.value && e.target.value !== p.name && update('template_parts', p.id, { name: e.target.value })} />
+          <button className="btn small" disabled={i === 0} onClick={() => swap(p, parts[i - 1])}>Up</button>
+          <button className="btn small" disabled={i === parts.length - 1} onClick={() => swap(p, parts[i + 1])}>Down</button>
+          <button className="btn small danger" onClick={() => remove('template_parts', p.id)}>Remove</button>
+        </div>
+      ))}
+      <button className="btn small" style={{ alignSelf: 'flex-start' }} onClick={() => insert('template_parts', { name: 'New part', color: '#6B2E6B', position: (parts.at(-1)?.position || 0) + 1 })}><Plus width={16} />Add a part</button>
+    </div>
+  );
+}
+
+function Pending() {
+  const { rows: songs } = useRows('songs');
+  if (!songs) return <p className="muted">Loading…</p>;
+  const pending = songs.filter((s) => s.status === 'pending' && !s.archived);
+  return (
+    <div style={{ maxWidth: 720 }}>
+      <p className="muted">Songs the choir added that aren’t in the library yet. Open one to add the words and approve it, or merge it with a song that already exists.</p>
+      {!pending.length && <div className="card muted">Nothing waiting. 🎉</div>}
+      <div className="lib-list">
+        {pending.map((s) => (
+          <button key={s.id} className="lib-item" onClick={() => go('library/' + s.id)}>
+            <b style={{ fontWeight: 600 }}>{s.title}</b><small>{firstTwoLines(s.sheet) || 'No words yet'}</small>
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function Import() {
+  const { rows: songs } = useRows('songs');
+  const [text, setText] = useState('');
+  const [items, setItems] = useState(null);
+  const [lang, setLang] = useState('English');
+  const [done, setDone] = useState('');
+  const existing = new Set((songs || []).map((s) => fold(s.title)));
+  const read = () => { setItems(splitImport(text).map((x) => ({ ...x, version_label: '', include: true }))); setDone(''); };
+  const save = async () => {
+    const rows = items.filter((x) => x.include).map((x) => ({ title: x.title.trim() || 'Untitled song', version_label: x.version_label, sheet: x.sheet, language: lang, status: 'ready' }));
+    for (let i = 0; i < rows.length; i += 50) await insert('songs', rows.slice(i, i + 50));
+    setDone(`${rows.length} songs added to the library.`); setItems(null); setText('');
+  };
+  const setItem = (i, patch) => setItems(items.map((x, j) => (j === i ? { ...x, ...patch } : x)));
+  const joinNext = (i) => setItems([...items.slice(0, i), { ...items[i], sheet: items[i].sheet + '\n\n' + items[i + 1].sheet }, ...items.slice(i + 2)]);
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 16, maxWidth: 900 }}>
+      {done && <div className="card" role="status">{done}</div>}
+      {!items && (
+        <div className="card" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+          <b>Paste songs from OneNote</b>
+          <div className="muted" style={{ fontSize: 14 }}>Open a page in Song Progressions, select everything (Ctrl+A), copy (Ctrl+C) and paste it here. One empty line = new part of the same song. Two or more empty lines = a new song.</div>
+          <textarea className="textarea mono" style={{ fontSize: 13 }} value={text} onChange={(e) => setText(e.target.value)} aria-label="Pasted songs" />
+          <div className="row">
+            <label className="field" style={{ flexDirection: 'row', alignItems: 'center' }}>Language
+              <select className="input" style={{ width: 160 }} value={lang} onChange={(e) => setLang(e.target.value)}>{['English', 'French', 'German', 'Igbo', 'Yoruba', 'Twi', 'Lingala', 'Other'].map((l) => <option key={l}>{l}</option>)}</select>
+            </label>
+            <button className="btn primary" disabled={!text.trim()} onClick={read}>Find the songs</button>
+          </div>
+        </div>
+      )}
+      {items && (
+        <>
+          <div className="row" style={{ justifyContent: 'space-between' }}>
+            <b>{items.filter((x) => x.include).length} of {items.length} songs will be added</b>
+            <div className="row"><button className="btn" onClick={() => setItems(null)}>Back</button><button className="btn primary" onClick={save}>Add to library</button></div>
+          </div>
+          {items.map((x, i) => (
+            <div key={i} className="import-item" style={x.include ? null : { opacity: 0.5 }}>
+              <div className="row">
+                <input type="checkbox" checked={x.include} onChange={(e) => setItem(i, { include: e.target.checked })} aria-label="Include this song" style={{ width: 20, height: 20 }} />
+                <input className="input" style={{ flex: 2, minWidth: 200 }} value={x.title} onChange={(e) => setItem(i, { title: e.target.value })} aria-label="Title" />
+                <input className="input" style={{ flex: 1, minWidth: 120 }} placeholder="Version label" value={x.version_label} onChange={(e) => setItem(i, { version_label: e.target.value })} aria-label="Version label" />
+                {existing.has(fold(x.title)) && <span className="badge">already in library</span>}
+                {i < items.length - 1 && <button className="btn small" onClick={() => joinNext(i)}>Join with next</button>}
+              </div>
+              <textarea className="textarea mono" style={{ fontSize: 12, minHeight: 120 }} value={x.sheet} onChange={(e) => setItem(i, { sheet: e.target.value })} aria-label="Words" />
+            </div>
+          ))}
+        </>
+      )}
+    </div>
+  );
+}
+
+function Settings() {
+  const [pw, setPw] = useState('');
+  const [msg, setMsg] = useState('');
+  const save = async () => { try { await changeOwnPassword(pw); setMsg('Your admin password is changed.'); setPw(''); } catch (e) { setMsg(e.message); } };
+  return (
+    <div className="card" style={{ maxWidth: 560, display: 'flex', flexDirection: 'column', gap: 12 }}>
+      <b>Change the admin password</b>
+      {DEMO && <div className="muted">Not available in demo mode.</div>}
+      <input className="input" type="password" autoComplete="new-password" placeholder="New password (at least 8 characters)" value={pw} onChange={(e) => setPw(e.target.value)} aria-label="New admin password" />
+      <button className="btn primary" style={{ alignSelf: 'flex-start' }} disabled={pw.length < 8 || DEMO} onClick={save}>Save</button>
+      {msg && <div role="status">{msg}</div>}
+      <div className="muted" style={{ fontSize: 14, borderTop: '1px solid var(--line2)', paddingTop: 12 }}>To change the shared choir password: in Supabase open Authentication › Users, choose choir@newlife-choir.app and set a new password. Then tell the choir.</div>
+    </div>
+  );
+}
+
+
+const BACKUP_TABLES = ['songs', 'template_parts', 'sundays', 'sunday_parts', 'sunday_songs', 'members', 'rehearsals', 'attendance', 'absences', 'swap_requests'];
+function Backup() {
+  const [msg, setMsg] = useState('');
+  const download = async () => {
+    setMsg('Collecting…');
+    const data = { app: 'One Accord', saved_at: new Date().toISOString() };
+    for (const t of BACKUP_TABLES) data[t] = await select(t);
+    const blob = new Blob([JSON.stringify(data, null, 1)], { type: 'application/json' });
+    const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = `newlife-choir-backup-${todayISO()}.json`; a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+    setMsg(`Saved: ${data.songs.length} songs, ${data.sundays.length} services, ${data.members.length} members.`);
+  };
+  return (
+    <div className="card" style={{ maxWidth: 560, display: 'flex', flexDirection: 'column', gap: 12 }}>
+      <b>Download a backup</b>
+      <div className="muted" style={{ fontSize: 14 }}>Saves everything (songs, services, song lists, members, rehearsals, attendance, absences) in one file on this device. Do it once a month and keep the file somewhere safe, e.g. your Synology or Google Drive. Sign-in codes and passwords are not in the file.</div>
+      <button className="btn primary" style={{ alignSelf: 'flex-start' }} onClick={download}>Download backup</button>
+      {msg && <div role="status">{msg}</div>}
+      <div style={{ borderTop: '1px solid var(--line2)', paddingTop: 12, display: 'flex', flexDirection: 'column', gap: 10 }}>
+        <b>Bring back a backup</b>
+        <div className="muted" style={{ fontSize: 14 }}>Choose a backup file. Everything in it comes back as it was on that day (songs, lists, members…). Things added after the backup stay.</div>
+        <input type="file" accept=".json,application/json" aria-label="Backup file" onChange={async (e) => {
+          const file = e.target.files?.[0]; e.target.value = '';
+          if (!file) return;
+          try {
+            const data = JSON.parse(await file.text());
+            if (data.app !== 'One Accord' && data.app !== 'Newlife Choir') throw new Error('This is not a One Accord backup file.');
+            const when = data.saved_at ? new Date(data.saved_at).toLocaleString('en-GB', { dateStyle: 'long', timeStyle: 'short' }) : 'an unknown day';
+            if (!window.confirm(`Bring back the backup from ${when}? (${(data.songs || []).length} songs, ${(data.sundays || []).length} services, ${(data.members || []).length} members)`)) return;
+            setMsg('Restoring…');
+            const n = await restoreBackup(data);
+            setMsg(`Done: ${n} items restored from the backup of ${when}.`);
+          } catch (err) { setMsg('Could not restore: ' + (err.message || err)); }
+        }} />
+      </div>
+    </div>
+  );
+}

@@ -1,0 +1,183 @@
+import { useLocal, go } from '../lib/useData.js';
+import { insert, update, remove, saveField } from '../lib/db.js';
+import { LiveInput, SingerInput } from '../components/LiveInput.jsx';
+import { useSunday } from '../lib/sundays.js';
+import { EventHeader, countdown, daysUntil } from './Events.jsx';
+import { longLabel, todayISO, dayLabel } from '../lib/dates.js';
+import SongPicker from '../components/SongPicker.jsx';
+import { RichEditor, RichView } from '../components/RichText.jsx';
+import { Up, Down, X, Screen, Plus } from '../components/Icons.jsx';
+
+export function ViewTabs({ ctx, view, setView }) {
+  const names = { choir: 'Choir', media: 'Media', band: 'Band' };
+  if (ctx.roles.length < 2) return null;
+  return (
+    <div className="seg" role="group" aria-label="View">
+      {ctx.roles.map((r) => <button key={r} className={view === r ? 'on' : ''} aria-pressed={view === r} onClick={() => setView(r)}>{names[r]}</button>)}
+    </div>
+  );
+}
+
+export function TextSize({ ctx }) {
+  return (
+    <div className="row" style={{ gap: 6 }}>
+      <button className="btn icon-btn" aria-label="Smaller text" onClick={ctx.smaller} style={{ fontSize: 13 }}>A−</button>
+      <button className="btn icon-btn" aria-label="Bigger text" onClick={ctx.bigger} style={{ fontSize: 17 }}>A+</button>
+    </div>
+  );
+}
+
+export function useView(ctx) {
+  const [v, setV] = useLocal('choir-view', ctx.roles[0]);
+  return [ctx.roles.includes(v) ? v : ctx.roles[0], setV];
+}
+
+export default function SundayPage({ ctx, sundayId }) {
+  const [view, setView] = useView(ctx);
+  const { sunday, parts, byPart, songs, songById, order, loading, sundays } = useSunday(sundayId);
+
+  if (loading) return <div className="content muted">Loading…</div>;
+  if (!sunday) {
+    return (
+      <div className="content">
+        <h1 style={{ fontSize: 24 }}>No Sundays yet</h1>
+        <p className="muted">{ctx.can('services') ? 'Create the first service in Admin.' : 'The admin hasn’t created any Sundays yet.'}</p>
+        {ctx.can('services') && <a className="btn primary" href="#/admin/sundays">Go to Admin</a>}
+        {sundays && null}
+      </div>
+    );
+  }
+  const isEv = sunday.kind === 'event';
+  const nextEvent = (sundays || []).filter((s) => s.kind === 'event' && s.date >= todayISO() && daysUntil(s.date) <= 60).sort((a, b) => a.date.localeCompare(b.date))[0];
+  const showProgramme = !isEv || sunday.choir_sings !== false;
+  const openSong = (entryId) => go(`sunday/${sunday.id}/song/${order.findIndex((o) => o.entry.id === entryId)}`);
+
+  const addSong = async (part, song) => {
+    const list = byPart[part.id];
+    await insert('sunday_songs', { part_id: part.id, song_id: song.id, position: (list.at(-1)?.position || 0) + 1 });
+  };
+  const createAndAdd = async (part, title) => {
+    const [s] = await insert('songs', { title, status: ctx.can('songs') ? 'ready' : 'pending' });
+    await addSong(part, s);
+  };
+  const move = async (part, idx, dir) => {
+    const list = byPart[part.id]; const other = list[idx + dir];
+    if (!other) return;
+    const a = list[idx];
+    await update('sunday_songs', a.id, { position: other.position });
+    await update('sunday_songs', other.id, { position: a.position === other.position ? a.position + dir : a.position });
+  };
+
+  return (
+    <>
+      <header className="topbar">
+        <div>
+          <div className="muted" style={{ fontSize: 13, marginBottom: 4 }}>{sunday.date >= todayISO() ? 'Upcoming' : 'Past'} {isEv ? (sunday.choir_sings === false ? 'church event' : 'event') : 'service'}{sunday.subtitle ? ' · ' + sunday.subtitle : ''}</div>
+          <h1>{isEv ? sunday.title || 'Event' : longLabel(sunday.date)}</h1>
+        </div>
+        {showProgramme && <div className="row">
+          <ViewTabs ctx={ctx} view={view} setView={setView} />
+          <TextSize ctx={ctx} />
+        </div>}
+      </header>
+      <div className="content">
+        {isEv && <EventHeader ctx={ctx} ev={sunday} />}
+        {!isEv && nextEvent && (
+          <a className="next-event" href={'#/sunday/' + nextEvent.id}>
+            {nextEvent.flyer_url ? <img src={nextEvent.flyer_url} alt="" /> : <span className="next-event-star">★</span>}
+            <span style={{ display: 'flex', flexDirection: 'column', minWidth: 0 }}>
+              <span style={{ fontSize: 12, fontWeight: 700, color: 'var(--accent)' }}>Next event · {countdown(nextEvent.date)}</span>
+              <b style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{nextEvent.title || 'Event'}</b>
+              <span className="muted" style={{ fontSize: 13 }}>{dayLabel(nextEvent.date)}{nextEvent.time && ' · ' + nextEvent.time}{nextEvent.place && ' · ' + nextEvent.place}</span>
+            </span>
+            <span className="btn small" style={{ marginLeft: 'auto' }}>Open</span>
+          </a>
+        )}
+        {isEv && showProgramme && <h2 className="eyebrow" style={{ margin: '26px 0 12px', padding: 0 }}>Programme · who sings what</h2>}
+        {showProgramme && <>
+        {view === 'media' && (
+          <div className="card row" style={{ justifyContent: 'space-between', marginBottom: 18 }}>
+            <div><b>Projector</b><div className="muted" style={{ fontSize: 14 }}>{order.length} songs in running order for the whole service.</div></div>
+            <a className="btn primary" href={'#/present/' + sunday.id}><Screen />Start projector</a>
+          </div>
+        )}
+        <div className="parts">
+          {parts.map((p) => {
+            const list = byPart[p.id];
+            return (
+              <section key={p.id} className="card">
+                <div className="part-head">
+                  <h2 style={{ color: p.color }}><span className="dot" style={{ background: p.color }} />{p.name}</h2>
+                  {view !== 'choir' && <span style={{ fontSize: view === 'band' ? 15 : 12, fontWeight: view === 'band' ? 700 : 400 }} className={view === 'band' ? '' : 'muted'}>Key: {p.band_key || '—'}</span>}
+                </div>
+                {view === 'choir' ? (
+                  <div style={{ paddingBottom: 10, borderBottom: '1px solid var(--line2)', marginBottom: 6, display: 'flex', flexDirection: 'column', gap: 8 }}>
+                    <div className="meta" style={{ border: 0, padding: 0, margin: 0 }}>
+                      {ctx.can('roster')
+                        ? <SingerInput part={p} members={ctx.members} aria-label={`${p.name}: lead singer`} placeholder="Lead singer" />
+                        : <div style={{ alignSelf: 'center', fontSize: 14 }}><span className="muted">Singer </span><b style={{ fontWeight: 600 }}>{p.singer || '—'}</b></div>}
+                      <LiveInput className="input" table="sunday_parts" id={p.id} field="band_key" value={p.band_key} aria-label={`${p.name}: band key`} placeholder="Key" />
+                    </div>
+                    <RichEditor html={p.notes} placeholder="Corrections / arrangement" onSave={(v, orig) => saveField('sunday_parts', p.id, 'notes', orig, v)} />
+                  </div>
+                ) : (
+                  <div style={{ paddingBottom: 8, borderBottom: '1px solid var(--line2)', marginBottom: 6, fontSize: 13 }}>
+                    <span className="muted">Singer </span><b style={{ fontWeight: 600 }}>{p.singer || '—'}</b>
+                    {p.notes && <div style={{ marginTop: 4 }}><RichView html={p.notes} /></div>}
+                  </div>
+                )}
+                <ol className="songlist">
+                  {list.map((e, i) => {
+                    const s = songById[e.song_id];
+                    if (!s) return null;
+                    return (
+                      <li key={e.id} className="songrow">
+                        <button className="songbtn" onClick={() => openSong(e.id)}>
+                          <span className="n">{i + 1}</span>
+                          <span>{s.title}{s.version_label && <span className="v"> · {s.version_label}</span>}{s.status === 'pending' && <span className="badge" style={{ marginLeft: 6 }}>new</span>}</span>
+                        </button>
+                        {view === 'choir' && (
+                          <>
+                            <button className="tiny" aria-label="Move up" onClick={() => move(p, i, -1)} disabled={i === 0}><Up width={16} /></button>
+                            <button className="tiny" aria-label="Move down" onClick={() => move(p, i, 1)} disabled={i === list.length - 1}><Down width={16} /></button>
+                            <button className="tiny" aria-label="Remove from list" onClick={() => remove('sunday_songs', e.id)}><X width={16} /></button>
+                          </>
+                        )}
+                      </li>
+                    );
+                  })}
+                </ol>
+                {!list.length && <div className="empty">No songs yet.</div>}
+                {view === 'choir' && <SongPicker songs={songs} onPick={(s) => addSong(p, s)} onCreate={(t) => createAndAdd(p, t)} />}
+              </section>
+            );
+          })}
+        </div>
+        <datalist id="member-names">{ctx.members.map((m) => <option key={m.id} value={m.name} />)}</datalist>
+        {ctx.can('parts') && view === 'choir' && <AdminParts sunday={sunday} parts={parts} />}
+        </>}
+      </div>
+    </>
+  );
+}
+
+// Admin only: change the boxes of this one Sunday.
+function AdminParts({ sunday, parts }) {
+  return (
+    <details className="card" style={{ marginTop: 24 }}>
+      <summary style={{ cursor: 'pointer', fontWeight: 600 }}>Change the parts (boxes) of this day</summary>
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 8, marginTop: 14 }}>
+        {parts.map((p, i) => (
+          <div key={p.id} className="row">
+            <input type="color" aria-label="Colour" value={p.color} onChange={(e) => update('sunday_parts', p.id, { color: e.target.value })} style={{ width: 44, height: 44, border: 0, background: 'none' }} />
+            <input className="input" style={{ flex: 1, minWidth: 180 }} defaultValue={p.name} key={p.name} aria-label="Part name" onBlur={(e) => e.target.value && e.target.value !== p.name && update('sunday_parts', p.id, { name: e.target.value })} />
+            <button className="btn small" disabled={i === 0} onClick={async () => { const o = parts[i - 1]; await update('sunday_parts', p.id, { position: o.position }); await update('sunday_parts', o.id, { position: p.position }); }}>Up</button>
+            <button className="btn small" disabled={i === parts.length - 1} onClick={async () => { const o = parts[i + 1]; await update('sunday_parts', p.id, { position: o.position }); await update('sunday_parts', o.id, { position: p.position }); }}>Down</button>
+            <button className="btn small danger" onClick={() => window.confirm(`Remove “${p.name}” and its songs from this Sunday?`) && remove('sunday_parts', p.id)}>Remove</button>
+          </div>
+        ))}
+        <button className="btn small" style={{ alignSelf: 'flex-start' }} onClick={() => insert('sunday_parts', { sunday_id: sunday.id, name: 'New part', color: '#6B2E6B', position: (parts.at(-1)?.position || 0) + 1 })}><Plus width={16} />Add a part</button>
+      </div>
+    </details>
+  );
+}

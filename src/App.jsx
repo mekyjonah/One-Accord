@@ -1,0 +1,78 @@
+import { useEffect, useState } from 'react';
+import { currentSession, signOut, DEMO, seedDemo, rpc } from './lib/db.js';
+import { useHashRoute, useLocal, go, useRows } from './lib/useData.js';
+import { demoSeed } from './lib/seed.js';
+import Login, { RolePicker, MemberLogin } from './pages/Login.jsx';
+import Schedule from './pages/Schedule.jsx';
+import EventsPage from './pages/Events.jsx';
+import Roster from './pages/Roster.jsx';
+import Shell from './pages/Shell.jsx';
+import SundayPage from './pages/SundayPage.jsx';
+import SongPage from './pages/SongPage.jsx';
+import Library from './pages/Library.jsx';
+import Admin from './pages/Admin.jsx';
+import Presenter, { Stage } from './pages/Presenter.jsx';
+import AlertBar from './components/AlertBar.jsx';
+import { ALL_PERMS } from './lib/perms.js';
+
+seedDemo(demoSeed);
+
+export default function App() {
+  const [session, setSession] = useState(undefined);
+  const [roles, setRoles] = useLocal('choir-roles', null);
+  const [fs, setFs] = useLocal('choir-font-size', 16);
+  const route = useHashRoute();
+  const [me, setMe] = useLocal('choir-me', null);
+  const { rows: members, reload: reloadMembers } = useRows('members');
+
+  useEffect(() => { currentSession().then(setSession); }, []);
+  useEffect(() => { if (session) reloadMembers(); }, [session]); // eslint-disable-line
+  // Check with the server that this phone still belongs to that person (signed out by the admin, or "Not active").
+  useEffect(() => {
+    if (!session || session.admin || !me) return;
+    rpc('my_member').then((id) => { if (id !== me) setMe(null); }).catch(() => {});
+  }, [session, me, members]); // eslint-disable-line
+  useEffect(() => { document.documentElement.style.setProperty('--fs', fs + 'px'); }, [fs]);
+
+  if (session === undefined) return null;
+  if (!session) return <Login onDone={() => currentSession().then(setSession)} />;
+  if (route[0] === 'stage') return <Stage sundayId={route[1]} />;
+  const logout = async () => { await signOut(); setMe(null); setSession(null); go(''); };
+  if (!session.admin && !members) return null;
+  const meMember = members?.find((m) => m.id === me) || null;
+  if (!session.admin && !meMember) {
+    return <MemberLogin members={members} onDone={(m) => { setMe(m); go(''); }} onCancel={logout} />;
+  }
+
+  const myRoles = session.admin ? ['choir', 'media', 'band'] : roles;
+  if (!myRoles || !myRoles.length || route[0] === 'roles') {
+    return <RolePicker initial={roles || []} showBack={!!(myRoles && myRoles.length)} onDone={(r) => { setRoles(r); go(''); }} />;
+  }
+
+  const leader = !session.admin && meMember && meMember.active !== false && (meMember.permissions || []).length > 0;
+  const perms = session.admin ? ALL_PERMS : leader ? (meMember.permissions || []) : [];
+  const ctx = {
+    admin: session.admin, roles: myRoles, fs, me: meMember, members: members || [],
+    perms, leader, can: (p) => perms.includes(p), staff: perms.length > 0,
+    bigger: () => setFs(Math.min(26, fs + 2)), smaller: () => setFs(Math.max(12, fs - 2)),
+    logout,
+  };
+
+  let page;
+  if (route[0] === 'schedule') page = <Schedule ctx={ctx} />;
+  else if (route[0] === 'events') page = <EventsPage ctx={ctx} />;
+  else if (route[0] === 'roster') page = <Roster ctx={ctx} />;
+  else if (route[0] === 'present') page = <Presenter ctx={ctx} sundayId={route[1]} />;
+  else if (route[0] === 'library') page = route[1] ? <SongPage ctx={ctx} songId={route[1]} /> : <Library ctx={ctx} />;
+  else if (route[0] === 'admin' && ctx.staff) page = <Admin ctx={ctx} tab={route[1] || 'alerts'} />;
+  else if (route[0] === 'sunday' && route[2] === 'song') page = <SongPage ctx={ctx} sundayId={route[1]} index={Number(route[3])} />;
+  else page = <SundayPage ctx={ctx} sundayId={route[0] === 'sunday' ? route[1] : null} />;
+
+  return (
+    <Shell ctx={ctx} route={route}>
+      {DEMO && <div style={{ background: '#F6EBD8', color: '#7A4F0C', fontSize: 13, padding: '8px 32px' }}>Demo mode: changes are saved only on this device until the database is connected.</div>}
+      {route[0] !== 'present' && <AlertBar ctx={ctx} />}
+      {page}
+    </Shell>
+  );
+}

@@ -1,0 +1,47 @@
+import { todayISO } from './dates.js';
+export function defaultSunday(sundays) {
+  if (!sundays || !sundays.length) return null;
+  const services = sundays.filter((s) => s.kind !== 'event');
+  const sorted = [...(services.length ? services : sundays)].sort((a, b) => a.date.localeCompare(b.date));
+  return sorted.find((s) => s.date >= todayISO()) || sorted[sorted.length - 1];
+}
+
+import { useRows } from './useData.js';
+
+// Everything for one Sunday, kept live.
+export function useSunday(sundayId) {
+  const { rows: sundays } = useRows('sundays');
+  const sunday = sundayId ? sundays?.find((s) => s.id === sundayId) : defaultSunday(sundays);
+  const sid = sunday?.id || '__none__';
+  const { rows: parts } = useRows('sunday_parts', { sunday_id: sid });
+  const partIds = (parts || []).map((p) => p.id);
+  const { rows: entries } = useRows('sunday_songs', { part_id: partIds.length ? partIds : ['__none__'] }, ['sunday_songs', 'sunday_parts']);
+  const { rows: songs } = useRows('songs');
+  const loading = !sundays || (sunday && (!parts || !entries || !songs));
+  const sortedParts = [...(parts || [])].sort((a, b) => a.position - b.position);
+  const songById = Object.fromEntries((songs || []).map((s) => [s.id, s]));
+  const byPart = Object.fromEntries(sortedParts.map((p) => [p.id, (entries || []).filter((e) => e.part_id === p.id).sort((a, b) => a.position - b.position)]));
+  const order = sortedParts.flatMap((p) => byPart[p.id].map((e) => ({ entry: e, part: p, song: songById[e.song_id] })).filter((x) => x.song));
+  return { sundays, sunday, parts: sortedParts, byPart, songs: songs || [], songById, order, loading };
+}
+
+import { insert, select } from './db.js';
+// Creates a service day (any weekday) with the service parts from the template.
+export async function createService(date, subtitle = '') {
+  const template = (await select('template_parts')).sort((a, b) => a.position - b.position);
+  const [s] = await insert('sundays', { date, subtitle });
+  if (template.length) await insert('sunday_parts', template.map((t) => ({ sunday_id: s.id, name: t.name, color: t.color, position: t.position, singer: '', band_key: '', notes: '' })));
+  return s;
+}
+
+// Creates an event. With the choir singing, it gets the usual service parts to start from.
+export async function createEvent(data) {
+  const [s] = await insert('sundays', { kind: 'event', subtitle: '', ...data });
+  if (data.choir_sings) {
+    const template = (await select('template_parts')).sort((a, b) => a.position - b.position);
+    if (template.length) await insert('sunday_parts', template.map((t) => ({ sunday_id: s.id, name: t.name, color: t.color, position: t.position, singer: '', band_key: '', notes: '' })));
+  }
+  return s;
+}
+export const isEvent = (s) => s?.kind === 'event';
+export const choirEvent = (s) => s && (s.kind !== 'event' || s.choir_sings !== false);

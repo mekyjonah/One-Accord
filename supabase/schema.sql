@@ -1,0 +1,540 @@
+-- Newlife Choir app: database setup.
+-- Run this once in Supabase: SQL Editor > New query > paste > Run.
+
+-- Who is the admin? The admin signs in with this fixed address (created in Authentication > Users).
+create or replace function public.is_admin() returns boolean
+language sql stable as $$
+  select coalesce(auth.jwt() ->> 'email', '') = 'admin@newlife-choir.app'
+$$;
+
+-- Song library -------------------------------------------------------------
+create table if not exists public.songs (
+  id uuid primary key default gen_random_uuid(),
+  title text not null,
+  version_label text not null default '',
+  language text not null default 'English',
+  default_key text not null default '',
+  sheet text not null default '',          -- number/chord lines + lyric lines, blank line = new part, "> " = translation
+  notes text not null default '',
+  status text not null default 'ready' check (status in ('ready','pending')),
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+
+-- Template of service parts (only admin edits) -----------------------------
+create table if not exists public.template_parts (
+  id uuid primary key default gen_random_uuid(),
+  name text not null,
+  color text not null default '#6B2E6B',
+  position int not null default 0
+);
+
+-- Sundays ------------------------------------------------------------------
+create table if not exists public.sundays (
+  id uuid primary key default gen_random_uuid(),
+  date date not null unique,
+  subtitle text not null default ''
+);
+
+create table if not exists public.sunday_parts (
+  id uuid primary key default gen_random_uuid(),
+  sunday_id uuid not null references public.sundays(id) on delete cascade,
+  name text not null,
+  color text not null default '#6B2E6B',
+  position int not null default 0,
+  singer text not null default '',
+  notes text not null default '',          -- formatted text (bold, colours, sizes)
+  band_key text not null default ''
+);
+
+create table if not exists public.sunday_songs (
+  id uuid primary key default gen_random_uuid(),
+  part_id uuid not null references public.sunday_parts(id) on delete cascade,
+  song_id uuid not null references public.songs(id) on delete cascade,
+  position int not null default 0
+);
+
+-- Choir members may fill in singer / notes / key, but not change the boxes.
+create or replace function public.guard_sunday_parts() returns trigger
+language plpgsql as $$
+begin
+  if public.is_admin() then return coalesce(new, old); end if;
+  if tg_op <> 'UPDATE' then raise exception 'Only the admin can add or remove service parts'; end if;
+  if new.name is distinct from old.name or new.color is distinct from old.color
+     or new.position is distinct from old.position or new.sunday_id is distinct from old.sunday_id then
+    raise exception 'Only the admin can change service parts';
+  end if;
+  return new;
+end $$;
+drop trigger if exists guard_sunday_parts on public.sunday_parts;
+create trigger guard_sunday_parts before insert or update or delete on public.sunday_parts
+  for each row execute function public.guard_sunday_parts();
+
+-- New songs from the choir always wait for the admin.
+create or replace function public.guard_songs() returns trigger
+language plpgsql as $$
+begin
+  if not public.is_admin() then new.status := 'pending'; end if;
+  new.updated_at := now();
+  return new;
+end $$;
+drop trigger if exists guard_songs on public.songs;
+create trigger guard_songs before insert or update on public.songs
+  for each row execute function public.guard_songs();
+
+-- Row level security ---------------------------------------------------------
+alter table public.songs enable row level security;
+alter table public.template_parts enable row level security;
+alter table public.sundays enable row level security;
+alter table public.sunday_parts enable row level security;
+alter table public.sunday_songs enable row level security;
+
+drop policy if exists "read songs" on public.songs;
+drop policy if exists "add songs" on public.songs;
+drop policy if exists "admin edits songs" on public.songs;
+drop policy if exists "admin deletes songs" on public.songs;
+create policy "read songs" on public.songs for select to authenticated using (true);
+create policy "add songs" on public.songs for insert to authenticated with check (true);
+create policy "admin edits songs" on public.songs for update to authenticated using (public.is_admin());
+create policy "admin deletes songs" on public.songs for delete to authenticated using (public.is_admin());
+
+drop policy if exists "read template" on public.template_parts;
+drop policy if exists "admin template" on public.template_parts;
+create policy "read template" on public.template_parts for select to authenticated using (true);
+create policy "admin template" on public.template_parts for all to authenticated using (public.is_admin()) with check (public.is_admin());
+
+drop policy if exists "read sundays" on public.sundays;
+drop policy if exists "admin sundays" on public.sundays;
+create policy "read sundays" on public.sundays for select to authenticated using (true);
+create policy "admin sundays" on public.sundays for all to authenticated using (public.is_admin()) with check (public.is_admin());
+
+drop policy if exists "all parts" on public.sunday_parts;
+create policy "all parts" on public.sunday_parts for all to authenticated using (true) with check (true);
+
+drop policy if exists "all list songs" on public.sunday_songs;
+create policy "all list songs" on public.sunday_songs for all to authenticated using (true) with check (true);
+
+-- Live updates for everyone
+do $$ begin
+  begin alter publication supabase_realtime add table public.songs; exception when others then null; end;
+  begin alter publication supabase_realtime add table public.sundays; exception when others then null; end;
+  begin alter publication supabase_realtime add table public.sunday_parts; exception when others then null; end;
+  begin alter publication supabase_realtime add table public.sunday_songs; exception when others then null; end;
+  begin alter publication supabase_realtime add table public.template_parts; exception when others then null; end;
+end $$;
+
+-- Default service parts
+insert into public.template_parts (name, color, position)
+select * from (values
+  ('Chargeup songs', '#3F5BA9', 1),
+  ('Opening songs', '#B4602B', 2),
+  ('Worship songs', '#6B2E6B', 3),
+  ('Special song', '#2F6A9E', 4),
+  ('Praise songs', '#2D7A5C', 5),
+  ('Thanksgiving praise', '#A23B5A', 6)
+) v(name, color, position)
+where not exists (select 1 from public.template_parts);
+
+-- Members, rehearsals, attendance ------------------------------------------
+create table if not exists public.members (
+  id uuid primary key default gen_random_uuid(),
+  name text not null,
+  section text not null default '',        -- Soprano, Alto, Tenor, Bass, Band, Media
+  active boolean not null default true,
+  created_at timestamptz not null default now()
+);
+
+create table if not exists public.rehearsals (
+  id uuid primary key default gen_random_uuid(),
+  date date not null,
+  time text not null default '',
+  place text not null default '',
+  notes text not null default ''
+);
+
+create table if not exists public.attendance (
+  id uuid primary key default gen_random_uuid(),
+  member_id uuid not null references public.members(id) on delete cascade,
+  event_id uuid not null,                  -- a rehearsal id or a Sunday id
+  status text not null check (status in ('yes','maybe','no')),
+  note text not null default '',
+  updated_at timestamptz not null default now(),
+  unique (member_id, event_id)
+);
+
+alter table public.members enable row level security;
+alter table public.rehearsals enable row level security;
+alter table public.attendance enable row level security;
+
+drop policy if exists "read members" on public.members;
+drop policy if exists "admin members" on public.members;
+create policy "read members" on public.members for select to authenticated using (true);
+create policy "admin members" on public.members for insert to authenticated with check (public.is_admin());
+drop policy if exists "admin delete members" on public.members;
+drop policy if exists "update members" on public.members;
+create policy "admin delete members" on public.members for delete to authenticated using (public.is_admin());
+create policy "update members" on public.members for update to authenticated using (true) with check (true);
+
+-- Members may switch their own "always there" setting; everything else only the admin.
+alter table public.members add column if not exists reliable boolean not null default false;
+create or replace function public.guard_members() returns trigger
+language plpgsql as $$
+begin
+  if public.is_admin() then return new; end if;
+  if new.name is distinct from old.name or new.section is distinct from old.section or new.active is distinct from old.active then
+    raise exception 'Only the admin can change members';
+  end if;
+  return new;
+end $$;
+drop trigger if exists guard_members on public.members;
+create trigger guard_members before update on public.members for each row execute function public.guard_members();
+
+drop policy if exists "read rehearsals" on public.rehearsals;
+drop policy if exists "admin rehearsals" on public.rehearsals;
+create policy "read rehearsals" on public.rehearsals for select to authenticated using (true);
+create policy "admin rehearsals" on public.rehearsals for all to authenticated using (public.is_admin()) with check (public.is_admin());
+
+drop policy if exists "all attendance" on public.attendance;
+create policy "all attendance" on public.attendance for all to authenticated using (true) with check (true);
+
+do $$ begin
+  begin alter publication supabase_realtime add table public.members; exception when others then null; end;
+  begin alter publication supabase_realtime add table public.rehearsals; exception when others then null; end;
+  begin alter publication supabase_realtime add table public.attendance; exception when others then null; end;
+end $$;
+
+-- Leaders: members with extra rights, unlocked on a phone with their personal PIN ----------
+create extension if not exists pgcrypto;
+alter table public.members add column if not exists permissions text[] not null default '{}';
+
+create table if not exists public.leader_pins (member_id uuid primary key references public.members(id) on delete cascade, pin_hash text not null);
+create table if not exists public.leader_sessions (session_id text primary key, member_id uuid not null references public.members(id) on delete cascade, created_at timestamptz not null default now());
+alter table public.leader_pins enable row level security;      -- no policies: nobody reads these directly
+alter table public.leader_sessions enable row level security;
+
+create or replace function public.has_perm(p text) returns boolean
+language sql stable security definer set search_path = public as $$
+  select public.is_admin() or exists (
+    select 1 from public.leader_sessions ls join public.members m on m.id = ls.member_id
+    where ls.session_id = coalesce(auth.jwt() ->> 'session_id', '') and p = any(m.permissions) and m.active)
+$$;
+
+create or replace function public.set_leader_pin(p_member uuid, p_pin text) returns void
+language plpgsql security definer set search_path = public as $$
+begin
+  if not public.is_admin() then raise exception 'Only the admin can set leader PINs'; end if;
+  insert into public.leader_pins(member_id, pin_hash) values (p_member, crypt(p_pin, gen_salt('bf')))
+  on conflict (member_id) do update set pin_hash = excluded.pin_hash;
+  delete from public.leader_sessions where member_id = p_member;
+end $$;
+
+create or replace function public.unlock_leader(p_member uuid, p_pin text) returns text[]
+language plpgsql security definer set search_path = public as $$
+declare perms text[];
+begin
+  if not exists (select 1 from public.leader_pins where member_id = p_member and pin_hash = crypt(p_pin, pin_hash)) then
+    raise exception 'Wrong PIN';
+  end if;
+  insert into public.leader_sessions(session_id, member_id) values (auth.jwt() ->> 'session_id', p_member)
+  on conflict (session_id) do update set member_id = excluded.member_id, created_at = now();
+  select permissions into perms from public.members where id = p_member;
+  return perms;
+end $$;
+
+create or replace function public.lock_leader() returns void
+language sql security definer set search_path = public as $$
+  delete from public.leader_sessions where session_id = auth.jwt() ->> 'session_id'
+$$;
+
+-- Use the rights in the rules
+create or replace function public.guard_members() returns trigger
+language plpgsql as $$
+begin
+  if public.is_admin() then return new; end if;
+  if new.permissions is distinct from old.permissions then raise exception 'Only the admin can give rights'; end if;
+  if public.has_perm('members') then return new; end if;
+  if new.name is distinct from old.name or new.section is distinct from old.section or new.active is distinct from old.active then
+    raise exception 'Only the admin can change members';
+  end if;
+  return new;
+end $$;
+
+create or replace function public.guard_sunday_parts() returns trigger
+language plpgsql as $$
+begin
+  if public.has_perm('parts') then return coalesce(new, old); end if;
+  if tg_op <> 'UPDATE' then raise exception 'You may not add or remove service parts'; end if;
+  if new.name is distinct from old.name or new.color is distinct from old.color
+     or new.position is distinct from old.position or new.sunday_id is distinct from old.sunday_id then
+    raise exception 'You may not change service parts';
+  end if;
+  if new.singer is distinct from old.singer and not public.has_perm('roster') and current_setting('choir.swap', true) is distinct from 'on' then
+    raise exception 'Only the roster planners can change who is singing';
+  end if;
+  return new;
+end $$;
+
+create or replace function public.guard_songs() returns trigger
+language plpgsql as $$
+begin
+  if not public.has_perm('songs') then new.status := 'pending'; end if;
+  new.updated_at := now();
+  return new;
+end $$;
+
+drop policy if exists "admin edits songs" on public.songs;
+drop policy if exists "admin deletes songs" on public.songs;
+create policy "admin edits songs" on public.songs for update to authenticated using (public.has_perm('songs'));
+create policy "admin deletes songs" on public.songs for delete to authenticated using (public.has_perm('songs'));
+drop policy if exists "admin sundays" on public.sundays;
+create policy "admin sundays" on public.sundays for all to authenticated using (public.has_perm('services')) with check (public.has_perm('services'));
+drop policy if exists "admin rehearsals" on public.rehearsals;
+create policy "admin rehearsals" on public.rehearsals for all to authenticated using (public.has_perm('rehearsals')) with check (public.has_perm('rehearsals'));
+drop policy if exists "admin members" on public.members;
+drop policy if exists "admin delete members" on public.members;
+create policy "admin members" on public.members for insert to authenticated with check (public.has_perm('members'));
+create policy "admin delete members" on public.members for delete to authenticated using (public.has_perm('members'));
+
+-- Swap requests ------------------------------------------------------------------------
+create table if not exists public.swap_requests (
+  id uuid primary key default gen_random_uuid(),
+  part_id uuid not null references public.sunday_parts(id) on delete cascade,
+  from_name text not null,
+  to_member_id uuid not null references public.members(id) on delete cascade,
+  status text not null default 'pending' check (status in ('pending','accepted','declined')),
+  created_at timestamptz not null default now()
+);
+alter table public.swap_requests enable row level security;
+drop policy if exists "all swaps" on public.swap_requests;
+create policy "all swaps" on public.swap_requests for all to authenticated using (true) with check (true);
+do $$ begin begin alter publication supabase_realtime add table public.swap_requests; exception when others then null; end; end $$;
+
+-- Accepting puts the new name into the roster
+create or replace function public.accept_swap(p_id uuid) returns void
+language plpgsql security definer set search_path = public as $$
+declare r public.swap_requests; newname text;
+begin
+  select * into r from public.swap_requests where id = p_id and status = 'pending';
+  if not found then raise exception 'This request is no longer open'; end if;
+  select name into newname from public.members where id = r.to_member_id;
+  perform set_config('choir.swap', 'on', true);
+  update public.sunday_parts set singer = trim(regexp_replace(singer, r.from_name, newname, 'i')) where id = r.part_id;
+  update public.swap_requests set status = 'accepted' where id = p_id;
+end $$;
+
+-- Personal one-time sign-in codes ------------------------------------------------------
+-- After the shared choir password, each person picks their name and types a one-time code from the admin.
+-- The phone is then linked to that member until they sign out. Leaders get their rights this way too.
+create table if not exists public.member_codes (
+  member_id uuid primary key references public.members(id) on delete cascade,
+  code_hash text not null,
+  expires_at timestamptz not null
+);
+alter table public.member_codes enable row level security;   -- no policies
+
+create or replace function public.my_member() returns uuid
+language sql stable security definer set search_path = public as $$
+  select member_id from public.leader_sessions where session_id = coalesce(auth.jwt() ->> 'session_id', '')
+$$;
+
+create or replace function public.generate_member_code(p_member uuid) returns text
+language plpgsql security definer set search_path = public as $$
+declare code text := lpad((floor(random() * 1000000))::int::text, 6, '0');
+begin
+  if not public.has_perm('members') then raise exception 'Only the admin can make sign-in codes'; end if;
+  insert into public.member_codes(member_id, code_hash, expires_at) values (p_member, crypt(code, gen_salt('bf')), now() + interval '7 days')
+  on conflict (member_id) do update set code_hash = excluded.code_hash, expires_at = excluded.expires_at;
+  return code;
+end $$;
+
+create or replace function public.redeem_member_code(p_member uuid, p_code text) returns void
+language plpgsql security definer set search_path = public as $$
+begin
+  if not exists (select 1 from public.member_codes where member_id = p_member and code_hash = crypt(p_code, code_hash) and expires_at > now()) then
+    raise exception 'Wrong or expired code';
+  end if;
+  delete from public.member_codes where member_id = p_member;            -- one use only
+  insert into public.leader_sessions(session_id, member_id) values (auth.jwt() ->> 'session_id', p_member)
+  on conflict (session_id) do update set member_id = excluded.member_id, created_at = now();
+end $$;
+
+-- People answer only for themselves (leaders with the rehearsal right can answer for others)
+drop policy if exists "all attendance" on public.attendance;
+drop policy if exists "read attendance" on public.attendance;
+drop policy if exists "write own attendance" on public.attendance;
+create policy "read attendance" on public.attendance for select to authenticated using (true);
+create policy "write own attendance" on public.attendance for all to authenticated
+  using (member_id = public.my_member() or public.has_perm('rehearsals'))
+  with check (member_id = public.my_member() or public.has_perm('rehearsals'));
+
+-- Only the asked person can accept a swap
+create or replace function public.accept_swap(p_id uuid) returns void
+language plpgsql security definer set search_path = public as $$
+declare r public.swap_requests; newname text;
+begin
+  select * into r from public.swap_requests where id = p_id and status = 'pending';
+  if not found then raise exception 'This request is no longer open'; end if;
+  if r.to_member_id is distinct from public.my_member() and not public.has_perm('roster') then raise exception 'Only the asked person can accept'; end if;
+  select name into newname from public.members where id = r.to_member_id;
+  perform set_config('choir.swap', 'on', true);
+  update public.sunday_parts set singer = trim(regexp_replace(singer, r.from_name, newname, 'i')) where id = r.part_id;
+  update public.swap_requests set status = 'accepted' where id = p_id;
+end $$;
+
+-- Absences: a person marks a period when they are away (counts as "not coming") ---------
+create table if not exists public.absences (
+  id uuid primary key default gen_random_uuid(),
+  member_id uuid not null references public.members(id) on delete cascade,
+  start_date date not null,
+  end_date date not null check (end_date >= start_date),
+  note text not null default '',
+  created_at timestamptz not null default now()
+);
+alter table public.absences enable row level security;
+drop policy if exists "read absences" on public.absences;
+drop policy if exists "write own absences" on public.absences;
+create policy "read absences" on public.absences for select to authenticated using (true);
+create policy "write own absences" on public.absences for all to authenticated
+  using (member_id = public.my_member() or public.has_perm('rehearsals'))
+  with check (member_id = public.my_member() or public.has_perm('rehearsals'));
+do $$ begin
+  begin alter publication supabase_realtime add table public.absences; exception when others then null; end;
+end $$;
+
+-- Safety fixes (review 2026-12-12) ------------------------------------------------------
+-- 1. Sign-in codes: after 5 wrong tries the code stops working (no guessing).
+alter table public.member_codes add column if not exists tries int not null default 0;
+create or replace function public.redeem_member_code(p_member uuid, p_code text) returns void
+language plpgsql security definer set search_path = public as $$
+declare c public.member_codes;
+begin
+  select * into c from public.member_codes where member_id = p_member;
+  if not found or c.expires_at <= now() or c.tries >= 5 then raise exception 'Wrong or expired code'; end if;
+  if c.code_hash <> crypt(p_code, c.code_hash) then
+    update public.member_codes set tries = tries + 1 where member_id = p_member;
+    raise exception 'Wrong or expired code';
+  end if;
+  delete from public.member_codes where member_id = p_member;            -- one use only
+  insert into public.leader_sessions(session_id, member_id) values (auth.jwt() ->> 'session_id', p_member)
+  on conflict (session_id) do update set member_id = excluded.member_id, created_at = now();
+end $$;
+
+-- 2. A member who is "Not active" is no longer anyone on any phone.
+create or replace function public.my_member() returns uuid
+language sql stable security definer set search_path = public as $$
+  select ls.member_id from public.leader_sessions ls join public.members m on m.id = ls.member_id
+  where ls.session_id = coalesce(auth.jwt() ->> 'session_id', '') and m.active
+$$;
+
+-- 3. Lost phone: the admin signs a person out on all their phones.
+create or replace function public.sign_out_member(p_member uuid) returns void
+language plpgsql security definer set search_path = public as $$
+begin
+  if not public.has_perm('members') then raise exception 'Only the admin can do this'; end if;
+  delete from public.leader_sessions where member_id = p_member;
+  delete from public.member_codes where member_id = p_member;
+end $$;
+
+-- 4. Only you (or the members right) can tick "always there" for you.
+create or replace function public.guard_members() returns trigger
+language plpgsql as $$
+begin
+  if public.is_admin() then return new; end if;
+  if new.permissions is distinct from old.permissions then raise exception 'Only the admin can give rights'; end if;
+  if public.has_perm('members') then return new; end if;
+  if new.name is distinct from old.name or new.section is distinct from old.section or new.active is distinct from old.active then
+    raise exception 'Only the admin can change members';
+  end if;
+  if new.reliable is distinct from old.reliable and old.id is distinct from public.my_member() then
+    raise exception 'You can only change this for yourself';
+  end if;
+  return new;
+end $$;
+
+-- 5. Swap requests: only the scheduled person (or roster planners) can ask; only the asked person can answer.
+drop policy if exists "all swaps" on public.swap_requests;
+drop policy if exists "read swaps" on public.swap_requests;
+drop policy if exists "ask swaps" on public.swap_requests;
+drop policy if exists "answer swaps" on public.swap_requests;
+drop policy if exists "cancel swaps" on public.swap_requests;
+create policy "read swaps" on public.swap_requests for select to authenticated using (true);
+create policy "ask swaps" on public.swap_requests for insert to authenticated with check (
+  public.has_perm('roster') or lower(from_name) = (select lower(name) from public.members where id = public.my_member()));
+create policy "answer swaps" on public.swap_requests for update to authenticated using (
+  public.has_perm('roster') or to_member_id = public.my_member()
+  or lower(from_name) = (select lower(name) from public.members where id = public.my_member()));
+create policy "cancel swaps" on public.swap_requests for delete to authenticated using (
+  public.has_perm('roster') or lower(from_name) = (select lower(name) from public.members where id = public.my_member()));
+-- and the name swap no longer treats names as patterns
+create or replace function public.accept_swap(p_id uuid) returns void
+language plpgsql security definer set search_path = public as $$
+declare r public.swap_requests; newname text; pos int; cur text;
+begin
+  select * into r from public.swap_requests where id = p_id and status = 'pending';
+  if not found then raise exception 'This request is no longer open'; end if;
+  if r.to_member_id is distinct from public.my_member() and not public.has_perm('roster') then raise exception 'Only the asked person can accept'; end if;
+  select name into newname from public.members where id = r.to_member_id;
+  select singer into cur from public.sunday_parts where id = r.part_id;
+  pos := strpos(lower(cur), lower(r.from_name));
+  if pos = 0 then raise exception 'That person is no longer on this part'; end if;
+  perform set_config('choir.swap', 'on', true);
+  update public.sunday_parts set singer = trim(overlay(cur placing newname from pos for length(r.from_name))) where id = r.part_id;
+  update public.swap_requests set status = 'accepted' where id = p_id;
+end $$;
+
+-- 6. Deleting a rehearsal or service also deletes its attendance answers.
+create or replace function public.clean_attendance() returns trigger
+language plpgsql security definer set search_path = public as $$
+begin delete from public.attendance where event_id = old.id; return old; end $$;
+drop trigger if exists clean_attendance_r on public.rehearsals;
+drop trigger if exists clean_attendance_s on public.sundays;
+create trigger clean_attendance_r after delete on public.rehearsals for each row execute function public.clean_attendance();
+create trigger clean_attendance_s after delete on public.sundays for each row execute function public.clean_attendance();
+
+-- Review round 2 -------------------------------------------------------------------------
+-- Deleted songs that are still in old lists are hidden, not removed.
+alter table public.songs add column if not exists archived boolean not null default false;
+-- A swap can't be accepted after the service day (unanswered requests expire).
+create or replace function public.accept_swap(p_id uuid) returns void
+language plpgsql security definer set search_path = public as $$
+declare r public.swap_requests; newname text; pos int; cur text; d date;
+begin
+  select * into r from public.swap_requests where id = p_id and status = 'pending';
+  if not found then raise exception 'This request is no longer open'; end if;
+  select s.date into d from public.sunday_parts p join public.sundays s on s.id = p.sunday_id where p.id = r.part_id;
+  if d < current_date then raise exception 'This service is over'; end if;
+  if r.to_member_id is distinct from public.my_member() and not public.has_perm('roster') then raise exception 'Only the asked person can accept'; end if;
+  select name into newname from public.members where id = r.to_member_id;
+  select singer into cur from public.sunday_parts where id = r.part_id;
+  pos := strpos(lower(cur), lower(r.from_name));
+  if pos = 0 then raise exception 'That person is no longer on this part'; end if;
+  perform set_config('choir.swap', 'on', true);
+  update public.sunday_parts set singer = trim(overlay(cur placing newname from pos for length(r.from_name))) where id = r.part_id;
+  update public.swap_requests set status = 'accepted' where id = p_id;
+end $$;
+
+-- Events (concerts, weddings, church events) with a flyer ----------------------------------
+-- An event is a row in "sundays" with kind = 'event'. choir_sings = false: church event without a choir programme.
+alter table public.sundays add column if not exists kind text not null default 'service' check (kind in ('service','event'));
+alter table public.sundays add column if not exists title text not null default '';
+alter table public.sundays add column if not exists time text not null default '';
+alter table public.sundays add column if not exists place text not null default '';
+alter table public.sundays add column if not exists description text not null default '';
+alter table public.sundays add column if not exists flyer_url text not null default '';
+alter table public.sundays add column if not exists choir_sings boolean not null default true;
+alter table public.rehearsals add column if not exists event_id uuid references public.sundays(id) on delete set null;
+-- Flyer pictures: anyone with the link can see them (so they can be shared), only "services" can upload.
+insert into storage.buckets (id, name, public) values ('flyers', 'flyers', true) on conflict (id) do nothing;
+drop policy if exists "upload flyers" on storage.objects;
+create policy "upload flyers" on storage.objects for insert to authenticated with check (bucket_id = 'flyers' and public.has_perm('services'));
+drop policy if exists "delete flyers" on storage.objects;
+create policy "delete flyers" on storage.objects for delete to authenticated using (bucket_id = 'flyers' and public.has_perm('services'));
+
+-- ---------------------------------------------------------------
+-- Access for the app (signed-in users only). Row Level Security
+-- above still decides which rows each person may see or change.
+-- ---------------------------------------------------------------
+grant usage on schema public to anon, authenticated;
+grant select, insert, update, delete on all tables in schema public to authenticated;
+grant usage, select on all sequences in schema public to authenticated;
+grant execute on all functions in schema public to authenticated;

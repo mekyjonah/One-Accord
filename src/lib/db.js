@@ -1,0 +1,265 @@
+import { store } from './store.js';
+// Small data layer. Uses Supabase when configured, otherwise a local demo store in the browser.
+import { createClient } from '@supabase/supabase-js';
+
+const URL = import.meta.env.VITE_SUPABASE_URL;
+const KEY = import.meta.env.VITE_SUPABASE_ANON_KEY;
+export const ADMIN_EMAIL = 'admin@newlife-choir.app';
+export const CHOIR_EMAIL = 'choir@newlife-choir.app';
+export const DEMO = !URL || !KEY;
+
+const TABLES = ['songs', 'template_parts', 'sundays', 'sunday_parts', 'sunday_songs', 'members', 'rehearsals', 'attendance', 'swap_requests', 'absences'];
+const listeners = new Set();
+const emit = (table) => listeners.forEach((fn) => fn(table));
+export function onChange(fn) { listeners.add(fn); return () => listeners.delete(fn); }
+
+// ---------- Supabase backend ----------
+const supa = DEMO ? null : createClient(URL, KEY, { auth: { persistSession: true } });
+if (supa) {
+  const ch = supa.channel('all-changes');
+  TABLES.forEach((t) => ch.on('postgres_changes', { event: '*', schema: 'public', table: t }, () => emit(t)));
+  ch.subscribe();
+}
+
+// ---------- Local demo backend ----------
+// Same empty values the real database fills in, so the demo behaves the same.
+const DEFAULTS = {
+  songs: { version_label: '', language: 'English', default_key: '', sheet: '', notes: '', status: 'ready', archived: false },
+  sundays: { subtitle: '', kind: 'service', title: '', time: '', place: '', description: '', flyer_url: '', choir_sings: true },
+  sunday_parts: { singer: '', band_key: '', notes: '' },
+  members: { section: '', active: true, reliable: false, permissions: [] },
+  rehearsals: { time: '', place: '', notes: '', event_id: null },
+  absences: { note: '' },
+  template_parts: { color: '#6B2E6B' },
+};
+const uid = () => (crypto.randomUUID ? crypto.randomUUID() : String(Math.random()).slice(2));
+const LS = 'choir-demo-db-v5';
+function loadLocal() {
+  try { const d = JSON.parse(store.get(LS)); if (d) return d; } catch { /* empty */ }
+  return null;
+}
+let local = DEMO ? loadLocal() : null;
+let warnedFull = false;
+function saveLocal() {
+  if (!store.set(LS, JSON.stringify(local)) && !warnedFull) {
+    warnedFull = true;
+    setTimeout(() => window.alert('This device’s demo storage is full, so the last change will be lost when you close the app. Remove a flyer or two. (Once the app is hosted this limit is gone.)'), 0);
+  }
+}
+if (DEMO) {
+  window.addEventListener('storage', (e) => { if (e.key === LS) { local = loadLocal(); TABLES.forEach(emit); } });
+}
+
+export async function select(table, match = {}) {
+  if (supa) {
+    let q = supa.from(table).select('*');
+    Object.entries(match).forEach(([k, v]) => { q = Array.isArray(v) ? q.in(k, v) : q.eq(k, v); });
+    const { data, error } = await q;
+    if (error) throw error;
+    return data;
+  }
+  if (!local[table]) local[table] = [];
+  return (local[table] || []).filter((r) => Object.entries(match).every(([k, v]) => (Array.isArray(v) ? v.includes(r[k]) : r[k] === v)));
+}
+
+export async function insert(table, rows) {
+  const arr = Array.isArray(rows) ? rows : [rows];
+  if (supa) {
+    const { data, error } = await supa.from(table).insert(arr).select();
+    if (error) throw error;
+    return data;
+  }
+  const now = new Date().toISOString();
+  const made = arr.map((r) => ({ id: uid(), created_at: now, ...(DEFAULTS[table] || {}), ...r }));
+  local[table] = [...(local[table] || []), ...made];
+  saveLocal(); emit(table);
+  return made;
+}
+
+export async function update(table, id, patch) {
+  if (supa) {
+    const { error } = await supa.from(table).update(patch).eq('id', id);
+    if (error) throw error;
+    return;
+  }
+  local[table] = (local[table] || []).map((r) => (r.id === id ? { ...r, ...patch } : r));
+  saveLocal(); emit(table);
+}
+
+export async function upsertAttendance(row) {
+  if (supa) {
+    const { error } = await supa.from('attendance').upsert({ ...row, updated_at: new Date().toISOString() }, { onConflict: 'member_id,event_id' });
+    if (error) throw error;
+    return;
+  }
+  const list = local.attendance || [];
+  const ex = list.find((a) => a.member_id === row.member_id && a.event_id === row.event_id);
+  local.attendance = ex ? list.map((a) => (a === ex ? { ...a, ...row } : a)) : [...list, { id: uid(), ...row }];
+  saveLocal(); emit('attendance');
+}
+
+export async function remove(table, id) {
+  if (supa) {
+    const { error } = await supa.from(table).delete().eq('id', id);
+    if (error) throw error;
+    return;
+  }
+  local[table] = (local[table] || []).filter((r) => r.id !== id);
+  // cascade like the database does
+  if (table === 'sundays') { const ids = local.sunday_parts.filter((p) => p.sunday_id === id).map((p) => p.id); local.sunday_parts = local.sunday_parts.filter((p) => p.sunday_id !== id); local.sunday_songs = local.sunday_songs.filter((s) => !ids.includes(s.part_id)); }
+  if (table === 'sunday_parts') local.sunday_songs = local.sunday_songs.filter((s) => s.part_id !== id);
+  if (table === 'members' || table === 'rehearsals' || table === 'sundays') { local.attendance = (local.attendance || []).filter((a) => a.member_id !== id && a.event_id !== id); local.absences = (local.absences || []).filter((a) => a.member_id !== id); }
+  if (table === 'songs') local.sunday_songs = local.sunday_songs.filter((s) => s.song_id !== id);
+  if (table === 'sundays') local.rehearsals = (local.rehearsals || []).map((r) => (r.event_id === id ? { ...r, event_id: null } : r));
+  saveLocal(); TABLES.forEach(emit);
+}
+
+// ---------- Server functions (leaders, swaps) ----------
+export async function rpc(fn, args) {
+  if (supa) {
+    const { data, error } = await supa.rpc(fn, args);
+    if (error) throw new Error(error.message);
+    return data;
+  }
+  const members = local.members || [];
+  if (fn === 'set_leader_pin') { local.members = members.map((m) => (m.id === args.p_member ? { ...m, demo_pin: args.p_pin } : m)); saveLocal(); emit('members'); return null; }
+  if (fn === 'unlock_leader') { const m = members.find((x) => x.id === args.p_member); if (!m || !m.demo_pin || m.demo_pin !== args.p_pin) throw new Error('Wrong PIN'); return m.permissions || []; }
+  if (fn === 'lock_leader') return null;
+  if (fn === 'generate_member_code') {
+    const code = String(Math.floor(Math.random() * 1000000)).padStart(6, '0');
+    local.member_codes = { ...(local.member_codes || {}), [args.p_member]: { code, expires: Date.now() + 7 * 864e5 } };
+    saveLocal(); return code;
+  }
+  if (fn === 'redeem_member_code') {
+    const c = (local.member_codes || {})[args.p_member];
+    if (!c || c.expires < Date.now() || (c.tries || 0) >= 5) throw new Error('Wrong or expired code');
+    if (c.code !== String(args.p_code).trim()) { c.tries = (c.tries || 0) + 1; saveLocal(); throw new Error('Wrong or expired code'); }
+    delete local.member_codes[args.p_member];
+    const token = uid(); store.set('choir-device', token);
+    local.member_sessions = { ...(local.member_sessions || {}), [token]: args.p_member };
+    saveLocal(); return null;
+  }
+  if (fn === 'my_member') {
+    const id = (local.member_sessions || {})[store.get('choir-device')];
+    const m = members.find((x) => x.id === id);
+    return m && m.active !== false ? id : null;
+  }
+  if (fn === 'sign_out_member') {
+    local.member_sessions = Object.fromEntries(Object.entries(local.member_sessions || {}).filter(([, v]) => v !== args.p_member));
+    if (local.member_codes) delete local.member_codes[args.p_member];
+    saveLocal(); emit('members'); return null;
+  }
+  if (fn === 'accept_swap') {
+    const r = (local.swap_requests || []).find((x) => x.id === args.p_id && x.status === 'pending');
+    if (!r) throw new Error('This request is no longer open');
+    const to = members.find((m) => m.id === r.to_member_id);
+    local.sunday_parts = local.sunday_parts.map((p) => (p.id === r.part_id ? { ...p, singer: p.singer.replace(new RegExp(r.from_name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i'), to.name).trim() } : p));
+    local.swap_requests = local.swap_requests.map((x) => (x.id === r.id ? { ...x, status: 'accepted' } : x));
+    saveLocal(); emit('sunday_parts'); emit('swap_requests'); return null;
+  }
+  throw new Error('Unknown function ' + fn);
+}
+
+// ---------- Sign-in ----------
+export async function signIn(isAdmin, password) {
+  if (supa) {
+    const { error } = await supa.auth.signInWithPassword({ email: isAdmin ? ADMIN_EMAIL : CHOIR_EMAIL, password });
+    if (error) throw new Error('That password is not right.');
+    return;
+  }
+  if (password !== (isAdmin ? 'admin' : 'choir')) throw new Error('That password is not right. (Demo: "choir" or "admin")');
+  store.set('choir-demo-session', isAdmin ? 'admin' : 'choir');
+}
+
+export async function currentSession() {
+  if (supa) {
+    const { data } = await supa.auth.getSession();
+    const email = data.session?.user?.email;
+    if (!email) return null;
+    return { admin: email === ADMIN_EMAIL };
+  }
+  const s = store.get('choir-demo-session');
+  return s ? { admin: s === 'admin' } : null;
+}
+
+export async function signOut() {
+  if (supa) await supa.auth.signOut();
+  store.del('choir-demo-session');
+}
+
+export async function changeOwnPassword(pw) {
+  if (!supa) return;
+  const { error } = await supa.auth.updateUser({ password: pw });
+  if (error) throw error;
+}
+
+export function seedDemo(seed) {
+  if (!DEMO || local) return;
+  local = seed();
+  saveLocal();
+}
+
+// Save one box, but first check that nobody else changed it while you were typing.
+const plain = (v) => String(v || '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
+export async function saveField(table, id, field, orig, value) {
+  const [row] = await select(table, { id });
+  const cur = row ? row[field] ?? '' : '';
+  if ((cur || '') !== (orig || '') && (cur || '') !== (value || '')) {
+    const keepMine = window.confirm(`Someone else changed this box while you were typing.\n\nTheir version: “${plain(cur) || '(empty)'}”\nYour version: “${plain(value) || '(empty)'}”\n\nOK = keep yours · Cancel = keep theirs`);
+    if (!keepMine) { emit(table); return false; }
+  }
+  await update(table, id, { [field]: value });
+  return true;
+}
+
+// Load a backup file back in. Everything in the file comes back as it was then;
+// things added after the backup are kept.
+const RESTORE_ORDER = ['members', 'songs', 'template_parts', 'sundays', 'sunday_parts', 'sunday_songs', 'rehearsals', 'attendance', 'absences', 'swap_requests'];
+export async function restoreBackup(data) {
+  let n = 0;
+  for (const t of RESTORE_ORDER) {
+    const rows = Array.isArray(data[t]) ? data[t] : [];
+    if (!rows.length) continue;
+    if (supa) {
+      for (let i = 0; i < rows.length; i += 200) {
+        const { error } = await supa.from(t).upsert(rows.slice(i, i + 200), { onConflict: t === 'attendance' ? 'member_id,event_id' : 'id' });
+        if (error) throw new Error(`${t}: ${error.message}`);
+      }
+    } else {
+      const ids = new Set(rows.map((r) => r.id));
+      local[t] = [...(local[t] || []).filter((r) => !ids.has(r.id)), ...rows];
+    }
+    n += rows.length;
+  }
+  if (!supa) { saveLocal(); RESTORE_ORDER.forEach(emit); }
+  return n;
+}
+
+// Flyers: pictures are made smaller first (max 1400 px) so they load fast on phones.
+async function shrinkImage(file) {
+  const url = window.URL.createObjectURL(file);
+  try {
+    const img = await new Promise((ok, bad) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => bad(new Error('This picture can’t be opened here (iPhone HEIC photos sometimes). Please take a screenshot of it and choose that.')); i.src = url; });
+    const scale = Math.min(1, (supa ? 1400 : 1000) / Math.max(img.width, img.height)); // smaller in the demo (phone storage)
+    const c = document.createElement('canvas'); c.width = Math.round(img.width * scale); c.height = Math.round(img.height * scale);
+    c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+    return await new Promise((ok) => c.toBlob(ok, 'image/jpeg', 0.82));
+  } finally { window.URL.revokeObjectURL(url); }
+}
+export async function uploadFlyer(file) {
+  if (!file.type.startsWith('image/')) throw new Error('Please choose a picture (JPG or PNG). For a PDF, take a screenshot of it first.');
+  const blob = await shrinkImage(file);
+  if (supa) {
+    const path = `${uid()}.jpg`;
+    const { error } = await supa.storage.from('flyers').upload(path, blob, { contentType: 'image/jpeg' });
+    if (error) throw new Error(error.message);
+    return supa.storage.from('flyers').getPublicUrl(path).data.publicUrl;
+  }
+  return await new Promise((ok) => { const r = new FileReader(); r.onload = () => ok(r.result); r.readAsDataURL(blob); });
+}
+// Remove an old flyer file from storage (hosted version only; in the demo it lives inside the event).
+export async function deleteFlyer(url) {
+  if (!supa || !url) return;
+  const path = url.split('/flyers/')[1];
+  if (path) await supa.storage.from('flyers').remove([decodeURIComponent(path)]).catch(() => {});
+}
