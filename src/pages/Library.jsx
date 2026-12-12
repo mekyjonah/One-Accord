@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useRows, go } from '../lib/useData.js';
-import { firstTwoLines, matchesSong, fold } from '../lib/sheet.js';
+import { firstTwoLines, matchesSong, songRank, fold } from '../lib/sheet.js';
 import SongEditor from './SongEditor.jsx';
 import { Plus } from '../components/Icons.jsx';
 
@@ -14,7 +14,7 @@ export default function Library({ ctx }) {
   const hidden = (songs || []).filter((s) => s.archived);
   const all = (songs || []).filter((s) => !s.archived === !showHidden).sort((a, b) => fold(a.title).localeCompare(fold(b.title)) || a.version_label.localeCompare(b.version_label));
   const letters = [...new Set(all.map((s) => (fold(s.title)[0] || '#').toUpperCase()))];
-  const shown = all.filter((s) => matchesSong(s, q) && (!letter || (fold(s.title)[0] || '#').toUpperCase() === letter));
+  const shown = all.filter((s) => matchesSong(s, q) && (!letter || (fold(s.title)[0] || '#').toUpperCase() === letter)).sort((a, b) => songRank(a, q) - songRank(b, q));
   return (
     <>
       <header className="topbar">
@@ -22,7 +22,7 @@ export default function Library({ ctx }) {
         <button className="btn primary" onClick={() => setAdding(true)}><Plus width={16} />Add a song</button>
       </header>
       <div className="content">
-        <input className="input" style={{ maxWidth: 480 }} placeholder="Search by title or first line…" aria-label="Search songs" value={q} onChange={(e) => setQ(e.target.value)} />
+        <input className="input" style={{ maxWidth: 480 }} placeholder="Search by title or any line of the words…" aria-label="Search songs" value={q} onChange={(e) => setQ(e.target.value)} />
         <div className="letters">
           <button className={!letter ? 'on' : ''} onClick={() => setLetter('')} style={{ width: 'auto', padding: '0 12px' }}>All</button>
           {letters.map((l) => <button key={l} className={letter === l ? 'on' : ''} onClick={() => setLetter(letter === l ? '' : l)}>{l}</button>)}

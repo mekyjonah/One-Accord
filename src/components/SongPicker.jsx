@@ -1,11 +1,11 @@
 import { useMemo, useState } from 'react';
-import { firstTwoLines, matchesSong } from '../lib/sheet.js';
+import { firstTwoLines, matchesSong, songRank } from '../lib/sheet.js';
 
 // Choir members can only add songs by picking from the library, so the right version is always used.
 export default function SongPicker({ songs, onPick, onCreate }) {
   const [q, setQ] = useState('');
   const [open, setOpen] = useState(false);
-  const hits = useMemo(() => (q.trim() ? songs.filter((s) => !s.archived && matchesSong(s, q)).slice(0, 12) : []), [songs, q]);
+  const hits = useMemo(() => (q.trim() ? songs.filter((s) => !s.archived && matchesSong(s, q)).sort((a, b) => songRank(a, q) - songRank(b, q)).slice(0, 12) : []), [songs, q]);
   return (
     <div className="picker">
       <input

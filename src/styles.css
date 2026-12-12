@@ -37,7 +37,7 @@ h1, h2, h3 { letter-spacing: -0.015em; }
 
 .topbar { padding: 22px 32px 16px; display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; flex-wrap: wrap; border-bottom: 1px solid var(--line); }
 .topbar h1 { margin: 0; font-size: 26px; }
-.content { padding: 24px 32px 40px; flex: 1; }
+.content { padding: 24px 32px 96px; /* room at the bottom so the hosting badge never covers anything */ flex: 1; }
 
 /* Controls */
 .seg { display: flex; max-width: 100%; overflow-x: auto; scrollbar-width: none; background: #F1ECE6; border-radius: 12px; padding: 4px; gap: 2px; }

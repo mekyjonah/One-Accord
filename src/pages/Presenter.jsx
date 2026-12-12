@@ -6,6 +6,7 @@ import { longLabel } from '../lib/dates.js';
 import { Back, Screen } from '../components/Icons.jsx';
 
 const CH = 'choir-stage';
+const MAX_LINES = 4;
 
 // One slide per part of each song, in running order.
 function buildSlides(order) {
@@ -15,7 +16,16 @@ function buildSlides(order) {
       .map((p) => ({ label: p.label, lines: p.lines.filter((l) => l.kind !== 'chords').map((l) => ({ t: l.kind === 'translation', text: l.kind === 'translation' ? l.text : cleanLyric(l.text) })) }))
       .filter((p) => p.lines.length);
     if (!parts.length) slides.push({ songIdx, song: o.song, part: o.part, label: '', lines: [{ t: false, text: o.song.title }] });
-    parts.forEach((p) => slides.push({ songIdx, song: o.song, part: o.part, label: p.label, lines: p.lines }));
+    // Long parts are split so a slide never holds more than 4 sung lines (each keeps its translation).
+    parts.forEach((p) => {
+      const chunks = [];
+      p.lines.forEach((l) => {
+        const last = chunks.at(-1);
+        if (!l.t && (!last || last.filter((x) => !x.t).length >= MAX_LINES)) chunks.push([l]);
+        else if (last) last.push(l); else chunks.push([l]);
+      });
+      chunks.forEach((lines, i) => slides.push({ songIdx, song: o.song, part: o.part, label: chunks.length > 1 ? `${p.label ? p.label + ' ' : ''}(${i + 1}/${chunks.length})` : p.label, lines }));
+    });
   });
   return slides;
 }

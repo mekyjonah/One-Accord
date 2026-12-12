@@ -62,8 +62,15 @@ export function fold(s = '') {
   return s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9 ]/g, ' ').replace(/\s+/g, ' ').trim();
 }
 
-export function matchesSong(song, q) {
+// Search finds a song by its title, its first lines or any other line of its words.
+const allWords = (sheet) => parseSheet(sheet).flatMap((p) => p.lines.filter((l) => l.kind !== 'chords').map((l) => cleanLyric(l.text))).join(' ');
+export function songRank(song, q) {
   const f = fold(q);
-  if (!f) return true;
-  return fold(`${song.title} ${song.version_label} ${firstTwoLines(song.sheet)}`).includes(f);
+  if (!f) return 0;
+  if (fold(`${song.title} ${song.version_label} ${firstTwoLines(song.sheet)}`).includes(f)) return 0;
+  if (fold(allWords(song.sheet)).includes(f)) return 1;
+  return -1;
+}
+export function matchesSong(song, q) {
+  return songRank(song, q) >= 0;
 }

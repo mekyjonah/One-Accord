@@ -79,11 +79,18 @@ export async function select(table, match = {}) {
       if (vv === '__none__' || vv == null || (Array.isArray(vv) && !vv.length)) return [];
       m[k] = vv;
     }
-    let q = supa.from(table).select('*');
-    Object.entries(m).forEach(([k, v]) => { q = Array.isArray(v) ? q.in(k, v) : q.eq(k, v); });
-    const { data, error } = await q;
-    if (error) throw error;
-    return data;
+    // The database hands out at most 1000 rows per request, so bigger tables are read page by page.
+    const PAGE = 1000;
+    const out = [];
+    for (let from = 0; ; from += PAGE) {
+      let q = supa.from(table).select('*');
+      Object.entries(m).forEach(([k, v]) => { q = Array.isArray(v) ? q.in(k, v) : q.eq(k, v); });
+      const { data, error } = await q.order('id').range(from, from + PAGE - 1);
+      if (error) throw error;
+      out.push(...data);
+      if (data.length < PAGE) break;
+    }
+    return out;
   }
   if (!local[table]) local[table] = [];
   return (local[table] || []).filter((r) => Object.entries(match).every(([k, v]) => (Array.isArray(v) ? v.includes(r[k]) : r[k] === v)));

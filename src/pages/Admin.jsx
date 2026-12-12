@@ -352,7 +352,7 @@ function Backup() {
     const data = { app: 'One Accord', saved_at: new Date().toISOString() };
     for (const t of BACKUP_TABLES) data[t] = await select(t);
     const blob = new Blob([JSON.stringify(data, null, 1)], { type: 'application/json' });
-    const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = `newlife-choir-backup-${todayISO()}.json`; a.click();
+    const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = `one-accord-backup-${todayISO()}.json`; a.click();
     setTimeout(() => URL.revokeObjectURL(a.href), 2000);
     setMsg(`Saved: ${data.songs.length} songs, ${data.sundays.length} services, ${data.members.length} members.`);
   };

@@ -575,3 +575,6 @@ begin
   on conflict (member_id) do update set code_hash = excluded.code_hash, expires_at = excluded.expires_at, tries = 0;
   return code;
 end $$;
+-- Deleting a flyer needs read access to it too (the bucket is public anyway).
+drop policy if exists "read flyers" on storage.objects;
+create policy "read flyers" on storage.objects for select to authenticated using (bucket_id = 'flyers');
