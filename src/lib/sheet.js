@@ -13,7 +13,7 @@ export function isChordLine(line) {
   if (!t) return false;
   const tokens = t.replace(/[()[\]|]/g, ' ').split(/\s+/).filter(Boolean);
   if (!tokens.length) return false;
-  return tokens.every((tok) => /^\d+[#b]?!?(-\d+[#b]?!?)*$/.test(tok) || CHORD.test(tok) || /^[-–.x/]+$/.test(tok));
+  return tokens.every((tok) => /^\d+[#b]?!?([-/^]\d+[#b]?!?)*$/.test(tok) || CHORD.test(tok) || /^[-–.x/]+$/.test(tok));
 }
 export const isTranslation = (line) => line.trim().startsWith('>');
 export const isLabel = (line) => /^\s*\[[^\]]+\]\s*$/.test(line) && !isChordLine(line);
