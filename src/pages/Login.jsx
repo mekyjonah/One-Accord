@@ -1,13 +1,14 @@
 import { useState } from 'react';
 import { signIn, rpc, DEMO } from '../lib/db.js';
 import { Check } from '../components/Icons.jsx';
-import { useCanGoBack, goBack, go } from '../lib/useData.js';
+import { useCanGoBack, goBack, go, useChoirName } from '../lib/useData.js';
 
 export default function Login({ onDone }) {
   const [pw, setPw] = useState('');
   const [admin, setAdmin] = useState(false);
   const [err, setErr] = useState('');
   const [busy, setBusy] = useState(false);
+  const choirName = useChoirName();
   const submit = async (e) => {
     e.preventDefault(); setBusy(true); setErr('');
     try { await signIn(admin, pw); onDone(); } catch (x) { setErr(x.message); } finally { setBusy(false); }
@@ -19,7 +20,7 @@ export default function Login({ onDone }) {
           <img src="./icon.svg" alt="" width={56} height={56} style={{ borderRadius: 14, boxShadow: '0 4px 14px rgba(62,26,69,.25)' }} />
           <div>
             <h1 style={{ margin: 0, fontSize: 22 }}>One Accord</h1>
-            <div className="muted" style={{ fontSize: 14 }}>Newlife Choir · songs for every Sunday</div>
+            <div className="muted" style={{ fontSize: 14 }}>{choirName ? choirName + ' · ' : ''}songs for every Sunday</div>
           </div>
         </div>
         <label className="field">{admin ? 'Admin password' : 'Choir password'}

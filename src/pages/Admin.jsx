@@ -8,7 +8,7 @@ import { Plus } from '../components/Icons.jsx';
 import { useAlerts } from '../lib/alerts.js';
 import { dayLabel } from '../lib/dates.js';
 
-const TABS = [['alerts', 'Attention', 'roster'], ['sundays', 'Services', 'services'], ['members', 'Members', 'members'], ['leaders', 'Leaders', 'admin'], ['template', 'Service parts', 'admin'], ['pending', 'New songs', 'songs'], ['import', 'Import songs', 'songs'], ['settings', 'Passwords', 'admin'], ['backup', 'Backup', 'admin']];
+const TABS = [['alerts', 'Attention', 'roster'], ['sundays', 'Services', 'services'], ['members', 'Members', 'members'], ['leaders', 'Leaders', 'admin'], ['template', 'Service parts', 'admin'], ['pending', 'New songs', 'songs'], ['import', 'Import songs', 'songs'], ['settings', 'Name & passwords', 'admin'], ['backup', 'Backup', 'admin']];
 
 export default function Admin({ ctx, tab: wanted }) {
   const tabs = TABS.filter(([, , need]) => (need === 'admin' ? ctx.admin : ctx.can(need)));
@@ -327,11 +327,35 @@ function Import() {
   );
 }
 
+function ChoirName() {
+  const { rows } = useRows('settings');
+  const cur = rows?.find((r) => r.id === 'choir_name');
+  const [v, setV] = useState(null);
+  const [msg, setMsg] = useState('');
+  if (!rows) return null;
+  const value = v ?? cur?.value ?? '';
+  const save = async () => {
+    try { if (cur) await update('settings', 'choir_name', { value: value.trim() }); else await insert('settings', { id: 'choir_name', value: value.trim() }); setMsg('Saved. Everyone sees the new name.'); }
+    catch (e) { setMsg(e.message); }
+  };
+  return (
+    <div className="card" style={{ maxWidth: 560, display: 'flex', flexDirection: 'column', gap: 12 }}>
+      <b>Name of your choir or church</b>
+      <div className="muted" style={{ fontSize: 14 }}>Shown under “One Accord” in the menu and on the sign-in page.</div>
+      <input className="input" placeholder="e.g. Newlife Choir" value={value} onChange={(e) => { setV(e.target.value); setMsg(''); }} aria-label="Choir or church name" />
+      <button className="btn primary" style={{ alignSelf: 'flex-start' }} disabled={value.trim() === (cur?.value || '')} onClick={save}>Save name</button>
+      {msg && <div role="status">{msg}</div>}
+    </div>
+  );
+}
+
 function Settings() {
   const [pw, setPw] = useState('');
   const [msg, setMsg] = useState('');
   const save = async () => { try { await changeOwnPassword(pw); setMsg('Your admin password is changed.'); setPw(''); } catch (e) { setMsg(e.message); } };
   return (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
+    <ChoirName />
     <div className="card" style={{ maxWidth: 560, display: 'flex', flexDirection: 'column', gap: 12 }}>
       <b>Change the admin password</b>
       {DEMO && <div className="muted">Not available in demo mode.</div>}
@@ -340,11 +364,12 @@ function Settings() {
       {msg && <div role="status">{msg}</div>}
       <div className="muted" style={{ fontSize: 14, borderTop: '1px solid var(--line2)', paddingTop: 12 }}>To change the shared choir password: in Supabase open Authentication › Users, choose choir@newlife-choir.app and set a new password. Then tell the choir.</div>
     </div>
+    </div>
   );
 }
 
 
-const BACKUP_TABLES = ['songs', 'template_parts', 'sundays', 'sunday_parts', 'sunday_songs', 'members', 'rehearsals', 'attendance', 'absences', 'swap_requests'];
+const BACKUP_TABLES = ['settings', 'songs', 'template_parts', 'sundays', 'sunday_parts', 'sunday_songs', 'members', 'rehearsals', 'attendance', 'absences', 'swap_requests'];
 function Backup() {
   const [msg, setMsg] = useState('');
   const download = async () => {

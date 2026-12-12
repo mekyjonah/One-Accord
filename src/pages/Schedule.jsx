@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { useRows } from '../lib/useData.js';
+import { useRows, useYear } from '../lib/useData.js';
 import { insert, remove, update, upsertAttendance } from '../lib/db.js';
 import { statusOf, isMine, absenceOf, singers } from '../lib/alerts.js';
 import AbsenceCalendar, { shiftMonth, rangeLabel, dayCount } from '../components/AbsenceCalendar.jsx';
@@ -19,6 +19,7 @@ export default function Schedule({ ctx, tabs }) {
   const futureIds = (sundays || []).filter((s) => s.date >= today).map((s) => s.id);
   const { rows: parts } = useRows('sunday_parts', { sunday_id: futureIds.length ? futureIds : ['__none__'] }, ['sunday_parts', 'sundays']);
   const [tab, setTab] = useState('up');
+  const [year] = useYear();
   const past = tab === 'past';
   const [cal, setCal] = useState(null);
   const [open, setOpen] = useState(null);
@@ -56,7 +57,8 @@ export default function Schedule({ ctx, tabs }) {
             </div>
             <div className="row" style={{ gap: 6 }}>
               <span className="muted" style={{ fontSize: 13 }}>Pick a month:</span>
-              {[0, 1, 2, 3, 4, 5].map((n) => { const mk = shiftMonth(thisMonth, n); return <button key={mk} className="btn small" onClick={() => setCal(mk)}>{monthName(mk).split(' ')[0].slice(0, 3)}</button>; })}
+              <b style={{ fontSize: 13 }}>{year}</b>
+              {Array.from({ length: 12 }, (_, i) => { const mk = `${year}-${String(i + 1).padStart(2, '0')}`; return <button key={mk} className="btn small" style={mk < thisMonth ? { color: 'var(--faint)' } : null} onClick={() => setCal(mk)}>{monthName(mk).split(' ')[0].slice(0, 3)}</button>; })}
             </div>
             {myAway.map((a) => <div key={a.id} style={{ fontSize: 14, color: '#A3262A' }}>Away {rangeLabel(a)}{a.note && <span className="muted"> · {a.note}</span>}</div>)}
           </div>

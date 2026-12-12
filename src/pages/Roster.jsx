@@ -215,7 +215,8 @@ function RosterCards({ ctx, tabs, byPerson }) {
 function ByPerson({ ctx, services, partsOf }) {
   const turns = (name) => services.flatMap((s) => partsOf(s.id).filter((p) => splitNames(p.singer).includes(fold(name))).map((p) => ({ s, p })));
   const active = singers(ctx.members);
-  const withTurns = active.map((m) => ({ m, t: turns(m.name) })).sort((a, b) => b.t.length - a.t.length);
+  // Your own schedule first, then everyone else.
+  const withTurns = active.map((m) => ({ m, t: turns(m.name) })).sort((a, b) => (b.m.id === ctx.me?.id) - (a.m.id === ctx.me?.id) || b.t.length - a.t.length);
   const free = withTurns.filter((x) => !x.t.length);
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>

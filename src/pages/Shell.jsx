@@ -1,8 +1,8 @@
 import { useState, useEffect } from 'react';
-import { useRows, go, useCanGoBack, goBack, useYear, setDefaultYear } from '../lib/useData.js';
+import { useRows, go, useCanGoBack, goBack, useYear, setDefaultYear, useChoirName } from '../lib/useData.js';
 import { monthKey, monthName, dayLabel, MONTH_COLORS, todayISO } from '../lib/dates.js';
 import { defaultSunday } from '../lib/sundays.js';
-import { Music, Book, Gear, Out, Users, Back, Star } from '../components/Icons.jsx';
+import { Book, Gear, Out, Users, Back, Star, Calendar } from '../components/Icons.jsx';
 
 export default function Shell({ ctx, route, children }) {
   const { rows: sundays } = useRows('sundays');
@@ -21,6 +21,7 @@ export default function Shell({ ctx, route, children }) {
   const [year, setYear] = useYear();
   useEffect(() => { if (next) setDefaultYear(Number(next.date.slice(0, 4))); }, [next?.id]); // eslint-disable-line
   const yearMonths = months.filter((m) => m.startsWith(String(year)));
+  const choirName = useChoirName();
   const [menuOpen, setMenuOpen] = useState(false);
   useEffect(() => { setMenuOpen(false); }, [route.join('/')]); // eslint-disable-line
 
@@ -28,19 +29,21 @@ export default function Shell({ ctx, route, children }) {
     <div className="shell">
       <nav className={'months' + (menuOpen ? ' open' : '')} aria-label="Main menu">
         <div className="brand-row">
-          <a className="brand" href="#/"><img src="./icon.svg" alt="" width={30} height={30} style={{ borderRadius: 8 }} /><span>One Accord<small className="brand-sub">Newlife Choir</small></span></a>
+          <a className="brand" href="#/"><img src="./icon.svg" alt="" width={30} height={30} style={{ borderRadius: 8 }} /><span>One Accord{choirName && <small className="brand-sub">{choirName}</small>}</span></a>
           <button className="btn small menu-toggle" aria-expanded={menuOpen} onClick={() => setMenuOpen(!menuOpen)}>{menuOpen ? 'Close' : 'Menu'}</button>
         </div>
         <div className="menu-main">
-          <a className={'nav' + (section === 'sunday' || section === '' ? ' on' : '')} href="#/"><Music />Services &amp; songs</a>
-          <a className={'nav' + (section === 'events' ? ' on' : '')} href="#/events"><Star />Upcoming events</a>
-          <a className={'nav' + (section === 'roster' || section === 'schedule' ? ' on' : '')} href="#/roster"><Users />Roster &amp; rehearsals</a>
+          {ctx.me && <div className="nav" style={{ cursor: 'default', fontWeight: 700 }}><Users />{ctx.me.name}{ctx.leader && <span className="badge" style={{ background: 'var(--accent-soft)', color: 'var(--accent)' }}>Leader</span>}</div>}
+          {ctx.admin && <div className="nav" style={{ cursor: 'default', fontWeight: 700 }}><Users />Admin</div>}
+          {!ctx.admin && <a className={'nav' + (section === 'roles' ? ' on' : '')} href="#/roles"><Gear />My roles</a>}
+          <a className={'nav' + (section === 'roster' || section === 'schedule' ? ' on' : '')} href="#/roster"><Calendar />Roster &amp; attendance</a>
           <a className={'nav' + (section === 'library' ? ' on' : '')} href="#/library"><Book />Song library</a>
-          {ctx.staff && <a className={'nav' + (section === 'admin' ? ' on' : '')} href="#/admin"><Gear />{ctx.admin ? 'Admin' : 'Leader tools'}</a>}
+          <a className={'nav' + (section === 'events' ? ' on' : '')} href="#/events"><Star />Upcoming events</a>
+          {ctx.staff && <a className={'nav' + (section === 'admin' ? ' on' : '')} href="#/admin"><Gear />{ctx.admin ? 'Admin tools' : 'Leader tools'}</a>}
         </div>
         <div className="menu-months">
           <div className="row" style={{ justifyContent: 'space-between', padding: '0 4px 6px 10px', flexWrap: 'nowrap' }}>
-            <span className="eyebrow" style={{ padding: 0 }}>Months</span>
+            <span className="eyebrow" style={{ padding: 0 }}>Services</span>
             <span className="row" style={{ gap: 2, flexWrap: 'nowrap' }}>
               <button className="tiny" aria-label="Previous year" onClick={() => setYear(year - 1)}>‹</button>
               <b style={{ fontSize: 13 }}>{year}</b>
@@ -58,8 +61,6 @@ export default function Shell({ ctx, route, children }) {
           {!yearMonths.length && <div className="empty">No services in {year} yet.</div>}
         </div>
         <div className="menu-me">
-          {ctx.me && <div className="nav" style={{ cursor: 'default' }}><Users />{ctx.me.name}{ctx.leader && <span className="badge" style={{ background: 'var(--accent-soft)', color: 'var(--accent)' }}>Leader</span>}</div>}
-          {!ctx.admin && <a className="nav" href="#/roles"><Gear />My roles</a>}
           <button className="nav" onClick={ctx.logout}><Out />Sign out</button>
         </div>
       </nav>

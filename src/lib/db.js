@@ -8,7 +8,7 @@ export const ADMIN_EMAIL = 'admin@newlife-choir.app';
 export const CHOIR_EMAIL = 'choir@newlife-choir.app';
 export const DEMO = !URL || !KEY;
 
-const TABLES = ['songs', 'template_parts', 'sundays', 'sunday_parts', 'sunday_songs', 'members', 'rehearsals', 'attendance', 'swap_requests', 'absences'];
+const TABLES = ['songs', 'template_parts', 'sundays', 'sunday_parts', 'sunday_songs', 'members', 'rehearsals', 'attendance', 'swap_requests', 'absences', 'settings'];
 const listeners = new Set();
 // Changes are announced in small batches, so adding a whole year doesn't reload the lists hundreds of times.
 const pendingTables = new Set(); let emitTimer = null;
@@ -253,7 +253,7 @@ export async function saveField(table, id, field, orig, value) {
 
 // Load a backup file back in. Everything in the file comes back as it was then;
 // things added after the backup are kept.
-const RESTORE_ORDER = ['members', 'songs', 'template_parts', 'sundays', 'sunday_parts', 'sunday_songs', 'rehearsals', 'attendance', 'absences', 'swap_requests'];
+const RESTORE_ORDER = ['settings', 'members', 'songs', 'template_parts', 'sundays', 'sunday_parts', 'sunday_songs', 'rehearsals', 'attendance', 'absences', 'swap_requests'];
 export async function restoreBackup(data) {
   let n = 0;
   for (const t of RESTORE_ORDER) {

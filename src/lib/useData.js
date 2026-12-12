@@ -68,3 +68,11 @@ export function useYear() {
   const set = (v) => { chosenYear = v; store.set('choir-year', String(v)); yearListeners.forEach((f) => f(v)); };
   return [y, set];
 }
+
+// The choir / church name under "One Accord", set by the admin (Admin › Settings). Remembered on the phone for the sign-in page.
+export function useChoirName() {
+  const { rows } = useRows('settings');
+  const v = rows?.find((r) => r.id === 'choir_name')?.value;
+  useEffect(() => { if (v !== undefined) store.set('choir-name', v); }, [v]);
+  return v !== undefined ? v : (store.get('choir-name') ?? '');
+}

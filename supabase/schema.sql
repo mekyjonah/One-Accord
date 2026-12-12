@@ -578,3 +578,15 @@ end $$;
 -- Deleting a flyer needs read access to it too (the bucket is public anyway).
 drop policy if exists "read flyers" on storage.objects;
 create policy "read flyers" on storage.objects for select to authenticated using (bucket_id = 'flyers');
+
+-- App settings (2026-12-13): e.g. the choir/church name shown under "One Accord". Everyone can read, only the admin changes.
+create table if not exists public.settings (id text primary key, value text not null default '');
+alter table public.settings enable row level security;
+drop policy if exists "read settings" on public.settings;
+drop policy if exists "admin writes settings" on public.settings;
+create policy "read settings" on public.settings for select to anon, authenticated using (true);
+create policy "admin writes settings" on public.settings for all to authenticated using (public.is_admin()) with check (public.is_admin());
+grant select on public.settings to anon, authenticated;
+grant insert, update, delete on public.settings to authenticated;
+insert into public.settings (id, value) values ('choir_name', 'Newlife Choir') on conflict (id) do nothing;
+do $$ begin begin alter publication supabase_realtime add table public.settings; exception when others then null; end; end $$;

@@ -245,3 +245,8 @@ button, a { -webkit-tap-highlight-color: rgba(107,46,107,.12); }
   #netlify-badge, [id*="netlify"] { display: none !important; }
 }
 @media (max-width: 480px) { .seg button { padding: 0 11px; } }
+/* Phone menu: the year and months sit on their own coloured band */
+@media (max-width: 900px) {
+  .months.open .menu-months { background: #EBDDEB; border-radius: 12px; padding: 8px; margin: 4px 0; }
+  .menu-me { justify-content: flex-start; }
+}
