@@ -3,7 +3,6 @@ import { currentSession, signOut, DEMO, seedDemo, rpc } from './lib/db.js';
 import { useHashRoute, useLocal, go, useRows } from './lib/useData.js';
 import { demoSeed } from './lib/seed.js';
 import Login, { RolePicker, MemberLogin } from './pages/Login.jsx';
-import Schedule from './pages/Schedule.jsx';
 import EventsPage from './pages/Events.jsx';
 import Roster from './pages/Roster.jsx';
 import Shell from './pages/Shell.jsx';
@@ -59,9 +58,9 @@ export default function App() {
   };
 
   let page;
-  if (route[0] === 'schedule') page = <Schedule ctx={ctx} />;
+  if (route[0] === 'schedule') page = <Roster ctx={ctx} sub="attend" />;
   else if (route[0] === 'events') page = <EventsPage ctx={ctx} />;
-  else if (route[0] === 'roster') page = <Roster ctx={ctx} />;
+  else if (route[0] === 'roster') page = <Roster ctx={ctx} sub={route[1]} />;
   else if (route[0] === 'present') page = <Presenter ctx={ctx} sundayId={route[1]} />;
   else if (route[0] === 'library') page = route[1] ? <SongPage ctx={ctx} songId={route[1]} /> : <Library ctx={ctx} />;
   else if (route[0] === 'admin' && ctx.staff) page = <Admin ctx={ctx} tab={route[1] || 'alerts'} />;

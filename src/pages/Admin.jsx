@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { useRows, go } from '../lib/useData.js';
+import { useRows, go, useYear } from '../lib/useData.js';
 import { insert, update, remove, select, changeOwnPassword, DEMO, rpc, restoreBackup } from '../lib/db.js';
 import { PERMS } from '../lib/perms.js';
 import { longLabel, nextSundayISO, addDays, todayISO } from '../lib/dates.js';
@@ -44,7 +44,7 @@ function Sundays() {
   const [msg, setMsg] = useState('');
   const thisYear = Number(todayISO().slice(0, 4));
   const [newYear, setNewYear] = useState(thisYear + 1);
-  const [showYear, setShowYear] = useState(thisYear);
+  const [showYear, setShowYear] = useYear();
   if (!sundays || !template) return <p className="muted">Loading…</p>;
   const have = new Set(sundays.map((s) => s.date));
   const add = async (d) => { if (have.has(d)) { setMsg('That Sunday already exists.'); return; } await createService(d, label); setLabel(''); setMsg('Added ' + longLabel(d) + '.'); };
@@ -173,7 +173,7 @@ function Alerts({ ctx }) {
   );
 }
 
-const SECTIONS = ['Soprano', 'Alto', 'Tenor', 'Bass', 'Band', 'Media', ''];
+const SECTIONS = ['Soprano', 'Alto', 'Tenor', 'Bass', 'Band', 'Media', 'Not singing', ''];
 // Renaming someone also renames them in the coming services, so their reminders keep working.
 async function renameMember(m, newName, canRoster) {
   await update('members', m.id, { name: newName });
@@ -211,7 +211,7 @@ function Members({ ctx }) {
       </form>
       <div className="card">
         <b>{list.length} members</b>
-        <div className="muted" style={{ fontSize: 14, margin: '4px 0 8px' }}>To sign in, a member needs a personal code: tap “New sign-in code” and give it to them in person or by private message. It works once and for 7 days. They need a new one for a new phone or after signing out. Lost phone or someone left? Tap “Sign out phones”, or “Not active”: that person can no longer do anything.</div>
+        <div className="muted" style={{ fontSize: 14, margin: '4px 0 8px' }}>To sign in, a member needs a personal code: tap “New sign-in code” and give it to them in person or by private message. It works once and for 7 days. They need a new one for a new phone or after signing out. Lost phone or someone left? Tap “Sign out phones”, or “Not active”: that person can no longer do anything. Members set to Band, Media or “Not singing” don’t appear in the lead singer lists.</div>
         {list.map((m) => (
           <div key={m.id} className="row" style={{ justifyContent: 'space-between', padding: '8px 0', borderBottom: '1px solid var(--line2)', opacity: m.active === false ? 0.5 : 1 }}>
             <input className="input" style={{ flex: 2, minWidth: 160, minHeight: 36 }} defaultValue={m.name} key={m.name} aria-label="Name" onBlur={(e) => e.target.value.trim() && e.target.value.trim() !== m.name && renameMember(m, e.target.value.trim(), ctx.can('roster'))} />

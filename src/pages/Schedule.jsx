@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useRows } from '../lib/useData.js';
 import { insert, remove, update, upsertAttendance } from '../lib/db.js';
-import { statusOf, isMine, absenceOf } from '../lib/alerts.js';
+import { statusOf, isMine, absenceOf, singers } from '../lib/alerts.js';
 import AbsenceCalendar, { shiftMonth, rangeLabel, dayCount } from '../components/AbsenceCalendar.jsx';
 import { dayLabel } from '../lib/dates.js';
 import { longLabel, todayISO, addDays, monthName, monthKey } from '../lib/dates.js';
@@ -10,7 +10,7 @@ import { Plus } from '../components/Icons.jsx';
 const LABEL = { yes: 'Coming', maybe: 'Maybe', no: 'Not coming' };
 const COLOR = { yes: '#2D7A5C', maybe: '#9A6B12', no: '#A3262A' };
 
-export default function Schedule({ ctx }) {
+export default function Schedule({ ctx, tabs }) {
   const { rows: rehearsals } = useRows('rehearsals');
   const { rows: sundays } = useRows('sundays');
   const { rows: att } = useRows('attendance');
@@ -40,9 +40,12 @@ export default function Schedule({ ctx }) {
   return (
     <>
       <header className="topbar">
-        <div><div className="muted" style={{ fontSize: 13, marginBottom: 4 }}>{ctx.me ? `Answering as ${ctx.me.name}` : 'As admin you can answer for people under “Show who’s coming”'}</div><h1>Rehearsals &amp; attendance</h1></div>
-        <div className="seg"><button className={tab === 'up' ? 'on' : ''} onClick={() => setTab('up')}>Coming up</button><button className={past ? 'on' : ''} onClick={() => setTab('past')}>Past</button>{ctx.can('rehearsals') && <button className={tab === 'away' ? 'on' : ''} onClick={() => setTab('away')}>Who’s away</button>}</div>
+        <div><div className="muted" style={{ fontSize: 13, marginBottom: 4 }}>{ctx.me ? `Rehearsals & attendance · answering as ${ctx.me.name}` : 'Rehearsals & attendance · as admin you can answer for people under “Show who’s coming”'}</div><h1>Roster</h1></div>
+        {tabs}
       </header>
+      <nav aria-label="Attendance view" className="monthbar">
+        <div className="seg"><button className={tab === 'up' ? 'on' : ''} onClick={() => setTab('up')}>Coming up</button><button className={past ? 'on' : ''} onClick={() => setTab('past')}>Past</button>{ctx.can('rehearsals') && <button className={tab === 'away' ? 'on' : ''} onClick={() => setTab('away')}>Who’s away</button>}</div>
+      </nav>
       {tab === 'away' ? <AwayView ctx={ctx} abs={abs} parts={datedParts} events={allEvents} att={att} openCal={(mk) => setCal(mk)} /> : (
       <div className="content" style={{ display: 'flex', flexDirection: 'column', gap: 12, maxWidth: 860 }}>
         {(ctx.me || ctx.can('rehearsals')) && !past && (
@@ -151,7 +154,7 @@ function NotComingDialog({ ctx, warn, onClose }) {
         <label className="row" style={{ fontSize: 15 }}><input type="checkbox" checked={told} onChange={(e) => setTold(e.target.checked)} style={{ width: 22, height: 22 }} />I’ve told the choir leader</label>
         <label className="row" style={{ fontSize: 15 }}><input type="checkbox" checked={handed} onChange={(e) => setHanded(e.target.checked)} style={{ width: 22, height: 22 }} />I’ve given my part to someone else</label>
         {handed && <input className="input" list="member-names-dlg" placeholder="Who takes over?" value={who} onChange={(e) => setWho(e.target.value)} aria-label="Who takes over" />}
-        <datalist id="member-names-dlg">{ctx.members.map((m) => <option key={m.id} value={m.name} />)}</datalist>
+        <datalist id="member-names-dlg">{singers(ctx.members).map((m) => <option key={m.id} value={m.name} />)}</datalist>
         {!told && <div style={{ fontSize: 14, color: '#A3262A' }}>Please let your choir leader know as soon as you can.</div>}
         <div className="row" style={{ justifyContent: 'flex-end' }}>
           <button className="btn" onClick={onClose}>I’ll come after all</button>

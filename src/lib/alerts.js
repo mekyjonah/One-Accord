@@ -61,3 +61,7 @@ export function useAlerts(ctx) {
   const declined = ctx.me ? allSwaps.filter((w) => w.status === 'declined' && fold(w.from_name) === fold(ctx.me.name)).map((w) => { const p = parts.find((x) => x.id === w.part_id); return p && { swap: w, part: p, service: byId[p.sunday_id], to: ctx.members.find((m) => m.id === w.to_member_id) }; }).filter(Boolean) : [];
   return { myWeek, myClashes, doubles, notComing, pending, incoming, openSwaps, declined };
 }
+
+// Members who lead songs. "Band", "Media" and "Not singing" members are left out of singer and swap lists.
+export const NON_SINGING = ['Band', 'Media', 'Not singing'];
+export const singers = (members = []) => members.filter((m) => m.active !== false && !NON_SINGING.includes(m.section)).sort((a, b) => a.name.localeCompare(b.name));

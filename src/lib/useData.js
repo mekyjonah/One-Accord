@@ -55,3 +55,16 @@ export function useCanGoBack() {
 export function goBack() {
   if (stack.length > 1) window.location.hash = stack[stack.length - 2];
 }
+
+// One chosen year for the whole app: stays the same on every page until someone picks another year.
+const yearListeners = new Set();
+let chosenYear = (() => { const v = Number(store.get('choir-year')); return v > 2000 ? v : null; })();
+let fallbackYear = null; // until someone picks a year: the year of the next service
+const shownYear = () => chosenYear ?? fallbackYear ?? new Date().getFullYear();
+export function setDefaultYear(v) { if (fallbackYear === v) return; fallbackYear = v; if (chosenYear === null) yearListeners.forEach((f) => f(shownYear())); }
+export function useYear() {
+  const [y, setY] = useState(shownYear);
+  useEffect(() => { const f = (v) => setY(v); yearListeners.add(f); setY(shownYear()); return () => yearListeners.delete(f); }, []);
+  const set = (v) => { chosenYear = v; store.set('choir-year', String(v)); yearListeners.forEach((f) => f(v)); };
+  return [y, set];
+}

@@ -1,3 +1,4 @@
+import { singers } from '../lib/alerts.js';
 import { useState } from 'react';
 import SongSheet from '../components/SongSheet.jsx';
 import { useLocal, go } from '../lib/useData.js';
@@ -193,7 +194,7 @@ export default function SundayPage({ ctx, sundayId }) {
           })}
         </div>
         )}
-        <datalist id="member-names">{ctx.members.map((m) => <option key={m.id} value={m.name} />)}</datalist>
+        <datalist id="member-names">{singers(ctx.members).map((m) => <option key={m.id} value={m.name} />)}</datalist>
         {ctx.can('parts') && view === 'choir' && <AdminParts sunday={sunday} parts={parts} />}
         </>}
       </div>

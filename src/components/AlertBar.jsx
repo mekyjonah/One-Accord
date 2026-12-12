@@ -19,14 +19,14 @@ export default function AlertBar({ ctx }) {
     const id = 'week-' + week.map((x) => x.part.id).join('-');
     if (!hidden.includes(id)) out.push(
       <div key={id} style={box('#F4EEF4', '#4A1F4A')} role="status">
-        <span><b>You’re ministering this week:</b> {group(week).map((g) => `${dayLabel(g.service.date)} (${g.parts.map((p) => p.name).join(', ')})`).join('; ')}. Can’t make it? Answer in <a href="#/schedule">Rehearsals &amp; attendance</a>.</span>
+        <span><b>You’re ministering this week:</b> {group(week).map((g) => `${dayLabel(g.service.date)} (${g.parts.map((p) => p.name).join(', ')})`).join('; ')}. Can’t make it? Answer in <a href="#/roster/attend">Roster › Rehearsals &amp; attendance</a>.</span>
         <button className="tiny" aria-label="Hide" onClick={() => setHidden([...hidden, id])}><X width={16} /></button>
       </div>);
   }
   group(a.myClashes).forEach((c) => out.push(
     <div key={'clash-' + c.service.id} style={box('#FBEAEA', '#7A1D20')} role="alert">
       <span><b>You said you’re not coming on {dayLabel(c.service.date)}, but you’re scheduled for {c.parts.map((p) => p.name).join(' and ')}.</b> Have you told your choir leader and handed your part to someone? {c.note && <i>({c.note})</i>}</span>
-      <a className="btn small" href="#/schedule">Check</a>
+      <a className="btn small" href="#/roster/attend">Check</a>
     </div>));
   a.incoming.forEach((x) => out.push(
     <div key={'swap-' + x.swap.id} style={box('#EAF2FB', '#1E3F66')} role="alert">

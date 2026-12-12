@@ -1,34 +1,38 @@
+import { singers } from '../lib/alerts.js';
 import { SingerInput } from '../components/LiveInput.jsx';
 import { useEffect, useRef, useState } from 'react';
-import { useRows, useLocal } from '../lib/useData.js';
+import { useRows, useLocal, useYear } from '../lib/useData.js';
 import { update, insert, remove } from '../lib/db.js';
 import { dayLabel, todayISO, MONTH_COLORS } from '../lib/dates.js';
 import { createService } from '../lib/sundays.js';
 import { fold } from '../lib/sheet.js';
 import { Plus } from '../components/Icons.jsx';
 import RosterTable from './RosterTable.jsx';
+import Schedule from './Schedule.jsx';
 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 import { splitNames, isMine } from '../lib/alerts.js';
 import { Down, Up } from '../components/Icons.jsx';
 const short = (n) => n.replace(/ songs$/i, '');
 
-export default function Roster({ ctx }) {
+export default function Roster({ ctx, sub }) {
   const [tab, setTab] = useLocal('choir-roster-tab', 'cards');
+  useEffect(() => { if (sub && sub !== tab) setTab(sub); }, [sub]); // eslint-disable-line react-hooks/exhaustive-deps
   const tabs = (
     <div className="seg" role="tablist" aria-label="Roster view">
-      {[['cards', 'Services'], ['person', 'By person'], ['table', 'Table']].map(([id, name]) => (
+      {[['cards', 'Services'], ['person', 'By person'], ['table', 'Table'], ['attend', 'Rehearsals']].map(([id, name]) => (
         <button key={id} role="tab" aria-selected={tab === id} className={tab === id ? 'on' : ''} onClick={() => setTab(id)}>{name}</button>
       ))}
     </div>
   );
   if (tab === 'table') return <RosterTable ctx={ctx} tabs={tabs} />;
+  if (tab === 'attend') return <Schedule ctx={ctx} tabs={tabs} />;
   return <RosterCards ctx={ctx} tabs={tabs} byPerson={tab === 'person'} />;
 }
 
 function RosterCards({ ctx, tabs, byPerson }) {
   const today = todayISO();
-  const [year, setYear] = useLocal('choir-roster-year', Number(today.slice(0, 4)));
+  const [year, setYear] = useYear();
   const [month, setMonth] = useLocal('choir-roster-month', Number(today.slice(5, 7)));
   const [editing, setEditing] = useState(null);
   const [openIdRaw, setOpenId] = useLocal('choir-roster-open', '__default__');
@@ -44,17 +48,21 @@ function RosterCards({ ctx, tabs, byPerson }) {
   const { rows: parts } = useRows('sunday_parts', { sunday_id: ids.length ? ids : ['__none__'] }, ['sunday_parts', 'sundays']);
   const { rows: swaps } = useRows('swap_requests', { status: 'pending' });
   const [detail, setDetail] = useState(null);
-  // On opening: if the remembered month has no services, jump to the next month that has some.
-  const jumped = useRef(false);
+  // If the remembered month has no services in the chosen year, show the first month of that year that has some
+  // (the next one coming up if there is one). The year itself only changes when someone picks it.
+  const jumped = useRef(null);
   useEffect(() => {
-    if (jumped.current || !sundays) return;
-    jumped.current = true;
-    if (!inMonth.length && nextOnes[0]) { setYear(Number(nextOnes[0].date.slice(0, 4))); setMonth(Number(nextOnes[0].date.slice(5, 7))); }
-  }, [sundays]); // eslint-disable-line react-hooks/exhaustive-deps
+    if (!sundays || jumped.current === year) return;
+    jumped.current = year;
+    if (inMonth.length) return;
+    const inYear = sorted.filter((s) => s.date.startsWith(`${year}-`));
+    const pick = inYear.find((s) => s.date >= today) || inYear[0];
+    if (pick) setMonth(Number(pick.date.slice(5, 7)));
+  }, [sundays, year]); // eslint-disable-line react-hooks/exhaustive-deps
   if (!sundays || !parts || !swaps) return <div className="content muted">Loading…</div>;
   const partsOf = (sid) => parts.filter((p) => p.sunday_id === sid).sort((a, b) => a.position - b.position);
   const hasMonth = (m) => sorted.some((s) => s.date.startsWith(`${year}-${String(m).padStart(2, '0')}`));
-  const myTurns = nextOnes.flatMap((s) => partsOf(s.id).filter((p) => isMine(p.singer, ctx.me)).map((p) => ({ s, p })));
+  const myTurns = nextOnes.flatMap((s) => partsOf(s.id).filter((p) => isMine(p.singer, ctx.me)).map((p) => ({ s, p }))).slice(0, 1);
 
   return (
     <>
@@ -82,7 +90,7 @@ function RosterCards({ ctx, tabs, byPerson }) {
       <div className="content" style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
         {ctx.me && (
           <div className="card">
-            <b>Your next turns, {ctx.me.name}</b>
+            <b>Your next turn, {ctx.me.name}</b>
             {!myTurns.length && <div className="muted" style={{ fontSize: 14, marginTop: 6 }}>You’re not leading any songs in the coming services.</div>}
             <div className="row" style={{ marginTop: myTurns.length ? 10 : 0 }}>
               {myTurns.map(({ s, p }) => <a key={p.id} href={'#/sunday/' + s.id} className="btn small" style={{ borderColor: p.color, color: p.color }}>{dayLabel(s.date)} · {short(p.name)}</a>)}
@@ -167,7 +175,7 @@ function RosterCards({ ctx, tabs, byPerson }) {
                                   <div className="row">
                                     <select className="input" style={{ flex: 1, minHeight: 38, fontSize: 14 }} defaultValue="" aria-label="Ask someone to take over" onChange={async (e) => { if (!e.target.value) return; await insert('swap_requests', { part_id: p.id, from_name: ctx.me.name, to_member_id: e.target.value, status: 'pending' }); setDetail(null); }}>
                                       <option value="">Ask someone to take over…</option>
-                                      {ctx.members.filter((m) => m.id !== ctx.me.id && m.active !== false).map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}
+                                      {singers(ctx.members).filter((m) => m.id !== ctx.me.id).map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}
                                     </select>
                                   </div>
                                 )}
@@ -198,7 +206,7 @@ function RosterCards({ ctx, tabs, byPerson }) {
             <button className="btn primary small" onClick={async () => { if (sorted.some((s) => s.date === newDate)) return; await createService(newDate, newLabel); setNewLabel(''); setYear(Number(newDate.slice(0, 4))); setMonth(Number(newDate.slice(5, 7))); }}><Plus width={16} />Add</button>
           </div>
         )}
-        <datalist id="member-names">{ctx.members.map((m) => <option key={m.id} value={m.name} />)}</datalist>
+        <datalist id="member-names">{singers(ctx.members).map((m) => <option key={m.id} value={m.name} />)}</datalist>
       </div>
     </>
   );
@@ -206,7 +214,7 @@ function RosterCards({ ctx, tabs, byPerson }) {
 
 function ByPerson({ ctx, services, partsOf }) {
   const turns = (name) => services.flatMap((s) => partsOf(s.id).filter((p) => splitNames(p.singer).includes(fold(name))).map((p) => ({ s, p })));
-  const active = ctx.members.filter((m) => m.active !== false).sort((a, b) => a.name.localeCompare(b.name));
+  const active = singers(ctx.members);
   const withTurns = active.map((m) => ({ m, t: turns(m.name) })).sort((a, b) => b.t.length - a.t.length);
   const free = withTurns.filter((x) => !x.t.length);
   return (

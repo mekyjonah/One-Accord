@@ -1,8 +1,8 @@
 import { useState, useEffect } from 'react';
-import { useRows, go, useCanGoBack, goBack } from '../lib/useData.js';
+import { useRows, go, useCanGoBack, goBack, useYear, setDefaultYear } from '../lib/useData.js';
 import { monthKey, monthName, dayLabel, MONTH_COLORS, todayISO } from '../lib/dates.js';
 import { defaultSunday } from '../lib/sundays.js';
-import { Music, Book, Gear, Out, Calendar, Users, Back, Star } from '../components/Icons.jsx';
+import { Music, Book, Gear, Out, Users, Back, Star } from '../components/Icons.jsx';
 
 export default function Shell({ ctx, route, children }) {
   const { rows: sundays } = useRows('sundays');
@@ -17,11 +17,10 @@ export default function Shell({ ctx, route, children }) {
   const onEvent = route[0] === 'sunday' && sundays?.find((s) => s.id === route[1])?.kind === 'event';
   const section = onEvent ? 'events' : route[0] || '';
   const canBack = useCanGoBack();
-  const [year, setYear] = useState(Number((current?.date || today).slice(0, 4)));
-  useEffect(() => { if (current) setYear(Number(current.date.slice(0, 4))); }, [current?.id]); // eslint-disable-line
+  // One year for every page. Until someone picks a year, it is the year of the next service.
+  const [year, setYear] = useYear();
+  useEffect(() => { if (next) setDefaultYear(Number(next.date.slice(0, 4))); }, [next?.id]); // eslint-disable-line
   const yearMonths = months.filter((m) => m.startsWith(String(year)));
-  // Nothing planned in this year yet (e.g. December before the new year): show the next year that has services.
-  useEffect(() => { if (!current && months.length && !yearMonths.length) { const later = months.find((m) => Number(m.slice(0, 4)) > year); if (later) setYear(Number(later.slice(0, 4))); } }, [months.length]); // eslint-disable-line
   const [menuOpen, setMenuOpen] = useState(false);
   useEffect(() => { setMenuOpen(false); }, [route.join('/')]); // eslint-disable-line
 
@@ -35,8 +34,7 @@ export default function Shell({ ctx, route, children }) {
         <div className="menu-main">
           <a className={'nav' + (section === 'sunday' || section === '' ? ' on' : '')} href="#/"><Music />Services &amp; songs</a>
           <a className={'nav' + (section === 'events' ? ' on' : '')} href="#/events"><Star />Upcoming events</a>
-          <a className={'nav' + (section === 'schedule' ? ' on' : '')} href="#/schedule"><Calendar />Rehearsals &amp; attendance</a>
-          <a className={'nav' + (section === 'roster' ? ' on' : '')} href="#/roster"><Users />Roster</a>
+          <a className={'nav' + (section === 'roster' || section === 'schedule' ? ' on' : '')} href="#/roster"><Users />Roster &amp; rehearsals</a>
           <a className={'nav' + (section === 'library' ? ' on' : '')} href="#/library"><Book />Song library</a>
           {ctx.staff && <a className={'nav' + (section === 'admin' ? ' on' : '')} href="#/admin"><Gear />{ctx.admin ? 'Admin' : 'Leader tools'}</a>}
         </div>

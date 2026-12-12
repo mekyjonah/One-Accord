@@ -226,7 +226,7 @@ export function EventHeader({ ctx, ev }) {
         {ev.choir_sings !== false && (
           <div className="card" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
             <b>Rehearsals for this event</b>
-            {!mine.length && <span className="muted" style={{ fontSize: 14 }}>No rehearsals linked yet.{ctx.can('rehearsals') && ' Plan them in Rehearsals & attendance and choose this event.'}</span>}
+            {!mine.length && <span className="muted" style={{ fontSize: 14 }}>No rehearsals linked yet.{ctx.can('rehearsals') && ' Plan them in Roster › Rehearsals & attendance and choose this event.'}</span>}
             {mine.map((r) => (
               <div key={r.id} style={{ borderTop: '1px solid var(--line2)', paddingTop: 8, opacity: r.date < today ? 0.6 : 1 }}>
                 <div style={{ fontWeight: 600, fontSize: 15 }}>{dayLabel(r.date)}{r.time && ' · ' + r.time}{r.place && <span className="muted" style={{ fontWeight: 400 }}> · {r.place}</span>}</div>
