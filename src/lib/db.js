@@ -10,15 +10,35 @@ export const DEMO = !URL || !KEY;
 
 const TABLES = ['songs', 'template_parts', 'sundays', 'sunday_parts', 'sunday_songs', 'members', 'rehearsals', 'attendance', 'swap_requests', 'absences'];
 const listeners = new Set();
-const emit = (table) => listeners.forEach((fn) => fn(table));
+// Changes are announced in small batches, so adding a whole year doesn't reload the lists hundreds of times.
+const pendingTables = new Set(); let emitTimer = null;
+const emit = (table) => {
+  pendingTables.add(table);
+  if (emitTimer) return;
+  emitTimer = setTimeout(() => { const ts = [...pendingTables]; pendingTables.clear(); emitTimer = null; ts.forEach((t) => listeners.forEach((fn) => fn(t))); }, 120);
+};
 export function onChange(fn) { listeners.add(fn); return () => listeners.delete(fn); }
 
 // ---------- Supabase backend ----------
 const supa = DEMO ? null : createClient(URL, KEY, { auth: { persistSession: true } });
+// Live updates from other phones. The channel is (re)joined with the signed-in login,
+// because the database only shares changes with signed-in people.
+let liveChannel = null;
+function joinLive(session) {
+  if (liveChannel) { supa.removeChannel(liveChannel); liveChannel = null; }
+  if (!session) return;
+  supa.realtime.setAuth(session.access_token);
+  liveChannel = supa.channel('all-changes');
+  TABLES.forEach((t) => liveChannel.on('postgres_changes', { event: '*', schema: 'public', table: t }, () => emit(t)));
+  liveChannel.subscribe();
+}
 if (supa) {
-  const ch = supa.channel('all-changes');
-  TABLES.forEach((t) => ch.on('postgres_changes', { event: '*', schema: 'public', table: t }, () => emit(t)));
-  ch.subscribe();
+  supa.auth.getSession().then(({ data }) => joinLive(data.session));
+  supa.auth.onAuthStateChange((event, session) => {
+    if (event === 'SIGNED_IN' || event === 'SIGNED_OUT') joinLive(session);
+    else if (event === 'TOKEN_REFRESHED' && session) supa.realtime.setAuth(session.access_token);
+    if (event === 'SIGNED_IN') TABLES.forEach(emit);
+  });
 }
 
 // ---------- Local demo backend ----------
@@ -74,6 +94,7 @@ export async function insert(table, rows) {
   if (supa) {
     const { data, error } = await supa.from(table).insert(arr).select();
     if (error) throw error;
+    emit(table);
     return data;
   }
   const now = new Date().toISOString();
@@ -87,6 +108,7 @@ export async function update(table, id, patch) {
   if (supa) {
     const { error } = await supa.from(table).update(patch).eq('id', id);
     if (error) throw error;
+    emit(table);
     return;
   }
   local[table] = (local[table] || []).map((r) => (r.id === id ? { ...r, ...patch } : r));
@@ -97,6 +119,7 @@ export async function upsertAttendance(row) {
   if (supa) {
     const { error } = await supa.from('attendance').upsert({ ...row, updated_at: new Date().toISOString() }, { onConflict: 'member_id,event_id' });
     if (error) throw error;
+    emit('attendance');
     return;
   }
   const list = local.attendance || [];
@@ -109,6 +132,7 @@ export async function remove(table, id) {
   if (supa) {
     const { error } = await supa.from(table).delete().eq('id', id);
     if (error) throw error;
+    TABLES.forEach(emit);
     return;
   }
   local[table] = (local[table] || []).filter((r) => r.id !== id);
@@ -126,6 +150,7 @@ export async function rpc(fn, args) {
   if (supa) {
     const { data, error } = await supa.rpc(fn, args);
     if (error) throw new Error(error.message);
+    if (fn !== 'my_member') TABLES.forEach(emit);
     return data;
   }
   const members = local.members || [];
@@ -238,7 +263,8 @@ export async function restoreBackup(data) {
     }
     n += rows.length;
   }
-  if (!supa) { saveLocal(); RESTORE_ORDER.forEach(emit); }
+  if (!supa) saveLocal();
+  RESTORE_ORDER.forEach(emit);
   return n;
 }
 
