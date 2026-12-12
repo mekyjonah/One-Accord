@@ -212,3 +212,17 @@ html { -webkit-text-size-adjust: 100%; }
 button, a { -webkit-tap-highlight-color: rgba(107,46,107,.12); }
 .brand > span { display: flex; flex-direction: column; line-height: 1.1; }
 .brand-sub { font-size: 11px; font-weight: 500; color: var(--muted, #8a8090); letter-spacing: .02em; }
+
+/* Band view: every song of the service written out in full, one after another */
+.band-flow { max-width: 860px; display: flex; flex-direction: column; gap: 28px; }
+.band-part-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 18px; border-left: 4px solid; padding: 2px 0 2px 12px; margin-bottom: 6px; }
+.band-part-head h2 { margin: 0; font-size: 18px; }
+.band-key { font-weight: 700; font-size: 15px; }
+.band-notes { font-size: 14px; padding: 4px 0 8px 16px; }
+.band-song { padding: 14px 0 6px; border-top: 1px solid #E4E1DC; }
+.band-part-head + .band-song, .band-notes + .band-song { border-top: 0; }
+.band-song-title { all: unset; cursor: pointer; display: block; font-weight: 700; font-size: 16px; margin-bottom: 6px; }
+.band-song-title .n { color: var(--muted, #8a8090); font-weight: 500; margin-right: 8px; }
+.band-song-title .v { font-weight: 400; color: var(--muted, #8a8090); }
+.band-song .lyrics { margin: 0; }
+.band-song > p.muted { font-size: 14px; margin: 0 0 8px; }

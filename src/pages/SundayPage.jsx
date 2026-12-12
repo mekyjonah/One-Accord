@@ -1,3 +1,4 @@
+import SongSheet from '../components/SongSheet.jsx';
 import { useLocal, go } from '../lib/useData.js';
 import { insert, update, remove, saveField } from '../lib/db.js';
 import { LiveInput, SingerInput } from '../components/LiveInput.jsx';
@@ -101,6 +102,37 @@ export default function SundayPage({ ctx, sundayId }) {
             <a className="btn primary" href={'#/present/' + sunday.id}><Screen />Start projector</a>
           </div>
         )}
+        {view === 'band' ? (
+          <div className="band-flow">
+            {parts.map((p) => {
+              const list = byPart[p.id];
+              return (
+                <section key={p.id} className="band-part">
+                  <div className="band-part-head" style={{ borderColor: p.color }}>
+                    <h2 style={{ color: p.color }}>{p.name}</h2>
+                    <span className="band-key">Key: {p.band_key || '—'}</span>
+                    <span className="muted" style={{ fontSize: 13 }}>Singer <b style={{ color: 'var(--ink)', fontWeight: 600 }}>{p.singer || '—'}</b></span>
+                  </div>
+                  {p.notes && <div className="band-notes"><RichView html={p.notes} /></div>}
+                  {!list.length && <div className="empty">No songs yet.</div>}
+                  {list.map((e, i) => {
+                    const s = songById[e.song_id];
+                    if (!s) return null;
+                    return (
+                      <article key={e.id} className="band-song">
+                        <button className="band-song-title" onClick={() => openSong(e.id)}>
+                          <span className="n">{i + 1}</span>{s.title}{s.version_label && <span className="v"> · {s.version_label}</span>}
+                          {s.default_key && <span className="muted" style={{ fontWeight: 400, fontSize: 13 }}> · usual key {s.default_key}</span>}
+                        </button>
+                        <SongSheet sheet={s.sheet} mode="band" />
+                      </article>
+                    );
+                  })}
+                </section>
+              );
+            })}
+          </div>
+        ) : (
         <div className="parts">
           {parts.map((p) => {
             const list = byPart[p.id];
@@ -153,6 +185,7 @@ export default function SundayPage({ ctx, sundayId }) {
             );
           })}
         </div>
+        )}
         <datalist id="member-names">{ctx.members.map((m) => <option key={m.id} value={m.name} />)}</datalist>
         {ctx.can('parts') && view === 'choir' && <AdminParts sunday={sunday} parts={parts} />}
         </>}
