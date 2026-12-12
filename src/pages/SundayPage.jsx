@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import SongSheet from '../components/SongSheet.jsx';
 import { useLocal, go } from '../lib/useData.js';
 import { insert, update, remove, saveField } from '../lib/db.js';
@@ -35,6 +36,7 @@ export function useView(ctx) {
 
 export default function SundayPage({ ctx, sundayId }) {
   const [view, setView] = useView(ctx);
+  const [openPart, setOpenPart] = useState(null);
   const { sunday, parts, byPart, songs, songById, order, loading, sundays } = useSunday(sundayId);
 
   if (loading) return <div className="content muted">Loading…</div>;
@@ -106,13 +108,17 @@ export default function SundayPage({ ctx, sundayId }) {
           <div className="band-flow">
             {parts.map((p) => {
               const list = byPart[p.id];
+              const open = openPart === p.id;
               return (
-                <section key={p.id} className="band-part">
-                  <div className="band-part-head" style={{ borderColor: p.color }}>
+                <section key={p.id} className={'band-part' + (open ? ' open' : '')}>
+                  <button className="band-part-head" style={{ borderColor: p.color }} aria-expanded={open} onClick={(ev) => { const el = ev.currentTarget; setOpenPart(open ? null : p.id); if (!open) setTimeout(() => el.scrollIntoView({ behavior: 'smooth', block: 'start' }), 50); }}>
                     <h2 style={{ color: p.color }}>{p.name}</h2>
                     <span className="band-key">Key: {p.band_key || '—'}</span>
                     <span className="muted" style={{ fontSize: 13 }}>Singer <b style={{ color: 'var(--ink)', fontWeight: 600 }}>{p.singer || '—'}</b></span>
-                  </div>
+                    <span className="band-count">{list.length} {list.length === 1 ? 'song' : 'songs'} <span className="chev">{open ? '▴' : '▾'}</span></span>
+                  </button>
+                  {!open && !!list.length && <div className="band-titles">{list.map((e) => songById[e.song_id]?.title).filter(Boolean).join(' · ')}</div>}
+                  {open && <>
                   {p.notes && <div className="band-notes"><RichView html={p.notes} /></div>}
                   {!list.length && <div className="empty">No songs yet.</div>}
                   {list.map((e, i) => {
@@ -128,6 +134,7 @@ export default function SundayPage({ ctx, sundayId }) {
                       </article>
                     );
                   })}
+                  </>}
                 </section>
               );
             })}
