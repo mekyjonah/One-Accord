@@ -233,3 +233,14 @@ button, a { -webkit-tap-highlight-color: rgba(107,46,107,.12); }
 .band-song-title .v { font-weight: 400; color: var(--muted, #8a8090); }
 .band-song .lyrics { margin: 0; }
 .band-song > p.muted { font-size: 14px; margin: 0 0 8px; }
+
+/* Printing (e.g. the roster table): only the page content, no menus or buttons */
+@media print {
+  aside, nav.months, .sundays, .monthbar, .no-print, button, .menu-toggle { display: none !important; }
+  .shell, .main { display: block !important; }
+  .content { padding: 0 !important; }
+  .card { box-shadow: none !important; border: 0 !important; overflow: visible !important; }
+  input, textarea { border: 0 !important; background: none !important; padding: 0 !important; }
+  tr { break-inside: avoid; }
+  #netlify-badge, [id*="netlify"] { display: none !important; }
+}
