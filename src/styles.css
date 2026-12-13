@@ -258,3 +258,6 @@ button, a { -webkit-tap-highlight-color: rgba(107,46,107,.12); }
 
 .me-sub { display: flex; flex-direction: column; gap: 2px; margin: 0 0 4px 18px; padding-left: 8px; border-left: 2px solid var(--line); }
 @media (max-width: 900px) { .me-sub { flex-direction: row; flex-wrap: wrap; width: 100%; margin: 0 0 4px; } }
+
+/* My roster: the person's name big and faint behind each month box */
+.watermark { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%) rotate(-8deg); font-size: 56px; font-weight: 800; line-height: 1; color: var(--accent); opacity: .08; white-space: nowrap; pointer-events: none; user-select: none; }

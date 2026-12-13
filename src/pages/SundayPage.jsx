@@ -13,7 +13,8 @@ import { Up, Down, X, Screen, Plus } from '../components/Icons.jsx';
 
 export function ViewTabs({ ctx, view, setView }) {
   const names = { choir: 'Choir', media: 'Media', band: 'Band' };
-  if (ctx.roles.length < 2) return null;
+  // Only one role ticked: offer a quick way to add Band or Media (some singers also play keys).
+  if (ctx.roles.length < 2) return ctx.admin ? null : <a className="btn small" href="#/roles" title="Tick more roles to switch views">Switch view…</a>;
   return (
     <div className="seg" role="group" aria-label="View">
       {ctx.roles.map((r) => <button key={r} className={view === r ? 'on' : ''} aria-pressed={view === r} onClick={() => setView(r)}>{names[r]}</button>)}

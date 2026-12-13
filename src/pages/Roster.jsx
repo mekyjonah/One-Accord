@@ -253,6 +253,8 @@ function MyRoster({ ctx, tabs }) {
   const inYear = (sundays || []).filter((s) => s.date.startsWith(`${year}-`) && (s.kind !== 'event' || s.choir_sings !== false)).sort((a, b) => a.date.localeCompare(b.date));
   const ids = inYear.map((s) => s.id);
   const { rows: parts } = useRows('sunday_parts', { sunday_id: ids.length ? ids : ['__none__'] }, ['sunday_parts', 'sundays']);
+  const { rows: swaps } = useRows('swap_requests', { status: 'pending' });
+  const [detail, setDetail] = useState(null);
   const header = (
     <header className="topbar">
       <div><div className="muted" style={{ fontSize: 13, marginBottom: 4 }}>{person ? `When ${person.id === ctx.me?.id ? 'you are' : person.name + ' is'} leading songs` : 'Who leads which songs'}</div><h1>Roster</h1></div>
@@ -266,7 +268,7 @@ function MyRoster({ ctx, tabs }) {
       </div>
     </header>
   );
-  if (!sundays || !parts) return <>{header}<div className="content muted">Loading…</div></>;
+  if (!sundays || !parts || !swaps) return <>{header}<div className="content muted">Loading…</div></>;
   const turns = person ? inYear.flatMap((s) => parts.filter((p) => p.sunday_id === s.id && isMine(p.singer, person)).sort((a, b) => a.position - b.position).map((p) => ({ s, p }))) : [];
   const byMonth = FULL_MONTHS.map((name, i) => ({ name, i, t: turns.filter(({ s }) => Number(s.date.slice(5, 7)) === i + 1) })).filter((g) => g.t.length);
   const next = turns.find(({ s }) => s.date >= today);
@@ -292,17 +294,49 @@ function MyRoster({ ctx, tabs }) {
         {person && !turns.length && <div className="card muted">{person.id === ctx.me?.id ? 'You are' : person.name + ' is'} not planned to lead any songs in {year}.</div>}
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(280px, 1fr))', gap: 12 }}>
           {byMonth.map((g) => (
-            <section key={g.name} className="card">
+            <section key={g.name} className="card" style={{ position: 'relative', overflow: 'hidden' }}>
+              <div aria-hidden="true" className="watermark">{person.name}</div>
+              <div style={{ position: 'relative' }}>
               <div className="row" style={{ justifyContent: 'space-between', marginBottom: 8 }}>
                 <b style={{ display: 'flex', alignItems: 'center', gap: 8 }}><span className="pip" style={{ background: MONTH_COLORS[g.i], width: 10, height: 10 }} />{g.name}</b>
                 <span className="muted" style={{ fontSize: 13 }}>{g.t.length} {g.t.length === 1 ? 'time' : 'times'}</span>
               </div>
-              {g.t.map(({ s, p }, i) => (
-                <a key={p.id} href={'#/sunday/' + s.id} className="row" style={{ justifyContent: 'space-between', padding: '6px 8px', borderRadius: 6, background: i % 2 ? '#F2EFEB' : '#fff', fontSize: 14, textDecoration: 'none', color: 'var(--ink)', opacity: s.date < today ? 0.6 : 1, flexWrap: 'nowrap' }}>
-                  <span>{dayLabel(s.date)}{s.kind === 'event' && <span style={{ color: 'var(--accent)' }}> · ★ {s.title}</span>}{s.subtitle && <span className="muted"> · {s.subtitle}</span>}</span>
-                  <span style={{ color: p.color, fontWeight: 600, whiteSpace: 'nowrap' }}>{short(p.name)}</span>
-                </a>
-              ))}
+              {g.t.map(({ s, p }, i) => {
+                const mine = isMine(p.singer, ctx.me);
+                const pend = s.date >= today ? swaps.filter((w) => w.part_id === p.id) : [];
+                const canCancel = pend.some((w) => (ctx.me && fold(w.from_name) === fold(ctx.me.name)) || ctx.can('roster'));
+                const actionable = (mine && s.date >= today) || canCancel;
+                const showing = detail === p.id;
+                const pendTo = pend.map((w) => ctx.members.find((m) => m.id === w.to_member_id)?.name || '?');
+                return (
+                  <div key={p.id} style={{ borderRadius: 6, background: i % 2 ? 'rgba(242,239,235,.85)' : 'rgba(255,255,255,.6)', opacity: s.date < today ? 0.6 : 1 }}>
+                    <div className="row" style={{ justifyContent: 'space-between', padding: '6px 8px', fontSize: 14, flexWrap: 'nowrap', cursor: actionable ? 'pointer' : 'default' }} onClick={() => actionable && setDetail(showing ? null : p.id)} role={actionable ? 'button' : undefined} aria-expanded={actionable ? showing : undefined}>
+                      <a href={'#/sunday/' + s.id} onClick={(e) => e.stopPropagation()} style={{ textDecoration: 'none', color: 'var(--ink)' }}>{dayLabel(s.date)}{s.kind === 'event' && <span style={{ color: 'var(--accent)' }}> · ★ {s.title}</span>}{s.subtitle && <span className="muted"> · {s.subtitle}</span>}</a>
+                      <span style={{ display: 'flex', alignItems: 'center', gap: 6, whiteSpace: 'nowrap' }}>
+                        {pend.length ? <span style={{ color: '#A3262A', fontWeight: 600 }}>{short(p.name)} → {pendTo.join(', ')} <span style={{ fontSize: 12, fontWeight: 500 }}>(pending)</span></span> : <span style={{ color: p.color, fontWeight: 600 }}>{short(p.name)}</span>}
+                        {actionable && (showing ? <Up width={14} /> : <Down width={14} />)}
+                      </span>
+                    </div>
+                    {showing && (
+                      <div style={{ padding: '0 8px 10px' }}>
+                        {pend.map((w, j) => (
+                          <div key={w.id} className="row" style={{ justifyContent: 'space-between', fontSize: 13, color: '#A3262A' }}>
+                            <span>Waiting for {pendTo[j]} to accept.</span>
+                            {canCancel && <button className="btn ghost small danger" onClick={() => remove('swap_requests', w.id)}>Cancel request</button>}
+                          </div>
+                        ))}
+                        {mine && !pend.length && s.date >= today && (
+                          <select className="input" style={{ width: '100%', minHeight: 38, fontSize: 14 }} defaultValue="" aria-label="Ask someone to take over" onChange={async (e) => { if (!e.target.value) return; await insert('swap_requests', { part_id: p.id, from_name: ctx.me.name, to_member_id: e.target.value, status: 'pending' }); setDetail(null); }}>
+                            <option value="">Ask someone to take over…</option>
+                            {singers(ctx.members).filter((m) => m.id !== ctx.me.id).map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}
+                          </select>
+                        )}
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
+              </div>
             </section>
           ))}
         </div>
