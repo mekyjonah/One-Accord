@@ -2,7 +2,7 @@ import { useState, useEffect } from 'react';
 import { useRows, go, useCanGoBack, goBack, useYear, setDefaultYear, useChoirName } from '../lib/useData.js';
 import { monthKey, monthName, dayLabel, MONTH_COLORS, todayISO } from '../lib/dates.js';
 import { defaultSunday } from '../lib/sundays.js';
-import { Book, Gear, Out, Users, Back, Star, Calendar } from '../components/Icons.jsx';
+import { Book, Gear, Out, Users, Back, Star, Calendar, Up, Down } from '../components/Icons.jsx';
 
 export default function Shell({ ctx, route, children }) {
   const { rows: sundays } = useRows('sundays');
@@ -23,6 +23,7 @@ export default function Shell({ ctx, route, children }) {
   const yearMonths = months.filter((m) => m.startsWith(String(year)));
   const choirName = useChoirName();
   const [menuOpen, setMenuOpen] = useState(false);
+  const [meOpen, setMeOpen] = useState(false);
   useEffect(() => { setMenuOpen(false); }, [route.join('/')]); // eslint-disable-line
 
   return (
@@ -33,9 +34,16 @@ export default function Shell({ ctx, route, children }) {
           <button className="btn small menu-toggle" aria-expanded={menuOpen} onClick={() => setMenuOpen(!menuOpen)}>{menuOpen ? 'Close' : 'Menu'}</button>
         </div>
         <div className="menu-main">
-          {ctx.me && <div className="nav" style={{ cursor: 'default', fontWeight: 700 }}><Users />{ctx.me.name}{ctx.leader && <span className="badge" style={{ background: 'var(--accent-soft)', color: 'var(--accent)' }}>Leader</span>}</div>}
-          {ctx.admin && <div className="nav" style={{ cursor: 'default', fontWeight: 700 }}><Users />Admin</div>}
-          {!ctx.admin && <a className={'nav' + (section === 'roles' ? ' on' : '')} href="#/roles"><Gear />My roles</a>}
+          <button className="nav" aria-expanded={meOpen} onClick={() => setMeOpen(!meOpen)} style={{ fontWeight: 700 }}>
+            <Users />{ctx.admin ? 'Admin' : ctx.me?.name}{ctx.leader && <span className="badge" style={{ background: 'var(--accent-soft)', color: 'var(--accent)' }}>Leader</span>}
+            <span style={{ marginLeft: 'auto', display: 'flex' }}>{meOpen ? <Up width={14} /> : <Down width={14} />}</span>
+          </button>
+          {meOpen && (
+            <div className="me-sub">
+              {!ctx.admin && <a className="nav" href="#/roles"><Gear />My roles</a>}
+              <button className="nav" onClick={ctx.logout}><Out />Sign out</button>
+            </div>
+          )}
           <a className={'nav' + (section === 'roster' || section === 'schedule' ? ' on' : '')} href="#/roster"><Calendar />Roster &amp; attendance</a>
           <a className={'nav' + (section === 'library' ? ' on' : '')} href="#/library"><Book />Song library</a>
           <a className={'nav' + (section === 'events' ? ' on' : '')} href="#/events"><Star />Upcoming events</a>
@@ -59,9 +67,6 @@ export default function Shell({ ctx, route, children }) {
             );
           })}
           {!yearMonths.length && <div className="empty">No services in {year} yet.</div>}
-        </div>
-        <div className="menu-me">
-          <button className="nav" onClick={ctx.logout}><Out />Sign out</button>
         </div>
       </nav>
       {(section === 'sunday' || section === '' || onEvent) && (

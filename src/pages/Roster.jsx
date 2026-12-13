@@ -20,13 +20,14 @@ export default function Roster({ ctx, sub }) {
   useEffect(() => { if (sub && sub !== tab) setTab(sub); }, [sub]); // eslint-disable-line react-hooks/exhaustive-deps
   const tabs = (
     <div className="seg" role="tablist" aria-label="Roster view">
-      {[['cards', 'Services'], ['person', 'By person'], ['table', 'Table'], ['attend', 'Rehearsals']].map(([id, name]) => (
+      {[['cards', 'Services'], ['mine', 'My roster'], ['person', 'By person'], ['table', 'Table'], ['attend', 'Rehearsals']].map(([id, name]) => (
         <button key={id} role="tab" aria-selected={tab === id} className={tab === id ? 'on' : ''} onClick={() => setTab(id)}>{name}</button>
       ))}
     </div>
   );
   if (tab === 'table') return <RosterTable ctx={ctx} tabs={tabs} />;
   if (tab === 'attend') return <Schedule ctx={ctx} tabs={tabs} />;
+  if (tab === 'mine') return <MyRoster ctx={ctx} tabs={tabs} />;
   return <RosterCards ctx={ctx} tabs={tabs} byPerson={tab === 'person'} />;
 }
 
@@ -237,5 +238,75 @@ function ByPerson({ ctx, services, partsOf }) {
       {!!free.length && <div className="card" style={{ fontSize: 14 }}><b>Not leading this month: </b><span className="muted">{free.map((x) => x.m.name).join(', ')}</span></div>}
       {!active.length && <div className="card muted">Add members under Admin › Members to see this view.</div>}
     </div>
+  );
+}
+
+const FULL_MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+
+// Everything one person sings in the chosen year, in a box per month.
+function MyRoster({ ctx, tabs }) {
+  const today = todayISO();
+  const [year, setYear] = useYear();
+  const [who, setWho] = useState(ctx.me?.id || '');
+  const person = ctx.members.find((m) => m.id === who);
+  const { rows: sundays } = useRows('sundays');
+  const inYear = (sundays || []).filter((s) => s.date.startsWith(`${year}-`) && (s.kind !== 'event' || s.choir_sings !== false)).sort((a, b) => a.date.localeCompare(b.date));
+  const ids = inYear.map((s) => s.id);
+  const { rows: parts } = useRows('sunday_parts', { sunday_id: ids.length ? ids : ['__none__'] }, ['sunday_parts', 'sundays']);
+  const header = (
+    <header className="topbar">
+      <div><div className="muted" style={{ fontSize: 13, marginBottom: 4 }}>{person ? `When ${person.id === ctx.me?.id ? 'you are' : person.name + ' is'} leading songs` : 'Who leads which songs'}</div><h1>Roster</h1></div>
+      <div className="row" style={{ gap: 6 }}>
+        {tabs}
+        <span className="row" style={{ gap: 6, flexWrap: 'nowrap' }}>
+          <button className="btn icon-btn" aria-label="Previous year" onClick={() => setYear(year - 1)}>‹</button>
+          <b style={{ fontSize: 16, minWidth: 48, textAlign: 'center' }}>{year}</b>
+          <button className="btn icon-btn" aria-label="Next year" onClick={() => setYear(year + 1)}>›</button>
+        </span>
+      </div>
+    </header>
+  );
+  if (!sundays || !parts) return <>{header}<div className="content muted">Loading…</div></>;
+  const turns = person ? inYear.flatMap((s) => parts.filter((p) => p.sunday_id === s.id && isMine(p.singer, person)).sort((a, b) => a.position - b.position).map((p) => ({ s, p }))) : [];
+  const byMonth = FULL_MONTHS.map((name, i) => ({ name, i, t: turns.filter(({ s }) => Number(s.date.slice(5, 7)) === i + 1) })).filter((g) => g.t.length);
+  const next = turns.find(({ s }) => s.date >= today);
+  return (
+    <>
+      {header}
+      <div className="content" style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+        {(!ctx.me || ctx.can('roster')) && (
+          <label className="card row" style={{ fontSize: 14 }}>
+            <b>Show the roster of</b>
+            <select className="input" style={{ width: 220 }} value={who} onChange={(e) => setWho(e.target.value)} aria-label="Person">
+              <option value="">Choose a person…</option>
+              {singers(ctx.members).map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}
+            </select>
+          </label>
+        )}
+        {person && (
+          <div className="card" style={{ fontSize: 15 }}>
+            <b>{person.name}</b>: {turns.length} {turns.length === 1 ? 'time' : 'times'} in {year}
+            {next && <span className="muted"> · next: {dayLabel(next.s.date)}, {short(next.p.name)}</span>}
+          </div>
+        )}
+        {person && !turns.length && <div className="card muted">{person.id === ctx.me?.id ? 'You are' : person.name + ' is'} not planned to lead any songs in {year}.</div>}
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(280px, 1fr))', gap: 12 }}>
+          {byMonth.map((g) => (
+            <section key={g.name} className="card">
+              <div className="row" style={{ justifyContent: 'space-between', marginBottom: 8 }}>
+                <b style={{ display: 'flex', alignItems: 'center', gap: 8 }}><span className="pip" style={{ background: MONTH_COLORS[g.i], width: 10, height: 10 }} />{g.name}</b>
+                <span className="muted" style={{ fontSize: 13 }}>{g.t.length} {g.t.length === 1 ? 'time' : 'times'}</span>
+              </div>
+              {g.t.map(({ s, p }, i) => (
+                <a key={p.id} href={'#/sunday/' + s.id} className="row" style={{ justifyContent: 'space-between', padding: '6px 8px', borderRadius: 6, background: i % 2 ? '#F2EFEB' : '#fff', fontSize: 14, textDecoration: 'none', color: 'var(--ink)', opacity: s.date < today ? 0.6 : 1, flexWrap: 'nowrap' }}>
+                  <span>{dayLabel(s.date)}{s.kind === 'event' && <span style={{ color: 'var(--accent)' }}> · ★ {s.title}</span>}{s.subtitle && <span className="muted"> · {s.subtitle}</span>}</span>
+                  <span style={{ color: p.color, fontWeight: 600, whiteSpace: 'nowrap' }}>{short(p.name)}</span>
+                </a>
+              ))}
+            </section>
+          ))}
+        </div>
+      </div>
+    </>
   );
 }
