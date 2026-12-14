@@ -2,8 +2,13 @@ import { store } from './store.js';
 // Small data layer. Uses Supabase when configured, otherwise a local demo store in the browser.
 import { createClient } from '@supabase/supabase-js';
 
-const URL = import.meta.env.VITE_SUPABASE_URL;
-const KEY = import.meta.env.VITE_SUPABASE_ANON_KEY;
+// The project's public address and public "anon" key (safe to ship: the database rules decide what anyone may do).
+// Hosting can override them with VITE_SUPABASE_URL / VITE_SUPABASE_ANON_KEY; VITE_DEMO=1 builds the demo.
+const PUBLIC_URL = 'https://uwivbetcjvpaedqngpvn.supabase.co';
+const PUBLIC_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InV3aXZiZXRjanZwYWVkcW5ncHZuIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTcxMDE1NDQsImV4cCI6MjExMjY3NzU0NH0.8TdqBvaINbR6XVfbQfNuXp213LxU4juA3O1NZfq6yNM';
+const isDemo = import.meta.env.VITE_DEMO === '1';
+const URL = isDemo ? '' : import.meta.env.VITE_SUPABASE_URL || PUBLIC_URL;
+const KEY = isDemo ? '' : import.meta.env.VITE_SUPABASE_ANON_KEY || PUBLIC_KEY;
 export const ADMIN_EMAIL = 'admin@newlife-choir.app';
 export const CHOIR_EMAIL = 'choir@newlife-choir.app';
 export const DEMO = !URL || !KEY;
