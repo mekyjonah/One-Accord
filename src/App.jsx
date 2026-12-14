@@ -12,7 +12,8 @@ import Library from './pages/Library.jsx';
 import Admin from './pages/Admin.jsx';
 import Presenter, { Stage } from './pages/Presenter.jsx';
 import AlertBar from './components/AlertBar.jsx';
-import { ALL_PERMS } from './lib/perms.js';
+import { ALL_PERMS, isStaffPerm } from './lib/perms.js';
+import Teleprompter from './pages/Teleprompter.jsx';
 
 seedDemo(demoSeed);
 
@@ -43,20 +44,23 @@ export default function App() {
     return <MemberLogin members={members} onDone={(m) => { setMe(m); go(''); }} onCancel={logout} />;
   }
 
-  const myRoles = session.admin ? ['choir', 'media', 'band'] : roles;
+  const myRoles = session.admin ? ['choir', 'media', 'band', 'moderator'] : roles;
   if (!myRoles || !myRoles.length || route[0] === 'roles') {
     return <RolePicker initial={roles || []} showBack={!!(myRoles && myRoles.length)} onDone={(r) => { setRoles(r); go(''); }} />;
   }
 
-  const leader = !session.admin && meMember && meMember.active !== false && (meMember.permissions || []).length > 0;
-  const perms = session.admin ? ALL_PERMS : leader ? (meMember.permissions || []) : [];
+  const leader = !session.admin && meMember && meMember.active !== false && (meMember.permissions || []).some(isStaffPerm);
+  const perms = session.admin ? ALL_PERMS : meMember && meMember.active !== false ? (meMember.permissions || []) : [];
   const ctx = {
     admin: session.admin, roles: myRoles, fs, me: meMember, members: members || [],
-    perms, leader, can: (p) => perms.includes(p), staff: perms.length > 0,
+    perms, leader, can: (p) => perms.includes(p), staff: perms.some(isStaffPerm),
+    // Leaders, the admin and people with the Moderate right may prepare every service; planned moderators their own.
+    prepAll: session.admin || perms.length > 0,
     bigger: () => setFs(Math.min(26, fs + 2)), smaller: () => setFs(Math.max(12, fs - 2)),
     logout,
   };
 
+  if (route[0] === 'prompter') return <Teleprompter ctx={ctx} sundayId={route[1]} />;
   let page;
   if (route[0] === 'schedule') page = <Roster ctx={ctx} sub="attend" />;
   else if (route[0] === 'events') page = <EventsPage ctx={ctx} />;

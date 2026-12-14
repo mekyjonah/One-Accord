@@ -4,6 +4,7 @@ import { useSunday } from '../lib/sundays.js';
 import { parseSheet, cleanLyric } from '../lib/sheet.js';
 import { longLabel } from '../lib/dates.js';
 import { Back, Screen } from '../components/Icons.jsx';
+import { LiveNoteBar } from '../components/LiveBits.jsx';
 
 const CH = 'choir-stage';
 const MAX_LINES = 4;
@@ -86,6 +87,7 @@ export default function Presenter({ sundayId }) {
           <button className="btn primary" onClick={goFull}>Full screen here</button>
         </div>
       </header>
+      <div style={{ padding: '12px 32px 0' }}><LiveNoteBar sundayId={sunday.id} /></div>
       <div className="content control">
         <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
           <div className="muted" style={{ fontSize: 13 }}>On the projector now</div>
