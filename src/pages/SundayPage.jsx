@@ -4,7 +4,9 @@ import SongSheet from '../components/SongSheet.jsx';
 import { useLocal, go } from '../lib/useData.js';
 import { insert, update, remove, saveField } from '../lib/db.js';
 import { LiveInput, SingerInput } from '../components/LiveInput.jsx';
-import { useSunday } from '../lib/sundays.js';
+import { useSunday, isModPart } from '../lib/sundays.js';
+import ModeratorView from './Moderator.jsx';
+import { LiveNoteBar, RunningOrderMini } from '../components/LiveBits.jsx';
 import { EventHeader, countdown, daysUntil } from './Events.jsx';
 import { longLabel, todayISO, dayLabel } from '../lib/dates.js';
 import SongPicker from '../components/SongPicker.jsx';
@@ -12,7 +14,7 @@ import { RichEditor, RichView } from '../components/RichText.jsx';
 import { Up, Down, X, Screen, Plus } from '../components/Icons.jsx';
 
 export function ViewTabs({ ctx, view, setView }) {
-  const names = { choir: 'Choir', media: 'Media', band: 'Band' };
+  const names = { choir: 'Choir', media: 'Media', band: 'Band', moderator: 'Moderator' };
   // Only one role ticked: offer a quick way to add Band or Media (some singers also play keys).
   if (ctx.roles.length < 2) return ctx.admin ? null : <a className="btn small" href="#/roles" title="Tick more roles to switch views">Switch view…</a>;
   return (
@@ -39,7 +41,9 @@ export function useView(ctx) {
 export default function SundayPage({ ctx, sundayId }) {
   const [view, setView] = useView(ctx);
   const [openPart, setOpenPart] = useState(null);
-  const { sunday, parts, byPart, songs, songById, order, loading, sundays } = useSunday(sundayId);
+  const { sunday, parts: allParts, byPart, songs, songById, order, loading, sundays } = useSunday(sundayId);
+  const parts = allParts.filter((p) => !isModPart(p)); // the Moderator row has no songs
+  const modPart = allParts.find(isModPart);
 
   if (loading) return <div className="content muted">Loading…</div>;
   if (!sunday) {
@@ -79,8 +83,9 @@ export default function SundayPage({ ctx, sundayId }) {
         <div>
           <div className="muted" style={{ fontSize: 13, marginBottom: 4 }}>{sunday.date >= todayISO() ? 'Upcoming' : 'Past'} {isEv ? (sunday.choir_sings === false ? 'church event' : 'event') : 'service'}{sunday.subtitle ? ' · ' + sunday.subtitle : ''}</div>
           <h1>{isEv ? sunday.title || 'Event' : longLabel(sunday.date)}</h1>
+          {modPart?.singer && <div className="muted" style={{ fontSize: 13, marginTop: 4 }}>Moderator: <b style={{ color: 'var(--ink2)', fontWeight: 600 }}>{modPart.singer}</b></div>}
         </div>
-        {showProgramme && <div className="row">
+        {(showProgramme || ctx.roles.includes('moderator')) && <div className="row">
           <ViewTabs ctx={ctx} view={view} setView={setView} />
           <TextSize ctx={ctx} />
         </div>}
@@ -98,8 +103,10 @@ export default function SundayPage({ ctx, sundayId }) {
             <span className="btn small" style={{ marginLeft: 'auto' }}>Open</span>
           </a>
         )}
-        {isEv && showProgramme && <h2 className="eyebrow" style={{ margin: '26px 0 12px', padding: 0 }}>Programme · who sings what</h2>}
-        {showProgramme && <>
+        {view === 'moderator' && <ModeratorView ctx={ctx} sunday={sunday} parts={allParts} byPart={byPart} songById={songById} />}
+        {view !== 'moderator' && (view === 'media' || view === 'band') && <><LiveNoteBar sundayId={sunday.id} /><RunningOrderMini sundayId={sunday.id} parts={allParts} /></>}
+        {view !== 'moderator' && isEv && showProgramme && <h2 className="eyebrow" style={{ margin: '26px 0 12px', padding: 0 }}>Programme · who sings what</h2>}
+        {showProgramme && view !== 'moderator' && <>
         {view === 'media' && (
           <div className="card row" style={{ justifyContent: 'space-between', marginBottom: 18 }}>
             <div><b>Projector</b><div className="muted" style={{ fontSize: 14 }}>{order.length} songs in running order for the whole service.</div></div>
@@ -196,7 +203,7 @@ export default function SundayPage({ ctx, sundayId }) {
         </div>
         )}
         <datalist id="member-names">{singers(ctx.members).map((m) => <option key={m.id} value={m.name} />)}</datalist>
-        {ctx.can('parts') && view === 'choir' && <AdminParts sunday={sunday} parts={parts} />}
+        {ctx.can('parts') && view === 'choir' && <AdminParts sunday={sunday} parts={allParts} />}
         </>}
       </div>
     </>

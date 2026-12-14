@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useRows, go, useYear } from '../lib/useData.js';
 import { insert, update, remove, select, changeOwnPassword, DEMO, rpc, restoreBackup } from '../lib/db.js';
-import { PERMS } from '../lib/perms.js';
+import { PERMS, isStaffPerm } from '../lib/perms.js';
 import { longLabel, nextSundayISO, addDays, todayISO } from '../lib/dates.js';
 import { splitImport, fold, firstTwoLines } from '../lib/sheet.js';
 import { Plus } from '../components/Icons.jsx';
@@ -122,7 +122,7 @@ function Leaders() {
         return (
           <section key={m.id} className="card" style={has.length ? { borderColor: '#D9C6D9' } : null}>
             <div className="row" style={{ justifyContent: 'space-between', marginBottom: 10 }}>
-              <b style={{ fontSize: 16 }}>{m.name}{has.length ? <span className="badge" style={{ marginLeft: 8, background: 'var(--accent-soft)', color: 'var(--accent)' }}>Leader</span> : null}</b>
+              <b style={{ fontSize: 16 }}>{m.name}{has.some(isStaffPerm) ? <span className="badge" style={{ marginLeft: 8, background: 'var(--accent-soft)', color: 'var(--accent)' }}>Leader</span> : has.includes('moderate') ? <span className="badge" style={{ marginLeft: 8 }}>Moderator</span> : null}</b>
               <span className="muted" style={{ fontSize: 13 }}>{m.section}</span>
             </div>
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(250px, 1fr))', gap: 6 }}>
@@ -369,7 +369,7 @@ function Settings() {
 }
 
 
-const BACKUP_TABLES = ['settings', 'songs', 'template_parts', 'sundays', 'sunday_parts', 'sunday_songs', 'members', 'rehearsals', 'attendance', 'absences', 'swap_requests'];
+const BACKUP_TABLES = ['settings', 'songs', 'template_parts', 'sundays', 'sunday_parts', 'sunday_songs', 'members', 'rehearsals', 'attendance', 'absences', 'swap_requests', 'programme_items', 'programme_scripts', 'announcements'];
 function Backup() {
   const [msg, setMsg] = useState('');
   const download = async () => {

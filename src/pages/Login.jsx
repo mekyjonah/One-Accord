@@ -38,6 +38,7 @@ const ROLES = [
   ['choir', 'Choir', 'Song lists, singers and the words'],
   ['media', 'Media', 'Show the words on the projector'],
   ['band', 'Band', 'Keys and the number sheets'],
+  ['moderator', 'Moderator', 'Running order, script and teleprompter'],
 ];
 
 export function RolePicker({ initial, onDone, showBack }) {

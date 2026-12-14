@@ -590,3 +590,147 @@ grant select on public.settings to anon, authenticated;
 grant insert, update, delete on public.settings to authenticated;
 insert into public.settings (id, value) values ('choir_name', 'Newlife Choir') on conflict (id) do nothing;
 do $$ begin begin alter publication supabase_realtime add table public.settings; exception when others then null; end; end $$;
+
+-- =====================================================================================
+-- Moderators (2026-12-14): moderator roster, running order, scripts, teleprompter,
+-- announcements, live notes to media & band. Safe to run more than once.
+-- =====================================================================================
+-- 1. Moderator roster: a "Moderator" row among the parts of each service, so My roster,
+--    By person, the table, swaps and the "planned twice" warning work for moderators too.
+alter table public.sunday_parts add column if not exists kind text not null default 'choir';
+alter table public.template_parts add column if not exists kind text not null default 'choir';
+insert into public.template_parts (name, color, position, kind)
+select 'Moderator', '#8C6A1E', 0, 'moderator'
+where not exists (select 1 from public.template_parts where kind = 'moderator');
+-- Existing services and choir events get their Moderator row (the guard trigger is paused for this one insert).
+alter table public.sunday_parts disable trigger guard_sunday_parts;
+insert into public.sunday_parts (sunday_id, name, color, position, kind, singer, band_key, notes)
+select s.id, 'Moderator', '#8C6A1E', 0, 'moderator', '', '', ''
+from public.sundays s
+where exists (select 1 from public.sunday_parts p where p.sunday_id = s.id)
+  and not exists (select 1 from public.sunday_parts p where p.sunday_id = s.id and p.kind = 'moderator');
+alter table public.sunday_parts enable trigger guard_sunday_parts;
+
+create or replace function public.guard_sunday_parts() returns trigger
+language plpgsql as $$
+begin
+  if public.has_perm('parts') then return coalesce(new, old); end if;
+  if tg_op <> 'UPDATE' then raise exception 'You may not add or remove service parts'; end if;
+  if new.name is distinct from old.name or new.color is distinct from old.color or new.kind is distinct from old.kind
+     or new.position is distinct from old.position or new.sunday_id is distinct from old.sunday_id then
+    raise exception 'You may not change service parts';
+  end if;
+  if new.singer is distinct from old.singer and not public.has_perm('roster') and current_setting('choir.swap', true) is distinct from 'on' then
+    raise exception 'Only the roster planners can change who is singing';
+  end if;
+  return new;
+end $$;
+
+-- Who may prepare a service: the admin, every leader (any right), and the people planned as its moderator.
+create or replace function public.can_moderate(sid uuid) returns boolean
+language sql stable security definer set search_path = public as $$
+  select public.is_admin()
+    or exists (select 1 from public.leader_sessions ls join public.members m on m.id = ls.member_id
+               where ls.session_id = coalesce(auth.jwt() ->> 'session_id', '') and m.active and cardinality(m.permissions) > 0)
+    or exists (select 1 from public.sunday_parts p join public.members m on m.id = public.my_member()
+               where p.sunday_id = sid and p.kind = 'moderator' and strpos(lower(p.singer), lower(m.name)) > 0)
+$$;
+-- Personal notes belong to one person ('admin' for the admin).
+create or replace function public.my_author() returns text
+language sql stable security definer set search_path = public as $$
+  select case when public.is_admin() then 'admin' else public.my_member()::text end
+$$;
+
+-- 2. Running order (programme) of a service or event
+create table if not exists public.programme_items (
+  id uuid primary key default gen_random_uuid(),
+  sunday_id uuid not null references public.sundays(id) on delete cascade,
+  position int not null default 0,
+  title text not null default '',
+  kind text not null default 'item' check (kind in ('item','part','announcements')),
+  part_id uuid references public.sunday_parts(id) on delete set null,
+  person text not null default '',
+  start_time text not null default '',     -- 'HH:MM'; empty = right after the item before
+  minutes int not null default 5,
+  created_at timestamptz not null default now()
+);
+-- 3. What the moderator says for each item, and the people being introduced (only moderators/leaders/admin)
+create table if not exists public.programme_scripts (
+  id uuid primary key default gen_random_uuid(),
+  item_id uuid not null unique references public.programme_items(id) on delete cascade,
+  sunday_id uuid not null references public.sundays(id) on delete cascade,
+  script text not null default '',
+  people jsonb not null default '[]'        -- [{name, title, say}]
+);
+create table if not exists public.moderator_notes (
+  id uuid primary key default gen_random_uuid(),
+  sunday_id uuid not null references public.sundays(id) on delete cascade,
+  author text not null,
+  text text not null default '',
+  updated_at timestamptz not null default now(),
+  unique (sunday_id, author)
+);
+-- 5. Announcements read out by the moderator
+create table if not exists public.announcements (
+  id uuid primary key default gen_random_uuid(),
+  sunday_id uuid not null references public.sundays(id) on delete cascade,
+  position int not null default 0,
+  title text not null default '',
+  body text not null default '',
+  done boolean not null default false,
+  event_id uuid references public.sundays(id) on delete set null,
+  created_at timestamptz not null default now()
+);
+-- 6. Live: short notes to media & band, and which item is running now
+create table if not exists public.live_notes (
+  id uuid primary key default gen_random_uuid(),
+  sunday_id uuid not null references public.sundays(id) on delete cascade,
+  text text not null,
+  from_name text not null default '',
+  created_at timestamptz not null default now()
+);
+create table if not exists public.service_live (
+  id uuid primary key default gen_random_uuid(),
+  sunday_id uuid not null unique references public.sundays(id) on delete cascade,
+  item_id uuid references public.programme_items(id) on delete set null,
+  started_at timestamptz not null default now()
+);
+
+alter table public.programme_items enable row level security;
+alter table public.programme_scripts enable row level security;
+alter table public.moderator_notes enable row level security;
+alter table public.announcements enable row level security;
+alter table public.live_notes enable row level security;
+alter table public.service_live enable row level security;
+
+drop policy if exists "read programme" on public.programme_items;
+drop policy if exists "write programme" on public.programme_items;
+create policy "read programme" on public.programme_items for select to authenticated using (true);
+create policy "write programme" on public.programme_items for all to authenticated using (public.can_moderate(sunday_id)) with check (public.can_moderate(sunday_id));
+drop policy if exists "moderators scripts" on public.programme_scripts;
+create policy "moderators scripts" on public.programme_scripts for all to authenticated using (public.can_moderate(sunday_id)) with check (public.can_moderate(sunday_id));
+drop policy if exists "own notes" on public.moderator_notes;
+create policy "own notes" on public.moderator_notes for all to authenticated using (author = public.my_author()) with check (author = public.my_author());
+drop policy if exists "read announcements" on public.announcements;
+drop policy if exists "write announcements" on public.announcements;
+create policy "read announcements" on public.announcements for select to authenticated using (true);
+create policy "write announcements" on public.announcements for all to authenticated using (public.can_moderate(sunday_id)) with check (public.can_moderate(sunday_id));
+drop policy if exists "read live notes" on public.live_notes;
+drop policy if exists "write live notes" on public.live_notes;
+create policy "read live notes" on public.live_notes for select to authenticated using (true);
+create policy "write live notes" on public.live_notes for all to authenticated using (public.can_moderate(sunday_id)) with check (public.can_moderate(sunday_id));
+drop policy if exists "read live" on public.service_live;
+drop policy if exists "write live" on public.service_live;
+create policy "read live" on public.service_live for select to authenticated using (true);
+create policy "write live" on public.service_live for all to authenticated using (public.can_moderate(sunday_id)) with check (public.can_moderate(sunday_id));
+
+grant select, insert, update, delete on public.programme_items, public.programme_scripts, public.moderator_notes, public.announcements, public.live_notes, public.service_live to authenticated;
+grant execute on function public.can_moderate(uuid), public.my_author() to authenticated;
+do $$ begin
+  begin alter publication supabase_realtime add table public.programme_items; exception when others then null; end;
+  begin alter publication supabase_realtime add table public.programme_scripts; exception when others then null; end;
+  begin alter publication supabase_realtime add table public.moderator_notes; exception when others then null; end;
+  begin alter publication supabase_realtime add table public.announcements; exception when others then null; end;
+  begin alter publication supabase_realtime add table public.live_notes; exception when others then null; end;
+  begin alter publication supabase_realtime add table public.service_live; exception when others then null; end;
+end $$;

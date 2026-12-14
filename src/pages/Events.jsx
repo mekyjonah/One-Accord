@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useRows, go } from '../lib/useData.js';
 import { update, remove, insert, select, uploadFlyer, deleteFlyer, upsertAttendance } from '../lib/db.js';
-import { createEvent } from '../lib/sundays.js';
+import { createEvent, partFromTemplate } from '../lib/sundays.js';
 import { statusOf, absenceOf, isMine } from '../lib/alerts.js';
 import { longLabel, dayLabel, todayISO, parseDate, addDays } from '../lib/dates.js';
 import { Plus, Share, Star } from '../components/Icons.jsx';
@@ -97,7 +97,7 @@ export function EventForm({ ctx, event, onClose }) {
         await update('sundays', event.id, data);
         if (data.choir_sings && event.choir_sings === false && !(await select('sunday_parts', { sunday_id: event.id })).length) {
           const template = (await select('template_parts')).sort((a, b) => a.position - b.position);
-          if (template.length) await insert('sunday_parts', template.map((t) => ({ sunday_id: event.id, name: t.name, color: t.color, position: t.position, singer: '', band_key: '', notes: '' })));
+          if (template.length) await insert('sunday_parts', template.map((t) => partFromTemplate(t, event.id)));
         }
         onClose(event.id); return;
       }

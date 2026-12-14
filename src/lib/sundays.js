@@ -26,13 +26,16 @@ export function useSunday(sundayId) {
 }
 
 import { insert, select } from './db.js';
+// A new part of a day, copied from the template. "kind" is 'moderator' for the Moderator row.
+export const partFromTemplate = (t, sundayId) => ({ sunday_id: sundayId, name: t.name, color: t.color, position: t.position, singer: '', band_key: '', notes: '', ...(t.kind ? { kind: t.kind } : null) });
+export const isModPart = (p) => p?.kind === 'moderator';
 // Creates a service day (any weekday) with the service parts from the template.
 export async function createService(date, subtitle = '') {
   // Thanksgiving is only on the first Sunday of the month (Bea, Dec 2026).
   const firstSunday = Number(date.slice(8, 10)) <= 7;
   const template = (await select('template_parts')).filter((t) => firstSunday || !/thanksgiving/i.test(t.name)).sort((a, b) => a.position - b.position);
   const [s] = await insert('sundays', { date, subtitle });
-  if (template.length) await insert('sunday_parts', template.map((t) => ({ sunday_id: s.id, name: t.name, color: t.color, position: t.position, singer: '', band_key: '', notes: '' })));
+  if (template.length) await insert('sunday_parts', template.map((t) => partFromTemplate(t, s.id)));
   return s;
 }
 
@@ -41,7 +44,7 @@ export async function createEvent(data) {
   const [s] = await insert('sundays', { kind: 'event', subtitle: '', ...data });
   if (data.choir_sings) {
     const template = (await select('template_parts')).sort((a, b) => a.position - b.position);
-    if (template.length) await insert('sunday_parts', template.map((t) => ({ sunday_id: s.id, name: t.name, color: t.color, position: t.position, singer: '', band_key: '', notes: '' })));
+    if (template.length) await insert('sunday_parts', template.map((t) => partFromTemplate(t, s.id)));
   }
   return s;
 }

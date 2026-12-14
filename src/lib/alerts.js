@@ -65,3 +65,5 @@ export function useAlerts(ctx) {
 // Members who lead songs. "Band", "Media" and "Not singing" members are left out of singer and swap lists.
 export const NON_SINGING = ['Band', 'Media', 'Not singing'];
 export const singers = (members = []) => members.filter((m) => m.active !== false && !NON_SINGING.includes(m.section)).sort((a, b) => a.name.localeCompare(b.name));
+// Everyone active, e.g. for the Moderator row (moderators don't have to sing).
+export const activeMembers = (members = []) => members.filter((m) => m.active !== false).sort((a, b) => a.name.localeCompare(b.name));

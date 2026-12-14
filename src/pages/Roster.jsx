@@ -1,4 +1,5 @@
-import { singers } from '../lib/alerts.js';
+import { singers, activeMembers } from '../lib/alerts.js';
+import { isModPart } from '../lib/sundays.js';
 import { SingerInput } from '../components/LiveInput.jsx';
 import { useEffect, useRef, useState } from 'react';
 import { useRows, useLocal, useYear } from '../lib/useData.js';
@@ -11,9 +12,10 @@ import RosterTable from './RosterTable.jsx';
 import Schedule from './Schedule.jsx';
 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-import { splitNames, isMine } from '../lib/alerts.js';
+import { splitNames, isMine, NON_SINGING } from '../lib/alerts.js';
 import { Down, Up } from '../components/Icons.jsx';
 const short = (n) => n.replace(/ songs$/i, '');
+const NON_SINGING_SET = new Set(NON_SINGING);
 
 export default function Roster({ ctx, sub }) {
   const [tab, setTab] = useLocal('choir-roster-tab', 'cards');
@@ -138,7 +140,7 @@ function RosterCards({ ctx, tabs, byPerson }) {
                       {ps.map((p, i) => (
                         <label key={p.id} className="row" style={{ gap: 10, fontSize: 14, padding: '4px 6px', borderRadius: 8, background: i % 2 ? '#F2EFEB' : '#fff' }}>
                           <span style={{ width: 120, color: p.color, fontWeight: 600, display: 'flex', alignItems: 'center', gap: 8 }}><span className="dot" style={{ background: p.color }} />{short(p.name)}</span>
-                          <SingerInput part={p} members={ctx.members} style={{ flex: 1, minHeight: 38, padding: '6px 10px', fontSize: 14 }} placeholder="Name" />
+                          <SingerInput part={p} members={ctx.members} list={isModPart(p) ? 'all-member-names' : 'member-names'} style={{ flex: 1, minHeight: 38, padding: '6px 10px', fontSize: 14 }} placeholder="Name" />
                         </label>
                       ))}
                     </div>
@@ -176,7 +178,7 @@ function RosterCards({ ctx, tabs, byPerson }) {
                                   <div className="row">
                                     <select className="input" style={{ flex: 1, minHeight: 38, fontSize: 14 }} defaultValue="" aria-label="Ask someone to take over" onChange={async (e) => { if (!e.target.value) return; await insert('swap_requests', { part_id: p.id, from_name: ctx.me.name, to_member_id: e.target.value, status: 'pending' }); setDetail(null); }}>
                                       <option value="">Ask someone to take over…</option>
-                                      {singers(ctx.members).filter((m) => m.id !== ctx.me.id).map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}
+                                      {(isModPart(p) ? activeMembers(ctx.members) : singers(ctx.members)).filter((m) => m.id !== ctx.me.id).map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}
                                     </select>
                                   </div>
                                 )}
@@ -208,6 +210,7 @@ function RosterCards({ ctx, tabs, byPerson }) {
           </div>
         )}
         <datalist id="member-names">{singers(ctx.members).map((m) => <option key={m.id} value={m.name} />)}</datalist>
+        <datalist id="all-member-names">{activeMembers(ctx.members).map((m) => <option key={m.id} value={m.name} />)}</datalist>
       </div>
     </>
   );
@@ -215,7 +218,7 @@ function RosterCards({ ctx, tabs, byPerson }) {
 
 function ByPerson({ ctx, services, partsOf }) {
   const turns = (name) => services.flatMap((s) => partsOf(s.id).filter((p) => splitNames(p.singer).includes(fold(name))).map((p) => ({ s, p })));
-  const active = singers(ctx.members);
+  const active = activeMembers(ctx.members).filter((m) => !NON_SINGING_SET.has(m.section) || turns(m.name).length);
   // Your own schedule first, then everyone else.
   const withTurns = active.map((m) => ({ m, t: turns(m.name) })).sort((a, b) => (b.m.id === ctx.me?.id) - (a.m.id === ctx.me?.id) || b.t.length - a.t.length);
   const free = withTurns.filter((x) => !x.t.length);
@@ -257,7 +260,7 @@ function MyRoster({ ctx, tabs }) {
   const [detail, setDetail] = useState(null);
   const header = (
     <header className="topbar">
-      <div><div className="muted" style={{ fontSize: 13, marginBottom: 4 }}>{person ? `When ${person.id === ctx.me?.id ? 'you are' : person.name + ' is'} leading songs` : 'Who leads which songs'}</div><h1>Roster</h1></div>
+      <div><div className="muted" style={{ fontSize: 13, marginBottom: 4 }}>{person ? `When ${person.id === ctx.me?.id ? 'you are' : person.name + ' is'} planned (songs or moderating)` : 'Who leads which songs'}</div><h1>Roster</h1></div>
       <div className="row" style={{ gap: 6 }}>
         {tabs}
         <span className="row" style={{ gap: 6, flexWrap: 'nowrap' }}>
@@ -281,7 +284,7 @@ function MyRoster({ ctx, tabs }) {
             <b>Show the roster of</b>
             <select className="input" style={{ width: 220 }} value={who} onChange={(e) => setWho(e.target.value)} aria-label="Person">
               <option value="">Choose a person…</option>
-              {singers(ctx.members).map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}
+              {activeMembers(ctx.members).map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}
             </select>
           </label>
         )}
@@ -291,7 +294,7 @@ function MyRoster({ ctx, tabs }) {
             {next && <span className="muted"> · next: {dayLabel(next.s.date)}, {short(next.p.name)}</span>}
           </div>
         )}
-        {person && !turns.length && <div className="card muted">{person.id === ctx.me?.id ? 'You are' : person.name + ' is'} not planned to lead any songs in {year}.</div>}
+        {person && !turns.length && <div className="card muted">{person.id === ctx.me?.id ? 'You are' : person.name + ' is'} not planned to lead songs or moderate in {year}.</div>}
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(280px, 1fr))', gap: 12 }}>
           {byMonth.map((g) => (
             <section key={g.name} className="card" style={{ position: 'relative', overflow: 'hidden' }}>
@@ -328,7 +331,7 @@ function MyRoster({ ctx, tabs }) {
                         {mine && !pend.length && s.date >= today && (
                           <select className="input" style={{ width: '100%', minHeight: 38, fontSize: 14 }} defaultValue="" aria-label="Ask someone to take over" onChange={async (e) => { if (!e.target.value) return; await insert('swap_requests', { part_id: p.id, from_name: ctx.me.name, to_member_id: e.target.value, status: 'pending' }); setDetail(null); }}>
                             <option value="">Ask someone to take over…</option>
-                            {singers(ctx.members).filter((m) => m.id !== ctx.me.id).map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}
+                            {(isModPart(p) ? activeMembers(ctx.members) : singers(ctx.members)).filter((m) => m.id !== ctx.me.id).map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}
                           </select>
                         )}
                       </div>
