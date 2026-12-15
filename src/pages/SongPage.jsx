@@ -48,7 +48,7 @@ export default function SongPage({ ctx, sundayId, index, songId }) {
     <div className={'songview' + (dark ? ' dark' : '')} onTouchStart={(e) => setTouchX(e.touches[0].clientX)} onTouchEnd={onTouchEnd}>
       <div className="row" style={{ justifyContent: 'space-between', marginBottom: 22 }}>
         <a className="btn" href={backHref}><Back width={16} />{sundayId ? 'Back to list' : 'Library'}</a>
-        <div className="row">
+        <div className="row view-row">
           <ViewTabs ctx={ctx} view={view} setView={setView} />
           <TextSize ctx={ctx} />
           {ctx.can('songs') && <button className="btn" onClick={() => setEditing(true)}>Edit song</button>}
