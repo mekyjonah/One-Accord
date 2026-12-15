@@ -3,11 +3,11 @@ import { useRows, go, useCanGoBack, goBack, useYear, setDefaultYear, useChoirNam
 import { monthKey, monthName, dayLabel, MONTH_COLORS, todayISO } from '../lib/dates.js';
 import { defaultSunday } from '../lib/sundays.js';
 import UndoBar from '../components/UndoBar.jsx';
-import { Cross, Book, Gear, Out, Users, Back, Star, Calendar, Up, Down } from '../components/Icons.jsx';
+import { Cross, Book, Gear, Out, Users, Back, Star, Calendar, Up, Down, Home, More } from '../components/Icons.jsx';
 
 export default function Shell({ ctx, route, children }) {
   const { rows: sundays } = useRows('sundays');
-  const current = route[0] === 'sunday' ? sundays?.find((s) => s.id === route[1]) : (route[0] === '' || route[0] === undefined) ? defaultSunday(sundays) : null;
+  const current = route[0] === 'sunday' ? (route[1] ? sundays?.find((s) => s.id === route[1]) : defaultSunday(sundays)) : null;
   const months = [...new Set((sundays || []).map((s) => monthKey(s.date)))].sort();
   const [month, setMonth] = useState(null);
   useEffect(() => { if (current) setMonth(monthKey(current.date)); }, [current?.id]); // eslint-disable-line
@@ -48,10 +48,11 @@ export default function Shell({ ctx, route, children }) {
               <button className="nav" onClick={ctx.logout}><Out />Sign out</button>
             </div>
           )}
-          <a className={'nav' + (section === 'roster' || section === 'schedule' ? ' on' : '')} href="#/roster"><Calendar />Roster &amp; attendance</a>
-          <a className={'nav' + (section === 'library' ? ' on' : '')} href="#/library"><Book />Song library</a>
-          <a className={'nav' + (section === 'bible' ? ' on' : '')} href="#/bible"><Cross />Bible</a>
-          <a className={'nav' + (section === 'events' ? ' on' : '')} href="#/events"><Star />Upcoming events</a>
+          <a className={'nav area-home' + (section === '' ? ' on' : '')} href="#/"><Home />Home</a>
+          <a className={'nav area-roster' + (section === 'roster' || section === 'schedule' ? ' on' : '')} href="#/roster"><Calendar />Roster &amp; attendance</a>
+          <a className={'nav area-songs' + (section === 'library' ? ' on' : '')} href="#/library"><Book />Song library</a>
+          <a className={'nav area-bible' + (section === 'bible' ? ' on' : '')} href="#/bible"><Cross />Bible</a>
+          <a className={'nav area-events' + (section === 'events' ? ' on' : '')} href="#/events"><Star />Upcoming events</a>
           {ctx.staff && <a className={'nav' + (section === 'admin' ? ' on' : '')} href="#/admin"><Gear />{ctx.admin ? 'Admin tools' : 'Leader tools'}</a>}
         </div>
         <div className="menu-months">
@@ -66,7 +67,7 @@ export default function Shell({ ctx, route, children }) {
           {yearMonths.map((m) => {
             const colorIdx = Number(m.slice(5, 7)) - 1;
             return (
-              <button key={m} className={'nav' + (m === shownMonth && (section === 'sunday' || section === '') ? ' on' : '')} onClick={() => { setMonth(m); const first = (sundays || []).filter((s) => monthKey(s.date) === m).sort((a, b) => a.date.localeCompare(b.date))[0]; if (first) go('sunday/' + first.id); }}>
+              <button key={m} className={'nav' + (m === shownMonth && section === 'sunday' ? ' on' : '')} onClick={() => { setMonth(m); const first = (sundays || []).filter((s) => monthKey(s.date) === m).sort((a, b) => a.date.localeCompare(b.date))[0]; if (first) go('sunday/' + first.id); }}>
                 <span className="pip" style={{ background: MONTH_COLORS[colorIdx] }} />{monthName(m).replace(/ \d{4}$/, '')}
               </button>
             );
@@ -74,7 +75,7 @@ export default function Shell({ ctx, route, children }) {
           {!yearMonths.length && <div className="empty">No services in {year} yet.</div>}
         </div>
       </nav>
-      {(section === 'sunday' || section === '' || onEvent) && (
+      {(section === 'sunday' || onEvent) && (
         <nav className="sundays" aria-label="Sundays">
           <div className="eyebrow">{shownMonth ? monthName(shownMonth) : ''}</div>
           {inMonth.map((s) => (
@@ -94,6 +95,15 @@ export default function Shell({ ctx, route, children }) {
         </div>}
         {children}
       </main>
+      {phone && (
+        <nav className="tabbar" aria-label="Main sections">
+          <a className={'area-home' + (section === '' || section === 'sunday' ? ' on' : '')} href="#/"><Home width={22} height={22} /><span>Home</span></a>
+          <a className={'area-songs' + (section === 'library' ? ' on' : '')} href="#/library"><Book width={22} height={22} /><span>Songs</span></a>
+          <a className={'area-roster' + (section === 'roster' || section === 'schedule' ? ' on' : '')} href="#/roster"><Calendar width={22} height={22} /><span>Roster</span></a>
+          <a className={'area-bible' + (section === 'bible' ? ' on' : '')} href="#/bible"><Cross width={22} height={22} /><span>Bible</span></a>
+          <button className={'area-more' + (menuOpen || ['events', 'admin', 'settings'].includes(section) ? ' on' : '')} aria-expanded={menuOpen} onClick={() => { setMenuOpen(!menuOpen); window.scrollTo(0, 0); }}><More width={22} height={22} /><span>More</span></button>
+        </nav>
+      )}
     </div>
   );
 }

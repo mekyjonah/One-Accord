@@ -5,6 +5,7 @@ import { demoSeed } from './lib/seed.js';
 import Login, { MemberLogin } from './pages/Login.jsx';
 import Settings from './pages/Settings.jsx';
 import Bible from './pages/Bible.jsx';
+import Home from './pages/Home.jsx';
 import EventsPage from './pages/Events.jsx';
 import Roster from './pages/Roster.jsx';
 import Shell from './pages/Shell.jsx';
@@ -79,7 +80,8 @@ function AppInner() {
   else if (route[0] === 'library') page = route[1] ? <SongPage ctx={ctx} songId={route[1]} /> : <Library ctx={ctx} />;
   else if (route[0] === 'admin' && ctx.staff) page = <Admin ctx={ctx} tab={route[1] || 'alerts'} />;
   else if (route[0] === 'sunday' && route[2] === 'song') page = <SongPage ctx={ctx} sundayId={route[1]} index={Number(route[3])} />;
-  else page = <SundayPage ctx={ctx} sundayId={route[0] === 'sunday' ? route[1] : null} />;
+  else if (route[0] === 'sunday') page = <SundayPage ctx={ctx} sundayId={route[1] || null} />;
+  else page = <Home ctx={ctx} />;
 
   return (
     <Shell ctx={ctx} route={route}>
