@@ -575,3 +575,9 @@ html[data-theme=dark] .home-next-title, html[data-theme=contrast] .home-next-tit
 .res-songs-bg { background: var(--a-songs); } .res-people-bg, .res-roster-bg { background: var(--a-roster); } .res-bible-bg { background: var(--a-bible); }
 
 @media (max-width: 900px) { .menu-toggle { display: none !important; } }
+/* Big round Sunday button in the middle of the bar */
+.tabbar .tab-sunday { color: var(--accent-ink); position: relative; }
+.tab-sunday-disc { width: 58px; height: 58px; margin-top: -26px; border-radius: 50%; display: grid; place-items: center; background: var(--accent); color: var(--on-accent); box-shadow: 0 0 0 4px var(--bg), 0 10px 22px -8px color-mix(in srgb, var(--accent) 80%, transparent); }
+.tabbar .tab-sunday.on::before { display: none; }
+.tabbar .tab-sunday.on .tab-sunday-disc { background: linear-gradient(160deg, var(--accent), var(--accent-ink)); box-shadow: 0 0 0 4px var(--bg), 0 0 0 6px var(--gold), 0 10px 22px -8px color-mix(in srgb, var(--accent) 80%, transparent); }
+html[data-theme=dark] .tabbar .tab-sunday, html[data-theme=contrast] .tabbar .tab-sunday { color: var(--accent); }

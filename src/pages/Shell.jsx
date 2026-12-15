@@ -97,11 +97,11 @@ export default function Shell({ ctx, route, children }) {
       </main>
       {phone && (
         <nav className="tabbar" aria-label="Main sections">
-          <a className={'area-home' + (section === '' || section === 'sunday' ? ' on' : '')} href="#/"><Home width={22} height={22} /><span>Home</span></a>
-          <a className={'area-songs' + (section === 'library' ? ' on' : '')} href="#/library"><Book width={22} height={22} /><span>Songs</span></a>
+          <a className={'area-home' + (section === '' ? ' on' : '')} href="#/"><Home width={22} height={22} /><span>Home</span></a>
           <a className={'area-roster' + (section === 'roster' || section === 'schedule' ? ' on' : '')} href="#/roster"><Calendar width={22} height={22} /><span>Roster</span></a>
+          <a className={'tab-sunday' + (section === 'sunday' ? ' on' : '')} href={next ? '#/sunday/' + next.id : '#/sunday'} aria-label={next?.date === today ? 'Today’s service' : 'Next Sunday'}><span className="tab-sunday-disc"><SundayIcon /></span><span>{next?.date === today ? 'Today' : 'Sunday'}</span></a>
           <a className={'area-bible' + (section === 'bible' ? ' on' : '')} href="#/bible"><Cross width={22} height={22} /><span>Bible</span></a>
-          <button className={'area-more' + (menuOpen || ['events', 'admin', 'settings'].includes(section) ? ' on' : '')} aria-expanded={menuOpen} onClick={() => { setMenuOpen(!menuOpen); window.scrollTo(0, 0); }}><More width={22} height={22} /><span>More</span></button>
+          <button className={'area-more' + (menuOpen || ['events', 'admin', 'settings', 'library'].includes(section) ? ' on' : '')} aria-expanded={menuOpen} onClick={() => { setMenuOpen(!menuOpen); window.scrollTo(0, 0); }}><More width={22} height={22} /><span>More</span></button>
         </nav>
       )}
     </div>
@@ -135,3 +135,6 @@ function useScrollHints() {
     return () => { mo.disconnect(); document.removeEventListener('scroll', onScroll, true); window.removeEventListener('resize', all); };
   }, []);
 }
+
+// A small sun rising over a line: "Sunday"
+const SundayIcon = () => <svg width={26} height={26} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round"><path d="M4 18h16" /><path d="M7.5 18a4.5 4.5 0 0 1 9 0" /><path d="M12 6.5v2.5M5.6 10.6l1.6 1.6M18.4 10.6l-1.6 1.6" /></svg>;
