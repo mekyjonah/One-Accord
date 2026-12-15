@@ -734,3 +734,23 @@ do $$ begin
   begin alter publication supabase_realtime add table public.live_notes; exception when others then null; end;
   begin alter publication supabase_realtime add table public.service_live; exception when others then null; end;
 end $$;
+
+-- ---------- Roles given by the admin / leaders (2026-12-15) ----------
+-- Which views a person may use (choir, media, band, moderator). Empty = from their section.
+alter table public.members add column if not exists roles text[] not null default '{}';
+update public.members set roles = case when section = 'Band' then '{band}'::text[] when section = 'Media' then '{media}'::text[] else '{choir}'::text[] end where roles = '{}';
+create or replace function public.guard_members() returns trigger
+language plpgsql as $$
+begin
+  if public.is_admin() then return new; end if;
+  if new.permissions is distinct from old.permissions then raise exception 'Only the admin can give rights'; end if;
+  if public.has_perm('members') then return new; end if;
+  if new.name is distinct from old.name or new.section is distinct from old.section or new.active is distinct from old.active then
+    raise exception 'Only the admin can change members';
+  end if;
+  if new.roles is distinct from old.roles then raise exception 'Only the admin and leaders can change roles'; end if;
+  if new.reliable is distinct from old.reliable and old.id is distinct from public.my_member() then
+    raise exception 'You can only change this for yourself';
+  end if;
+  return new;
+end $$;

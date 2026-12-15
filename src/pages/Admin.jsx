@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useRows, go, useYear } from '../lib/useData.js';
 import { insert, update, remove, select, changeOwnPassword, DEMO, rpc, restoreBackup } from '../lib/db.js';
-import { PERMS, isStaffPerm } from '../lib/perms.js';
+import { PERMS, isStaffPerm, ROLE_NAMES, ALL_ROLES, rolesOf } from '../lib/perms.js';
 import { longLabel, nextSundayISO, addDays, todayISO } from '../lib/dates.js';
 import { splitImport, fold, firstTwoLines } from '../lib/sheet.js';
 import { Plus } from '../components/Icons.jsx';
@@ -211,7 +211,7 @@ function Members({ ctx }) {
       </form>
       <div className="card">
         <b>{list.length} members</b>
-        <div className="muted" style={{ fontSize: 14, margin: '4px 0 8px' }}>To sign in, a member needs a personal code: tap “New sign-in code” and give it to them in person or by private message. It works once and for 7 days. They need a new one for a new phone or after signing out. Lost phone or someone left? Tap “Sign out phones”, or “Not active”: that person can no longer do anything. Members set to Band, Media or “Not singing” don’t appear in the lead singer lists.</div>
+        <div className="muted" style={{ fontSize: 14, margin: '4px 0 8px' }}>To sign in, a member needs a personal code: tap “New sign-in code” and give it to them in person or by private message. It works once and for 7 days. They need a new one for a new phone or after signing out. Lost phone or someone left? Tap “Sign out phones”, or “Not active”: that person can no longer do anything. Members set to Band, Media or “Not singing” don’t appear in the lead singer lists. The coloured buttons are each person’s roles (Choir, Media, Band, Moderator): only you and leaders with the members right can change them, and people can switch only between their own roles.</div>
         {list.map((m) => (
           <div key={m.id} className="row" style={{ justifyContent: 'space-between', padding: '8px 0', borderBottom: '1px solid var(--line2)', opacity: m.active === false ? 0.5 : 1 }}>
             <input className="input" style={{ flex: 2, minWidth: 160, minHeight: 36 }} defaultValue={m.name} key={m.name} aria-label="Name" onBlur={(e) => e.target.value.trim() && e.target.value.trim() !== m.name && renameMember(m, e.target.value.trim(), ctx.can('roster'))} />
@@ -219,6 +219,13 @@ function Members({ ctx }) {
             {codes[m.id]
               ? <span style={{ fontSize: 13, background: 'var(--accent-soft)', color: 'var(--accent)', borderRadius: 8, padding: '6px 10px' }}>Code for {m.name}: <b style={{ fontSize: 16, letterSpacing: '0.15em' }}>{codes[m.id]}</b></span>
               : <button className="btn small" onClick={() => makeCode(m)}>New sign-in code</button>}
+            <span className="role-chips" role="group" aria-label={`Roles of ${m.name}`}>
+              {ALL_ROLES.map((r) => {
+                const has = rolesOf(m).includes(r);
+                const toggle = () => { const next = has ? rolesOf(m).filter((x) => x !== r) : [...rolesOf(m), r]; if (next.length) update('members', m.id, { roles: ALL_ROLES.filter((x) => next.includes(x)) }); };
+                return <button key={r} type="button" className={'chip' + (has ? ' on' : '')} aria-pressed={has} onClick={toggle}>{ROLE_NAMES[r]}</button>;
+              })}
+            </span>
             <label className="row" style={{ gap: 6, fontSize: 13 }}><input type="checkbox" checked={!!m.reliable} onChange={(e) => update('members', m.id, { reliable: e.target.checked })} style={{ width: 18, height: 18 }} />Always there</label>
             {out[m.id] ? <span className="muted" style={{ fontSize: 13 }}>{out[m.id]}</span> : <button className="btn small" title="Lost phone? Sign this person out everywhere" onClick={() => signOutPhones(m)}>Sign out phones</button>}
             <button className="btn small" onClick={() => update('members', m.id, { active: m.active === false })}>{m.active === false ? 'Back in choir' : 'Not active'}</button>
