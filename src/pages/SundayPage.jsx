@@ -27,7 +27,7 @@ export function ViewTabs({ ctx, view, setView }) {
 
 export function TextSize({ ctx }) {
   return (
-    <div className="row" style={{ gap: 6 }}>
+    <div className="row text-size" style={{ gap: 6 }}>
       <button className="btn icon-btn" aria-label="Smaller text" onClick={ctx.smaller} style={{ fontSize: 13 }}>A−</button>
       <button className="btn icon-btn" aria-label="Bigger text" onClick={ctx.bigger} style={{ fontSize: 17 }}>A+</button>
     </div>
@@ -92,7 +92,7 @@ export default function SundayPage({ ctx: ctx0, sundayId }) {
           <h1>{isEv ? sunday.title || 'Event' : longLabel(sunday.date)}</h1>
           {(modPart?.singer || pastorPart?.singer) && <div className="muted" style={{ fontSize: 13, marginTop: 4 }}>{modPart?.singer && <>Moderator: <b style={{ color: 'var(--ink2)', fontWeight: 600 }}>{modPart.singer}</b></>}{modPart?.singer && pastorPart?.singer && ' · '}{pastorPart?.singer && <>Pastor: <b style={{ color: 'var(--ink2)', fontWeight: 600 }}>{pastorPart.singer}</b></>}</div>}
         </div>
-        {(showProgramme || ctx.roles.includes('moderator') || ctx.roles.includes('pastor')) && <div className="row">
+        {(showProgramme || ctx.roles.includes('moderator') || ctx.roles.includes('pastor')) && <div className="row view-row">
           <ViewTabs ctx={ctx} view={view} setView={setView} />
           {!ctx.roles.length && <span className="chip warn">No role yet: ask the admin or a leader</span>}
           <TextSize ctx={ctx} />

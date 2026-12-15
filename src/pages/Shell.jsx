@@ -25,6 +25,8 @@ export default function Shell({ ctx, route, children }) {
   const choirName = useChoirName();
   const [menuOpen, setMenuOpen] = useState(false);
   const [meOpen, setMeOpen] = useState(false);
+  const phone = useMedia('(max-width: 900px)');
+  useScrollHints();
   useEffect(() => { setMenuOpen(false); }, [route.join('/')]); // eslint-disable-line
 
   return (
@@ -32,6 +34,7 @@ export default function Shell({ ctx, route, children }) {
       <nav className={'months' + (menuOpen ? ' open' : '')} aria-label="Main menu">
         <div className="brand-row">
           <a className="brand" href="#/"><img src="./icon.svg" alt="" width={30} height={30} style={{ borderRadius: 8 }} /><span>One Accord{choirName && <small className="brand-sub">{choirName}</small>}</span></a>
+          {phone && <UndoBar />}
           <button className="btn small menu-toggle" aria-expanded={menuOpen} onClick={() => setMenuOpen(!menuOpen)}>{menuOpen ? 'Close' : 'Menu'}</button>
         </div>
         <div className="menu-main">
@@ -85,13 +88,40 @@ export default function Shell({ ctx, route, children }) {
         </nav>
       )}
       <main className="main">
-        <div className="main-top">
+        {(!phone || canBack) && <div className="main-top">
           {canBack ? <button className="btn small" onClick={goBack}><Back width={16} />Back</button> : <span />}
-          <UndoBar />
-        </div>
+          {!phone && <UndoBar />}
+        </div>}
         {children}
       </main>
     </div>
   );
 }
 
+
+function useMedia(q) {
+  const [m, setM] = useState(() => window.matchMedia(q).matches);
+  useEffect(() => { const mq = window.matchMedia(q); const on = () => setM(mq.matches); mq.addEventListener('change', on); return () => mq.removeEventListener('change', on); }, [q]);
+  return m;
+}
+
+// Rows of tabs or chips that scroll sideways get a soft fade on the side where more is hidden.
+const SCROLLERS = '.seg, .monthbar, .letters, .sundays';
+function useScrollHints() {
+  useEffect(() => {
+    const mark = (el) => {
+      const more = el.scrollWidth - el.clientWidth > 2;
+      el.classList.toggle('more-right', more && el.scrollLeft + el.clientWidth < el.scrollWidth - 2);
+      el.classList.toggle('more-left', more && el.scrollLeft > 2);
+    };
+    const all = () => document.querySelectorAll(SCROLLERS).forEach(mark);
+    const onScroll = (e) => { if (e.target instanceof Element && e.target.matches(SCROLLERS)) mark(e.target); };
+    let raf = 0;
+    const mo = new MutationObserver(() => { cancelAnimationFrame(raf); raf = requestAnimationFrame(all); });
+    mo.observe(document.body, { childList: true, subtree: true });
+    document.addEventListener('scroll', onScroll, true);
+    window.addEventListener('resize', all);
+    all();
+    return () => { mo.disconnect(); document.removeEventListener('scroll', onScroll, true); window.removeEventListener('resize', all); };
+  }, []);
+}
