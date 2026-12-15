@@ -85,6 +85,7 @@ const WORDS = {
   "Back": ["Retour", "Zurück"],
   "Back in choir": ["De retour à la chorale", "Wieder im Chor"],
   "Back to list": ["Retour à la liste", "Zurück zur Liste"],
+  "Back to Sunday schedule": ["Retour au programme du dimanche", "Zurück zum Sonntagsplan"],
   "Back to the library": ["Retour à la bibliothèque", "Zurück zur Bibliothek"],
   "Back to the start": ["Retour au début", "Zurück zum Anfang"],
   "Backup": ["Sauvegarde", "Sicherung"],

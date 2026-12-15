@@ -15,12 +15,13 @@ import SongPicker from '../components/SongPicker.jsx';
 import { RichEditor, RichView } from '../components/RichText.jsx';
 import { Up, Down, X, Screen, Plus } from '../components/Icons.jsx';
 
-export function ViewTabs({ ctx, view, setView }) {
+export function ViewTabs({ ctx, view, setView, only }) {
   const names = { choir: 'Choir', media: 'Media', band: 'Band', moderator: 'Moderator', pastor: 'Pastor' };
-  if (ctx.roles.length < 2) return null; // one role: nothing to switch (a leader can give more in Admin › Members)
+  const roles = only ? ctx.roles.filter((r) => only.includes(r)) : ctx.roles;
+  if (roles.length < 2) return null; // one role: nothing to switch (a leader can give more in Admin › Members)
   return (
     <div className="seg" role="group" aria-label="View">
-      {ctx.roles.map((r) => <button key={r} className={view === r ? 'on' : ''} aria-pressed={view === r} onClick={() => setView(r)}>{names[r]}</button>)}
+      {roles.map((r) => <button key={r} className={view === r ? 'on' : ''} aria-pressed={view === r} onClick={() => setView(r)}>{names[r]}</button>)}
     </div>
   );
 }
@@ -132,7 +133,7 @@ export default function SundayPage({ ctx: ctx0, sundayId }) {
                   <button className="band-part-head" style={{ borderColor: p.color }} aria-expanded={open} onClick={(ev) => { const el = ev.currentTarget; setOpenPart(open ? null : p.id); if (!open) setTimeout(() => el.scrollIntoView({ behavior: 'smooth', block: 'start' }), 50); }}>
                     <h2 style={{ color: p.color }}>{p.name}</h2>
                     <span className="band-key">Key: {p.band_key || '—'}</span>
-                    <span className="muted" style={{ fontSize: 13 }}>Singer <b style={{ color: 'var(--ink)', fontWeight: 600 }}>{p.singer || '—'}</b></span>
+                    <span className="muted" style={{ fontSize: 13 }}>Singer <b style={{ color: 'var(--ink)', fontWeight: 800 }}>{p.singer || '—'}</b></span>
                     <span className="band-count">{list.length} {list.length === 1 ? 'song' : 'songs'} <span className="chev">{open ? '▴' : '▾'}</span></span>
                   </button>
                   {!open && !!list.length && <div className="band-titles">{list.map((e) => songById[e.song_id]?.title).filter(Boolean).join(' · ')}</div>}
@@ -144,10 +145,10 @@ export default function SundayPage({ ctx: ctx0, sundayId }) {
                     if (!s) return null;
                     return (
                       <article key={e.id} className="band-song">
-                        <button className="band-song-title" onClick={() => openSong(e.id)}>
+                        <h3 className="band-song-title">
                           <span className="n">{i + 1}</span>{s.title}{s.version_label && <span className="v"> · {s.version_label}</span>}
-                          {s.default_key && <span className="muted" style={{ fontWeight: 400, fontSize: 13 }}> · usual key {s.default_key}</span>}
-                        </button>
+                          {s.default_key && <span className="v"> · usual key {s.default_key}</span>}
+                        </h3>
                         <SongSheet sheet={s.sheet} mode="band" />
                       </article>
                     );
@@ -165,21 +166,21 @@ export default function SundayPage({ ctx: ctx0, sundayId }) {
               <section key={p.id} className="card">
                 <div className="part-head">
                   <h2 style={{ color: p.color }}><span className="dot" style={{ background: p.color }} />{p.name}</h2>
-                  {view !== 'choir' && <span style={{ fontSize: view === 'band' ? 15 : 12, fontWeight: view === 'band' ? 700 : 400 }} className={view === 'band' ? '' : 'muted'}>Key: {p.band_key || '—'}</span>}
+                  {view !== 'choir' && <span style={{ fontSize: view === 'band' ? 15 : 13 }}>Key: <b style={{ fontWeight: 800 }}>{p.band_key || '—'}</b></span>}
                 </div>
                 {view === 'choir' ? (
                   <div style={{ paddingBottom: 10, borderBottom: '1px solid var(--line2)', marginBottom: 6, display: 'flex', flexDirection: 'column', gap: 8 }}>
                     <div className="meta" style={{ border: 0, padding: 0, margin: 0 }}>
                       {ctx.can('roster')
                         ? <SingerInput part={p} members={ctx.members} aria-label={`${p.name}: lead singer`} placeholder="Lead singer" />
-                        : <div style={{ alignSelf: 'center', fontSize: 14 }}><span className="muted">Singer </span><b style={{ fontWeight: 600 }}>{p.singer || '—'}</b></div>}
+                        : <div style={{ alignSelf: 'center', fontSize: 14 }}><span className="muted">Singer </span><b style={{ fontWeight: 800 }}>{p.singer || '—'}</b></div>}
                       <LiveInput className="input" table="sunday_parts" id={p.id} field="band_key" value={p.band_key} aria-label={`${p.name}: band key`} placeholder="Key" />
                     </div>
                     <RichEditor html={p.notes} placeholder="Corrections / arrangement" onSave={(v, orig) => saveField('sunday_parts', p.id, 'notes', orig, v)} />
                   </div>
                 ) : (
                   <div style={{ paddingBottom: 8, borderBottom: '1px solid var(--line2)', marginBottom: 6, fontSize: 13 }}>
-                    <span className="muted">Singer </span><b style={{ fontWeight: 600 }}>{p.singer || '—'}</b>
+                    <span className="muted">Singer </span><b style={{ fontWeight: 800 }}>{p.singer || '—'}</b>
                     {p.notes && <div style={{ marginTop: 4 }}><RichView html={p.notes} /></div>}
                   </div>
                 )}

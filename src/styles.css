@@ -605,3 +605,16 @@ html[data-theme=dark] .sched-date b, html[data-theme=contrast] .sched-date b { c
 .sched-go { color: var(--faint); font-size: 20px; flex: none; }
 .sched-months .btn { flex: none; }
 .sched-months { position: sticky; top: 0; z-index: 5; background: color-mix(in srgb, var(--bg) 94%, transparent); backdrop-filter: blur(8px); }
+/* Bea 15 Dec: names and keys bold; band view songs clearly separated */
+.meta .input { font-weight: 800; }
+.meta .input::placeholder { font-weight: 400; }
+.band-song { padding: 26px 0 18px; border-top: 1px solid var(--ink); }
+.band-song-title { all: unset; display: inline-flex; align-items: baseline; flex-wrap: wrap; gap: 0 4px; box-sizing: border-box; max-width: 100%; background: #000; color: #fff; font-weight: 800; font-size: 17px; padding: 8px 14px; border-radius: 8px; margin-bottom: 12px; }
+.band-song-title .n { color: #fff; font-weight: 800; margin-right: 8px; }
+.band-song-title .v { color: #fff; font-weight: 500; opacity: .75; font-size: 14px; }
+html[data-theme=dark] .band-song-title, html[data-theme=contrast] .band-song-title { background: #fff; color: #000; }
+html[data-theme=dark] .band-song-title :is(.n, .v), html[data-theme=contrast] .band-song-title :is(.n, .v) { color: #000; }
+pre.band { scrollbar-width: none; }
+pre.band::-webkit-scrollbar { display: none; }
+.songview.media-only { background: #000; color: #fff; min-height: 100vh; }
+.songview.media-only .btn { background: transparent; color: #fff; border-color: rgba(255,255,255,.3); }
