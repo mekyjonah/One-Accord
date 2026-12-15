@@ -758,3 +758,71 @@ end $$;
 -- 2026-12-15 (Bea): nobody gets a role automatically; the admin / leaders tick them.
 alter table public.members alter column roles set default '{}';
 update public.members set roles = '{}';
+
+-- =====================================================================================
+-- Pastors & Bible (2026-12-15): Pastor roster row, sermon plan per service,
+-- personal Bible highlights / underlines / notes, moderator item timers. Safe to re-run.
+-- =====================================================================================
+insert into public.template_parts (name, color, position, kind)
+select 'Pastor', '#2E5C8A', -1, 'pastor'
+where not exists (select 1 from public.template_parts where kind = 'pastor');
+alter table public.sunday_parts disable trigger guard_sunday_parts;
+insert into public.sunday_parts (sunday_id, name, color, position, kind, singer, band_key, notes)
+select s.id, 'Pastor', '#2E5C8A', -1, 'pastor', '', '', ''
+from public.sundays s
+where exists (select 1 from public.sunday_parts p where p.sunday_id = s.id)
+  and not exists (select 1 from public.sunday_parts p where p.sunday_id = s.id and p.kind = 'pastor');
+alter table public.sunday_parts enable trigger guard_sunday_parts;
+
+-- Who may prepare the sermon plan: admin, every leader, and the pastor planned for that day.
+create or replace function public.can_preach(sid uuid) returns boolean
+language sql stable security definer set search_path = public as $$
+  select public.is_admin()
+    or exists (select 1 from public.leader_sessions ls join public.members m on m.id = ls.member_id
+               where ls.session_id = coalesce(auth.jwt() ->> 'session_id', '') and m.active and cardinality(m.permissions) > 0)
+    or exists (select 1 from public.sunday_parts p join public.members m on m.id = public.my_member()
+               where p.sunday_id = sid and p.kind = 'pastor' and strpos(lower(p.singer), lower(m.name)) > 0)
+$$;
+
+-- Sermon plan of a service: title, main text, readings (shown to media / moderator).
+create table if not exists public.sermons (
+  id uuid primary key default gen_random_uuid(),
+  sunday_id uuid not null unique references public.sundays(id) on delete cascade,
+  title text not null default '',
+  main_text text not null default '',
+  readings jsonb not null default '[]',
+  outline text not null default '',
+  created_at timestamptz not null default now()
+);
+alter table public.sermons enable row level security;
+drop policy if exists "read sermons" on public.sermons;
+drop policy if exists "write sermons" on public.sermons;
+create policy "read sermons" on public.sermons for select to authenticated using (true);
+create policy "write sermons" on public.sermons for all to authenticated using (public.can_preach(sunday_id)) with check (public.can_preach(sunday_id));
+
+-- Personal Bible marks: only the person who made them sees them.
+create table if not exists public.bible_marks (
+  id uuid primary key default gen_random_uuid(),
+  author text not null,
+  version text not null default '',
+  book int not null,
+  chapter int not null,
+  verse int not null,
+  style text not null default 'yellow',
+  note text not null default '',
+  created_at timestamptz not null default now()
+);
+create index if not exists bible_marks_author on public.bible_marks (author, book, chapter);
+alter table public.bible_marks enable row level security;
+drop policy if exists "own marks" on public.bible_marks;
+create policy "own marks" on public.bible_marks for all to authenticated using (author = public.my_author()) with check (author = public.my_author());
+
+-- Moderator timers per running-order item (start / pause / stop), switched on in Admin.
+alter table public.service_live add column if not exists timers jsonb not null default '{}';
+
+
+grant select, insert, update, delete on public.sermons, public.bible_marks to authenticated;
+grant execute on function public.can_preach(uuid) to authenticated;
+do $$ begin
+  begin alter publication supabase_realtime add table public.sermons; exception when others then null; end;
+end $$;

@@ -5,6 +5,35 @@ import { parseSheet, cleanLyric } from '../lib/sheet.js';
 import { longLabel } from '../lib/dates.js';
 import { Back, Screen } from '../components/Icons.jsx';
 import { LiveNoteBar } from '../components/LiveBits.jsx';
+import { useRows } from '../lib/useData.js';
+import { useBibleIndex, getPassage, formatRef } from '../lib/bible.js';
+
+// Bible readings of the sermon plan, two verses per slide, after the songs.
+function useReadingSlides(sundayId, first) {
+  const { rows } = useRows('sermons', { sunday_id: sundayId });
+  const idx = useBibleIndex();
+  const readings = rows?.[0]?.readings || [];
+  const key = JSON.stringify(readings) + (idx ? 1 : 0);
+  const [out, setOut] = useState({ groups: [], slides: [] });
+  useEffect(() => {
+    if (!idx || !readings.length) { setOut({ groups: [], slides: [] }); return undefined; }
+    let on = true;
+    Promise.all(readings.map((r) => getPassage(r.version || 'kjv', r).catch(() => []))).then((all) => {
+      if (!on) return;
+      const groups = []; const slides = [];
+      all.forEach((verses, ri) => {
+        const title = `${formatRef(readings[ri], idx)} (${(readings[ri].version || 'kjv').toUpperCase()})`;
+        groups.push({ key: 'r' + ri, title, color: '#2E5C8A', name: 'Bible reading' });
+        for (let i = 0; i < verses.length; i += 2) {
+          slides.push({ songIdx: first + ri, song: { title }, part: { name: 'Bible reading', color: '#2E5C8A' }, label: title, lines: [{ t: false, text: title }, ...verses.slice(i, i + 2).map((v) => ({ t: false, text: `${v.n} ${v.text}` }))] });
+        }
+      });
+      setOut({ groups, slides });
+    });
+    return () => { on = false; };
+  }, [key, first]); // eslint-disable-line react-hooks/exhaustive-deps
+  return out;
+}
 
 const CH = 'choir-stage';
 const MAX_LINES = 4;
@@ -38,7 +67,9 @@ function SlideText({ slide, trans }) {
 
 export default function Presenter({ sundayId }) {
   const { sunday, order, loading } = useSunday(sundayId);
-  const slides = useMemo(() => buildSlides(order), [order]);
+  const songSlides = useMemo(() => buildSlides(order), [order]);
+  const bible = useReadingSlides(sundayId, order.length);
+  const slides = useMemo(() => [...songSlides, ...bible.slides], [songSlides, bible.slides]);
   const [idx, setIdx] = useState(0);
   const [black, setBlack] = useState(false);
   const [trans, setTrans] = useState(true);
@@ -75,7 +106,8 @@ export default function Presenter({ sundayId }) {
 
   const openWindow = () => window.open('#/stage/' + sunday.id, 'choir-projector', 'popup,width=1280,height=720');
   const goFull = () => fullRef.current?.requestFullscreen?.();
-  const songStarts = order.map((_, i) => slides.findIndex((s) => s.songIdx === i));
+  const groups = [...order.map((o) => ({ key: o.entry.id, title: `${o.part.name} · ${o.song.title}`, color: o.part.color })), ...bible.groups];
+  const songStarts = groups.map((_, i) => slides.findIndex((s) => s.songIdx === i));
 
   return (
     <>
@@ -105,9 +137,9 @@ export default function Presenter({ sundayId }) {
         <div>
           <div className="muted" style={{ fontSize: 13, marginBottom: 8 }}>Running order</div>
           <div className="slides">
-            {order.map((o, i) => (
-              <div key={o.entry.id} style={{ marginBottom: 8 }}>
-                <div style={{ fontSize: 12, fontWeight: 700, color: o.part.color, margin: '6px 0 4px' }}>{o.part.name} · {o.song.title}</div>
+            {groups.map((o, i) => (
+              <div key={o.key} style={{ marginBottom: 8 }}>
+                <div style={{ fontSize: 12, fontWeight: 700, color: o.color, margin: '6px 0 4px' }} data-no-translate>{o.title}</div>
                 {slides.map((s, si) => s.songIdx === i && (
                   <button key={si} className={'slide-btn' + (si === idx ? ' on' : '')} onClick={() => { setIdx(si); setBlack(false); }} style={{ width: '100%', marginBottom: 4 }}>
                     {s.label && <small>{s.label}</small>}

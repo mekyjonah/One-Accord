@@ -1,12 +1,12 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { useRows } from '../lib/useData.js';
 import { insert, update, remove, authorKey } from '../lib/db.js';
 import { LiveInput } from '../components/LiveInput.jsx';
 import { RichEditor, RichView } from '../components/RichText.jsx';
 import { Up, Down, X, Plus, Screen } from '../components/Icons.jsx';
 import { dayLabel, todayISO, addDays } from '../lib/dates.js';
-import { isModPart } from '../lib/sundays.js';
-import { useProgramme, useTemplate, plannedTimes, hhmm, fillFromTemplate, saveTemplate, toTemplate, canPrep, modPartOf, saveScript } from '../lib/programme.js';
+import { isSongPart } from '../lib/sundays.js';
+import { useProgramme, useTemplate, plannedTimes, hhmm, fillFromTemplate, saveTemplate, toTemplate, canPrep, modPartOf, saveScript, useTimersOn, timerMs, setTimer } from '../lib/programme.js';
 
 const KIND_LABEL = { part: 'Choir', announcements: 'Announcements' };
 
@@ -15,6 +15,7 @@ const KIND_LABEL = { part: 'Choir', announcements: 'Announcements' };
 export default function ModeratorView({ ctx, sunday, parts, byPart, songById }) {
   const prog = useProgramme(sunday.id);
   const tpl = useTemplate();
+  const timersOn = useTimersOn();
   const [openItem, setOpenItem] = useState(null);
   const [busy, setBusy] = useState(false);
   if (prog.loading) return <div className="muted">Loading…</div>;
@@ -23,7 +24,7 @@ export default function ModeratorView({ ctx, sunday, parts, byPart, songById }) 
   const partsById = Object.fromEntries(parts.map((p) => [p.id, p]));
   const items = prog.items;
   const times = plannedTimes(items, tpl.start);
-  const missing = parts.filter((p) => !isModPart(p) && !items.some((it) => it.part_id === p.id));
+  const missing = parts.filter((p) => isSongPart(p) && !items.some((it) => it.part_id === p.id));
 
   const renumber = async (list) => { for (let k = 0; k < list.length; k++) if (list[k].position !== k + 1) await update('programme_items', list[k].id, { position: k + 1 }); };
   const move = async (i, dir) => { const list = [...items]; const [it] = list.splice(i, 1); list.splice(i + dir, 0, it); await renumber(list); };
@@ -99,6 +100,7 @@ export default function ModeratorView({ ctx, sunday, parts, byPart, songById }) 
                   </span>
                   {open ? <Up width={16} /> : <Down width={16} />}
                 </button>
+                {timersOn && <ItemTimer it={it} live={prog.live} sundayId={sunday.id} canEdit={canEdit} />}
                 {open && (
                   <div className="prog-body">
                     {canEdit ? (
@@ -275,7 +277,7 @@ function AutoText({ value, onSave, placeholder, rows = 2 }) {
 }
 
 // Personal notes: only the person who wrote them sees them.
-function PersonalNotes({ ctx, sunday }) {
+export function PersonalNotes({ ctx, sunday }) {
   const author = authorKey(ctx);
   const { rows } = useRows('moderator_notes', { sunday_id: sunday.id, author: author || '__none__' });
   if (!author) return null;
@@ -287,5 +289,32 @@ function PersonalNotes({ ctx, sunday }) {
       <div className="muted" style={{ fontSize: 13, marginBottom: 10 }}>Only you can see these.</div>
       {rows ? <AutoText value={row?.text || ''} onSave={save} rows={4} placeholder="Reminders for yourself" /> : <div className="muted">Loading…</div>}
     </section>
+  );
+}
+
+// Count-down for one item: start, pause, stop. Past the planned minutes it runs into minus, in red.
+export function ItemTimer({ it, live, sundayId, canEdit }) {
+  const t = live?.timers?.[it.id];
+  const running = !!t?.since;
+  const [, tick] = useState(0);
+  useEffect(() => { if (!running) return undefined; const id = setInterval(() => tick((n) => n + 1), 500); return () => clearInterval(id); }, [running]);
+  const left = Math.round(((Number(it.minutes) || 0) * 60000 - timerMs(t)) / 1000);
+  const over = left < 0;
+  const a = Math.abs(left);
+  const text = `${over ? '−' : ''}${Math.floor(a / 60)}:${String(a % 60).padStart(2, '0')}`;
+  const used = t && (t.ms || t.since);
+  const act = (action) => setTimer(sundayId, live, it.id, action);
+  return (
+    <div className={'item-timer' + (over ? ' over' : '') + (running ? ' running' : '')}>
+      <span className="item-timer-time" aria-live="off">{text}</span>
+      {canEdit && (
+        <span className="row" style={{ gap: 4, flexWrap: 'nowrap' }}>
+          {!running
+            ? <button className="btn small" onClick={() => act('start')} aria-label="Start timer">▶ {used ? 'Go on' : 'Start'}</button>
+            : <button className="btn small" onClick={() => act('pause')} aria-label="Pause timer">⏸ Pause</button>}
+          <button className="btn small" disabled={!used} onClick={() => act('stop')} aria-label="Stop timer">⏹ Stop</button>
+        </span>
+      )}
+    </div>
   );
 }

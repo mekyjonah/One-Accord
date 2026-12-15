@@ -4,7 +4,8 @@ import SongSheet from '../components/SongSheet.jsx';
 import { useLocal, go } from '../lib/useData.js';
 import { insert, update, remove, saveField } from '../lib/db.js';
 import { LiveInput, SingerInput } from '../components/LiveInput.jsx';
-import { useSunday, isModPart } from '../lib/sundays.js';
+import { useSunday, isModPart, isPastorPart, isSongPart } from '../lib/sundays.js';
+import PastorView from './Pastor.jsx';
 import ModeratorView from './Moderator.jsx';
 import { LiveNoteBar, RunningOrderMini } from '../components/LiveBits.jsx';
 import { EventHeader, countdown, daysUntil } from './Events.jsx';
@@ -15,7 +16,7 @@ import { RichEditor, RichView } from '../components/RichText.jsx';
 import { Up, Down, X, Screen, Plus } from '../components/Icons.jsx';
 
 export function ViewTabs({ ctx, view, setView }) {
-  const names = { choir: 'Choir', media: 'Media', band: 'Band', moderator: 'Moderator' };
+  const names = { choir: 'Choir', media: 'Media', band: 'Band', moderator: 'Moderator', pastor: 'Pastor' };
   if (ctx.roles.length < 2) return null; // one role: nothing to switch (a leader can give more in Admin › Members)
   return (
     <div className="seg" role="group" aria-label="View">
@@ -42,10 +43,13 @@ export function useView(ctx) {
 export default function SundayPage({ ctx: ctx0, sundayId }) {
   const [openPart, setOpenPart] = useState(null);
   const { sunday, parts: allParts, byPart, songs, songById, order, loading, sundays } = useSunday(sundayId);
-  const parts = allParts.filter((p) => !isModPart(p)); // the Moderator row has no songs
+  const parts = allParts.filter(isSongPart); // Moderator and Pastor rows have no songs
   const modPart = allParts.find(isModPart);
   // The planned moderator of this day always gets the Moderator view here, even without the role.
-  const ctx = !ctx0.roles.includes('moderator') && ctx0.me && isMine(modPart?.singer, ctx0.me) ? { ...ctx0, roles: [...ctx0.roles, 'moderator'] } : ctx0;
+  const pastorPart = allParts.find(isPastorPart);
+  // The planned moderator / pastor of this day always gets that view here, even without the role.
+  const extra = [['moderator', modPart], ['pastor', pastorPart]].filter(([r, p]) => !ctx0.roles.includes(r) && ctx0.me && isMine(p?.singer, ctx0.me)).map(([r]) => r);
+  const ctx = extra.length ? { ...ctx0, roles: [...ctx0.roles, ...extra] } : ctx0;
   const [view, setView] = useView(ctx);
 
   if (loading) return <div className="content muted">Loading…</div>;
@@ -86,9 +90,9 @@ export default function SundayPage({ ctx: ctx0, sundayId }) {
         <div>
           <div className="muted" style={{ fontSize: 13, marginBottom: 4 }}>{sunday.date >= todayISO() ? 'Upcoming' : 'Past'} {isEv ? (sunday.choir_sings === false ? 'church event' : 'event') : 'service'}{sunday.subtitle ? ' · ' + sunday.subtitle : ''}</div>
           <h1>{isEv ? sunday.title || 'Event' : longLabel(sunday.date)}</h1>
-          {modPart?.singer && <div className="muted" style={{ fontSize: 13, marginTop: 4 }}>Moderator: <b style={{ color: 'var(--ink2)', fontWeight: 600 }}>{modPart.singer}</b></div>}
+          {(modPart?.singer || pastorPart?.singer) && <div className="muted" style={{ fontSize: 13, marginTop: 4 }}>{modPart?.singer && <>Moderator: <b style={{ color: 'var(--ink2)', fontWeight: 600 }}>{modPart.singer}</b></>}{modPart?.singer && pastorPart?.singer && ' · '}{pastorPart?.singer && <>Pastor: <b style={{ color: 'var(--ink2)', fontWeight: 600 }}>{pastorPart.singer}</b></>}</div>}
         </div>
-        {(showProgramme || ctx.roles.includes('moderator')) && <div className="row">
+        {(showProgramme || ctx.roles.includes('moderator') || ctx.roles.includes('pastor')) && <div className="row">
           <ViewTabs ctx={ctx} view={view} setView={setView} />
           {!ctx.roles.length && <span className="chip warn">No role yet: ask the admin or a leader</span>}
           <TextSize ctx={ctx} />
@@ -107,10 +111,11 @@ export default function SundayPage({ ctx: ctx0, sundayId }) {
             <span className="btn small" style={{ marginLeft: 'auto' }}>Open</span>
           </a>
         )}
+        {view === 'pastor' && <PastorView ctx={ctx} sunday={sunday} parts={allParts} />}
         {view === 'moderator' && <ModeratorView ctx={ctx} sunday={sunday} parts={allParts} byPart={byPart} songById={songById} />}
-        {view !== 'moderator' && (view === 'media' || view === 'band') && <><LiveNoteBar sundayId={sunday.id} /><RunningOrderMini sundayId={sunday.id} parts={allParts} /></>}
-        {view !== 'moderator' && isEv && showProgramme && <h2 className="eyebrow" style={{ margin: '26px 0 12px', padding: 0 }}>Programme · who sings what</h2>}
-        {showProgramme && view !== 'moderator' && <>
+        {view !== 'moderator' && view !== 'pastor' && (view === 'media' || view === 'band') && <><LiveNoteBar sundayId={sunday.id} /><RunningOrderMini sundayId={sunday.id} parts={allParts} /></>}
+        {view !== 'moderator' && view !== 'pastor' && isEv && showProgramme && <h2 className="eyebrow" style={{ margin: '26px 0 12px', padding: 0 }}>Programme · who sings what</h2>}
+        {showProgramme && view !== 'moderator' && view !== 'pastor' && <>
         {view === 'media' && (
           <div className="card row" style={{ justifyContent: 'space-between', marginBottom: 18 }}>
             <div><b>Projector</b><div className="muted" style={{ fontSize: 14 }}>{order.length} songs in running order for the whole service.</div></div>

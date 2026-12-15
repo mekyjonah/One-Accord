@@ -12,7 +12,7 @@ export const ALL_PERMS = PERMS.map((p) => p[0]);
 export const isStaffPerm = (p) => p !== 'moderate';
 
 // Roles (views) a person may use. Only the admin and leaders with the members right give them (Admin › Members).
-export const ROLE_NAMES = { choir: 'Choir', media: 'Media', band: 'Band', moderator: 'Moderator' };
+export const ROLE_NAMES = { choir: 'Choir', media: 'Media', band: 'Band', moderator: 'Moderator', pastor: 'Pastor' };
 export const ALL_ROLES = Object.keys(ROLE_NAMES);
 // Only roles the admin or a leader ticked; nobody gets one automatically.
 export const rolesOf = (m) => ALL_ROLES.filter((r) => (m?.roles || []).includes(r));

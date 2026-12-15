@@ -1,8 +1,8 @@
 import { singers, activeMembers } from '../lib/alerts.js';
-import { isModPart } from '../lib/sundays.js';
+import { isSongPart, rosterScope } from '../lib/sundays.js';
 import { SingerInput } from '../components/LiveInput.jsx';
 import { Fragment, useState } from 'react';
-import { useRows, useYear } from '../lib/useData.js';
+import { useRows, useYear, useLocal } from '../lib/useData.js';
 import { update } from '../lib/db.js';
 import { dayLabel, todayISO, MONTH_COLORS } from '../lib/dates.js';
 import { createService } from '../lib/sundays.js';
@@ -26,7 +26,10 @@ export default function RosterTable({ ctx, tabs }) {
   const upcoming = sorted.filter((s) => s.date.startsWith(key));
   const nextOnes = sorted.filter((s) => s.date >= today).slice(0, 12);
   const ids = [...new Set([...upcoming, ...nextOnes].map((s) => s.id))];
-  const { rows: parts } = useRows('sunday_parts', { sunday_id: ids.length ? ids : ['__none__'] }, ['sunday_parts', 'sundays']);
+  const { rows: allParts } = useRows('sunday_parts', { sunday_id: ids.length ? ids : ['__none__'] }, ['sunday_parts', 'sundays']);
+  const [full, setFull] = useLocal('choir-roster-full', true);
+  const scope = rosterScope(ctx, full);
+  const parts = allParts?.filter(scope.keep);
   if (!sundays || !parts) return <div className="content muted">Loading…</div>;
   const hasMonth = (m) => sorted.some((s) => s.date.startsWith(`${year}-${String(m).padStart(2, '0')}`));
   const names = [...new Set(parts.slice().sort((a, b) => a.position - b.position).map((p) => p.name))];
@@ -58,6 +61,12 @@ export default function RosterTable({ ctx, tabs }) {
         })}
       </nav>
       <div className="content" style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
+        {scope.canToggle && (
+          <div className="seg" role="group" aria-label="Roster view" style={{ alignSelf: 'flex-start' }}>
+            <button className={!full ? 'on' : ''} aria-pressed={!full} onClick={() => setFull(false)}>My part</button>
+            <button className={full ? 'on' : ''} aria-pressed={full} onClick={() => setFull(true)}>Full roster</button>
+          </div>
+        )}
         {ctx.me && (
           <div className="card">
             <b>Your next turn, {ctx.me.name}</b>
@@ -98,7 +107,7 @@ export default function RosterTable({ ctx, tabs }) {
                       return (
                         <td key={n} style={{ padding: '6px 8px', borderBottom: '1px solid var(--line2)', minWidth: 130, background: mine ? 'var(--accent-soft)' : undefined }}>
                           {ctx.can('roster')
-                            ? <SingerInput part={p} members={ctx.members} list={isModPart(p) ? 'all-member-names' : 'member-names'} style={{ minHeight: 36, padding: '4px 8px', fontSize: 14 }} aria-label={`${dayLabel(s.date)} ${n} singer`} />
+                            ? <SingerInput part={p} members={ctx.members} list={!isSongPart(p) ? 'all-member-names' : 'member-names'} style={{ minHeight: 36, padding: '4px 8px', fontSize: 14 }} aria-label={`${dayLabel(s.date)} ${n} singer`} />
                             : <span style={{ fontWeight: mine ? 700 : 400, color: p.singer ? 'var(--ink)' : 'var(--faint)' }}>{p.singer || '—'}</span>}
                         </td>
                       );

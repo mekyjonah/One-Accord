@@ -22,6 +22,7 @@ export function demoSeed() {
     ['Praise songs', '#2D7A5C'], ['Thanksgiving praise', '#A23B5A'],
   ].map(([name, color], i) => ({ id: id(), name, color, position: i + 1, kind: 'choir' }));
   template_parts.unshift({ id: id(), name: 'Moderator', color: '#8C6A1E', position: 0, kind: 'moderator' });
+  template_parts.unshift({ id: id(), name: 'Pastor', color: '#2E5C8A', position: -1, kind: 'pastor' });
   const first = nextSundayISO();
   const sundays = [-7, 0, 7, 14].map((n) => ({ id: id(), date: addDays(first, n), subtitle: '' }));
   const sunday_parts = []; const sunday_songs = [];
@@ -32,10 +33,11 @@ export function demoSeed() {
     list.forEach((t, i) => sunday_songs.push({ id: id(), part_id: p.id, song_id: byTitle(t), position: i + 1 }));
   };
   fill('Moderator', 'Daniel', []);
+  fill('Pastor', 'Pastor John', []);
   fill('Opening songs', 'Sandra', ['You will never ever change', 'Alleluia to God Most High']);
   fill('Worship songs', 'Béatrice', ['You are wonderful', 'Yahweh, your name is Yahweh', 'Eze, you are worthy of my praise', 'All glory, all honour']);
   fill('Praise songs', 'Violet', ['God of all praise', 'Joy overflow in my heart', 'Bayeti Bayeti kossi', 'Comment louer', 'Otwo ka chineke', 'Who has the final say']);
-  const members = [['Sandra', 'Soprano'], ['Béatrice', 'Alto'], ['Violet', 'Soprano'], ['Daniel', 'Not singing']].map(([name, section]) => ({ id: id(), name, section, active: true, reliable: false, permissions: [], created_at: now }));
+  const members = [['Sandra', 'Soprano', ['choir']], ['Béatrice', 'Alto', ['choir', 'band']], ['Violet', 'Soprano', ['choir', 'media']], ['Daniel', 'Not singing', ['moderator']], ['Pastor John', 'Not singing', ['pastor']]].map(([name, section, roles]) => ({ id: id(), name, section, roles, active: true, reliable: false, permissions: [], created_at: now }));
   const rehearsals = [-2, 5, 12].map((n) => ({ id: id(), date: addDays(first, n), time: '19:00', place: 'Church hall', notes: '' }));
   return { songs, template_parts, sundays, sunday_parts, sunday_songs, members, rehearsals, attendance: [], swap_requests: [], absences: [] };
 }

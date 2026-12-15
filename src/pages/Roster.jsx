@@ -1,5 +1,5 @@
 import { singers, activeMembers } from '../lib/alerts.js';
-import { isModPart } from '../lib/sundays.js';
+import { isSongPart, rosterScope } from '../lib/sundays.js';
 import { SingerInput } from '../components/LiveInput.jsx';
 import { useEffect, useRef, useState } from 'react';
 import { useRows, useLocal, useYear } from '../lib/useData.js';
@@ -51,6 +51,7 @@ function RosterCards({ ctx, tabs, byPerson }) {
   const { rows: parts } = useRows('sunday_parts', { sunday_id: ids.length ? ids : ['__none__'] }, ['sunday_parts', 'sundays']);
   const { rows: swaps } = useRows('swap_requests', { status: 'pending' });
   const [detail, setDetail] = useState(null);
+  const [full, setFull] = useLocal('choir-roster-full', true);
   // If the remembered month has no services in the chosen year, show the first month of that year that has some
   // (the next one coming up if there is one). The year itself only changes when someone picks it.
   const jumped = useRef(null);
@@ -63,9 +64,12 @@ function RosterCards({ ctx, tabs, byPerson }) {
     if (pick) setMonth(Number(pick.date.slice(5, 7)));
   }, [sundays, year]); // eslint-disable-line react-hooks/exhaustive-deps
   if (!sundays || !parts || !swaps) return <div className="content muted">Loading…</div>;
-  const partsOf = (sid) => parts.filter((p) => p.sunday_id === sid).sort((a, b) => a.position - b.position);
+  const allPartsOf = (sid) => parts.filter((p) => p.sunday_id === sid).sort((a, b) => a.position - b.position);
+  // Each person sees the rows of their own role(s) (choir parts, Moderator, Pastor); "Full roster" shows everything.
+  const scope = rosterScope(ctx, full);
+  const partsOf = (sid) => allPartsOf(sid).filter(scope.keep);
   const hasMonth = (m) => sorted.some((s) => s.date.startsWith(`${year}-${String(m).padStart(2, '0')}`));
-  const myTurns = nextOnes.flatMap((s) => partsOf(s.id).filter((p) => isMine(p.singer, ctx.me)).map((p) => ({ s, p }))).slice(0, 1);
+  const myTurns = nextOnes.flatMap((s) => allPartsOf(s.id).filter((p) => isMine(p.singer, ctx.me)).map((p) => ({ s, p }))).slice(0, 1);
 
   return (
     <>
@@ -98,6 +102,12 @@ function RosterCards({ ctx, tabs, byPerson }) {
             <div className="row" style={{ marginTop: myTurns.length ? 10 : 0 }}>
               {myTurns.map(({ s, p }) => <a key={p.id} href={'#/sunday/' + s.id} className="btn small" style={{ borderColor: p.color, color: p.color }}>{dayLabel(s.date)} · {short(p.name)}</a>)}
             </div>
+          </div>
+        )}
+        {scope.canToggle && (
+          <div className="seg" role="group" aria-label="Roster view" style={{ alignSelf: 'flex-start' }}>
+            <button className={!full ? 'on' : ''} aria-pressed={!full} onClick={() => setFull(false)}>My part</button>
+            <button className={full ? 'on' : ''} aria-pressed={full} onClick={() => setFull(true)}>Full roster</button>
           </div>
         )}
         {!inMonth.length && <div className="card muted">No services planned in this month yet.</div>}
@@ -137,10 +147,10 @@ function RosterCards({ ctx, tabs, byPerson }) {
                   </div>
                   {isEditing ? (
                     <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-                      {ps.map((p, i) => (
+                      {allPartsOf(s.id).map((p, i) => (
                         <label key={p.id} className="row" style={{ gap: 10, fontSize: 14, padding: '4px 6px', borderRadius: 8, background: i % 2 ? '#F2EFEB' : '#fff' }}>
                           <span style={{ width: 120, color: p.color, fontWeight: 600, display: 'flex', alignItems: 'center', gap: 8 }}><span className="dot" style={{ background: p.color }} />{short(p.name)}</span>
-                          <SingerInput part={p} members={ctx.members} list={isModPart(p) ? 'all-member-names' : 'member-names'} style={{ flex: 1, minHeight: 38, padding: '6px 10px', fontSize: 14 }} placeholder="Name" />
+                          <SingerInput part={p} members={ctx.members} list={!isSongPart(p) ? 'all-member-names' : 'member-names'} style={{ flex: 1, minHeight: 38, padding: '6px 10px', fontSize: 14 }} placeholder="Name" />
                         </label>
                       ))}
                     </div>
@@ -178,7 +188,7 @@ function RosterCards({ ctx, tabs, byPerson }) {
                                   <div className="row">
                                     <select className="input" style={{ flex: 1, minHeight: 38, fontSize: 14 }} defaultValue="" aria-label="Ask someone to take over" onChange={async (e) => { if (!e.target.value) return; await insert('swap_requests', { part_id: p.id, from_name: ctx.me.name, to_member_id: e.target.value, status: 'pending' }); setDetail(null); }}>
                                       <option value="">Ask someone to take over…</option>
-                                      {(isModPart(p) ? activeMembers(ctx.members) : singers(ctx.members)).filter((m) => m.id !== ctx.me.id).map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}
+                                      {(!isSongPart(p) ? activeMembers(ctx.members) : singers(ctx.members)).filter((m) => m.id !== ctx.me.id).map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}
                                     </select>
                                   </div>
                                 )}
@@ -231,7 +241,7 @@ function SwapBox({ ctx, p, pend, onDone }) {
       {!pend.length && (
         <select className="input" style={{ width: '100%', minHeight: 38, fontSize: 14 }} defaultValue="" aria-label="Ask someone to take over" onChange={async (e) => { if (!e.target.value) return; await insert('swap_requests', { part_id: p.id, from_name: ctx.me.name, to_member_id: e.target.value, status: 'pending' }); onDone(); }}>
           <option value="">Ask someone to take over…</option>
-          {(isModPart(p) ? activeMembers(ctx.members) : singers(ctx.members)).filter((m) => m.id !== ctx.me.id).map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}
+          {(!isSongPart(p) ? activeMembers(ctx.members) : singers(ctx.members)).filter((m) => m.id !== ctx.me.id).map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}
         </select>
       )}
     </div>
@@ -369,7 +379,7 @@ function MyRoster({ ctx, tabs }) {
                         {mine && !pend.length && s.date >= today && (
                           <select className="input" style={{ width: '100%', minHeight: 38, fontSize: 14 }} defaultValue="" aria-label="Ask someone to take over" onChange={async (e) => { if (!e.target.value) return; await insert('swap_requests', { part_id: p.id, from_name: ctx.me.name, to_member_id: e.target.value, status: 'pending' }); setDetail(null); }}>
                             <option value="">Ask someone to take over…</option>
-                            {(isModPart(p) ? activeMembers(ctx.members) : singers(ctx.members)).filter((m) => m.id !== ctx.me.id).map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}
+                            {(!isSongPart(p) ? activeMembers(ctx.members) : singers(ctx.members)).filter((m) => m.id !== ctx.me.id).map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}
                           </select>
                         )}
                       </div>

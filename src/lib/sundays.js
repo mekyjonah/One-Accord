@@ -29,6 +29,11 @@ import { insert, select } from './db.js';
 // A new part of a day, copied from the template. "kind" is 'moderator' for the Moderator row.
 export const partFromTemplate = (t, sundayId) => ({ sunday_id: sundayId, name: t.name, color: t.color, position: t.position, singer: '', band_key: '', notes: '', ...(t.kind ? { kind: t.kind } : null) });
 export const isModPart = (p) => p?.kind === 'moderator';
+export const isPastorPart = (p) => p?.kind === 'pastor';
+// Rows with songs (choir parts). Moderator and Pastor rows are roster rows without songs.
+export const isSongPart = (p) => !p?.kind || p.kind === 'choir';
+// Which roster rows belong to which role.
+export const KIND_OF_ROLE = { choir: 'choir', moderator: 'moderator', pastor: 'pastor' };
 // Creates a service day (any weekday) with the service parts from the template.
 export async function createService(date, subtitle = '') {
   // Thanksgiving is only on the first Sunday of the month (Bea, Dec 2026).
@@ -50,3 +55,12 @@ export async function createEvent(data) {
 }
 export const isEvent = (s) => s?.kind === 'event';
 export const choirEvent = (s) => s && (s.kind !== 'event' || s.choir_sings !== false);
+
+// Which roster rows a person sees: the rows of their own role(s) (choir parts, Moderator, Pastor).
+// The admin and roster planners can switch to the full roster.
+export function rosterScope(ctx, full) {
+  const kinds = (ctx.roles || []).map((r) => KIND_OF_ROLE[r]).filter(Boolean);
+  const canToggle = !!(ctx.admin || ctx.can?.('roster'));
+  const showAll = !kinds.length || (canToggle && full);
+  return { canToggle, showAll, keep: (p) => showAll || kinds.includes(p.kind || 'choir') };
+}
