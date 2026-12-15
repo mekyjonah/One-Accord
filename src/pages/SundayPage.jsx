@@ -9,14 +9,14 @@ import ModeratorView from './Moderator.jsx';
 import { LiveNoteBar, RunningOrderMini } from '../components/LiveBits.jsx';
 import { EventHeader, countdown, daysUntil } from './Events.jsx';
 import { longLabel, todayISO, dayLabel } from '../lib/dates.js';
+import { isMine } from '../lib/alerts.js';
 import SongPicker from '../components/SongPicker.jsx';
 import { RichEditor, RichView } from '../components/RichText.jsx';
 import { Up, Down, X, Screen, Plus } from '../components/Icons.jsx';
 
 export function ViewTabs({ ctx, view, setView }) {
   const names = { choir: 'Choir', media: 'Media', band: 'Band', moderator: 'Moderator' };
-  // Only one role ticked: offer a quick way to add Band or Media (some singers also play keys).
-  if (ctx.roles.length < 2) return ctx.admin ? null : <a className="btn small" href="#/roles" title="Tick more roles to switch views">Switch view…</a>;
+  if (ctx.roles.length < 2) return null; // one role: nothing to switch (a leader can give more in Admin › Members)
   return (
     <div className="seg" role="group" aria-label="View">
       {ctx.roles.map((r) => <button key={r} className={view === r ? 'on' : ''} aria-pressed={view === r} onClick={() => setView(r)}>{names[r]}</button>)}
@@ -38,12 +38,14 @@ export function useView(ctx) {
   return [ctx.roles.includes(v) ? v : ctx.roles[0], setV];
 }
 
-export default function SundayPage({ ctx, sundayId }) {
-  const [view, setView] = useView(ctx);
+export default function SundayPage({ ctx: ctx0, sundayId }) {
   const [openPart, setOpenPart] = useState(null);
   const { sunday, parts: allParts, byPart, songs, songById, order, loading, sundays } = useSunday(sundayId);
   const parts = allParts.filter((p) => !isModPart(p)); // the Moderator row has no songs
   const modPart = allParts.find(isModPart);
+  // The planned moderator of this day always gets the Moderator view here, even without the role.
+  const ctx = !ctx0.roles.includes('moderator') && ctx0.me && isMine(modPart?.singer, ctx0.me) ? { ...ctx0, roles: [...ctx0.roles, 'moderator'] } : ctx0;
+  const [view, setView] = useView(ctx);
 
   if (loading) return <div className="content muted">Loading…</div>;
   if (!sunday) {

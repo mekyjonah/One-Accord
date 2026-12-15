@@ -106,7 +106,7 @@ export async function select(table, match = {}) {
   return (local[table] || []).filter((r) => Object.entries(match).every(([k, v]) => (Array.isArray(v) ? v.includes(r[k]) : r[k] === v)));
 }
 
-export async function insert(table, rows) {
+async function rawInsert(table, rows) {
   const arr = Array.isArray(rows) ? rows : [rows];
   if (supa) {
     const { data, error } = await supa.from(table).insert(arr).select();
@@ -121,7 +121,7 @@ export async function insert(table, rows) {
   return made;
 }
 
-export async function update(table, id, patch) {
+async function rawUpdate(table, id, patch) {
   if (supa) {
     const { error } = await supa.from(table).update(patch).eq('id', id);
     if (error) throw error;
@@ -132,7 +132,7 @@ export async function update(table, id, patch) {
   saveLocal(); emit(table);
 }
 
-export async function upsertAttendance(row) {
+async function rawUpsertAttendance(row) {
   if (supa) {
     const { error } = await supa.from('attendance').upsert({ ...row, updated_at: new Date().toISOString() }, { onConflict: 'member_id,event_id' });
     if (error) throw error;
@@ -145,7 +145,7 @@ export async function upsertAttendance(row) {
   saveLocal(); emit('attendance');
 }
 
-export async function remove(table, id) {
+async function rawRemove(table, id) {
   if (supa) {
     const { error } = await supa.from(table).delete().eq('id', id);
     if (error) throw error;
@@ -162,6 +162,105 @@ export async function remove(table, id) {
   if (table === 'songs') local.sunday_songs = local.sunday_songs.filter((s) => s.song_id !== id);
   if (table === 'sundays') local.rehearsals = (local.rehearsals || []).map((r) => (r.event_id === id ? { ...r, event_id: null } : r));
   saveLocal(); TABLES.forEach(emit);
+}
+
+// ---------- Undo / redo (this phone, since the app was opened) ----------
+// Every change made through insert/update/remove is remembered with a way to take it back.
+// Changes made within a moment of each other (one tap that saves several rows) undo together.
+const NO_UNDO = new Set(['service_live']);
+const NO_UNDO_REMOVE = new Set(['sundays', 'members', 'songs']); // big deletes: they ask first and cascade widely
+const CHILDREN = { sunday_parts: [['sunday_songs', 'part_id']], programme_items: [['programme_scripts', 'item_id']], rehearsals: [['attendance', 'event_id']] };
+const NULLED = { sunday_parts: [['programme_items', 'part_id']] };
+const undoStack = []; const redoStack = [];
+const historyListeners = new Set();
+let replaying = false; let lastAt = 0;
+const MAX_HISTORY = 50;
+function tellHistory() { const st = historyState(); historyListeners.forEach((f) => f(st)); }
+export function historyState() { return { canUndo: undoStack.length > 0, canRedo: redoStack.length > 0 }; }
+export function onHistory(fn) { historyListeners.add(fn); return () => historyListeners.delete(fn); }
+export function clearHistory() { undoStack.length = 0; redoStack.length = 0; tellHistory(); }
+function record(op) {
+  if (replaying) return;
+  const now = Date.now();
+  if (undoStack.length && now - lastAt < 800) undoStack[undoStack.length - 1].push(op);
+  else { undoStack.push([op]); if (undoStack.length > MAX_HISTORY) undoStack.shift(); }
+  lastAt = now;
+  redoStack.length = 0;
+  tellHistory();
+}
+async function replay(from, to, kind) {
+  const group = from.pop();
+  if (!group) return false;
+  replaying = true;
+  try {
+    const ops = kind === 'undo' ? [...group].reverse() : group;
+    for (const op of ops) await op[kind]();
+    to.push(group);
+    return true;
+  } finally { replaying = false; lastAt = 0; tellHistory(); }
+}
+export const undo = () => replay(undoStack, redoStack, 'undo');
+export const redo = () => replay(redoStack, undoStack, 'redo');
+const pick = (row, keys) => Object.fromEntries(keys.map((k) => [k, row ? row[k] ?? null : null]));
+
+export async function insert(table, rows) {
+  const made = await rawInsert(table, rows);
+  if (!NO_UNDO.has(table) && made?.length) {
+    const ids = made.map((r) => r.id);
+    record({ undo: async () => { for (const id of ids) await rawRemove(table, id); }, redo: () => rawInsert(table, made) });
+  }
+  return made;
+}
+
+export async function update(table, id, patch) {
+  let before = null;
+  if (!NO_UNDO.has(table) && !replaying) { try { [before] = await select(table, { id }); } catch { before = null; } }
+  await rawUpdate(table, id, patch);
+  if (before) {
+    const old = pick(before, Object.keys(patch));
+    if (Object.keys(patch).some((k) => JSON.stringify(old[k]) !== JSON.stringify(patch[k] ?? null))) {
+      record({ undo: () => rawUpdate(table, id, old), redo: () => rawUpdate(table, id, patch) });
+    }
+  }
+}
+
+export async function upsertAttendance(row) {
+  let before = null;
+  if (!replaying) { try { [before] = (await select('attendance', { member_id: row.member_id, event_id: row.event_id })); } catch { before = null; } }
+  await rawUpsertAttendance(row);
+  if (replaying) return;
+  record({
+    undo: async () => {
+      if (before) await rawUpsertAttendance({ ...pick(before, Object.keys(row)), member_id: row.member_id, event_id: row.event_id });
+      else { const [now] = await select('attendance', { member_id: row.member_id, event_id: row.event_id }); if (now) await rawRemove('attendance', now.id); }
+    },
+    redo: () => rawUpsertAttendance(row),
+  });
+}
+
+export async function remove(table, id) {
+  let snap = null;
+  if (!NO_UNDO.has(table) && !NO_UNDO_REMOVE.has(table) && !replaying) {
+    try {
+      const [row] = await select(table, { id });
+      if (row) {
+        snap = { row, kids: [], nulled: [] };
+        for (const [t, col] of CHILDREN[table] || []) snap.kids.push([t, await select(t, { [col]: id })]);
+        for (const [t, col] of NULLED[table] || []) snap.nulled.push([t, col, (await select(t, { [col]: id })).map((r) => r.id)]);
+      }
+    } catch { snap = null; }
+  }
+  await rawRemove(table, id);
+  if (snap) {
+    record({
+      undo: async () => {
+        await rawInsert(table, [snap.row]);
+        for (const [t, rows] of snap.kids) if (rows.length) await rawInsert(t, rows);
+        for (const [t, col, ids] of snap.nulled) for (const rid of ids) await rawUpdate(t, rid, { [col]: id });
+      },
+      redo: () => rawRemove(table, id),
+    });
+  }
 }
 
 // ---------- Server functions (leaders, swaps) ----------

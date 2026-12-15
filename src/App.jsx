@@ -2,7 +2,8 @@ import { useEffect, useState } from 'react';
 import { currentSession, signOut, DEMO, seedDemo, rpc } from './lib/db.js';
 import { useHashRoute, useLocal, go, useRows } from './lib/useData.js';
 import { demoSeed } from './lib/seed.js';
-import Login, { RolePicker, MemberLogin } from './pages/Login.jsx';
+import Login, { MemberLogin } from './pages/Login.jsx';
+import Settings from './pages/Settings.jsx';
 import EventsPage from './pages/Events.jsx';
 import Roster from './pages/Roster.jsx';
 import Shell from './pages/Shell.jsx';
@@ -12,14 +13,21 @@ import Library from './pages/Library.jsx';
 import Admin from './pages/Admin.jsx';
 import Presenter, { Stage } from './pages/Presenter.jsx';
 import AlertBar from './components/AlertBar.jsx';
-import { ALL_PERMS, isStaffPerm } from './lib/perms.js';
+import { ALL_PERMS, isStaffPerm, ALL_ROLES, rolesOf } from './lib/perms.js';
 import Teleprompter from './pages/Teleprompter.jsx';
+import { usePrefs } from './lib/prefs.js';
+import { clearHistory } from './lib/db.js';
 
 seedDemo(demoSeed);
 
+// Re-draw everything when the language changes (dates and day names follow the language).
 export default function App() {
+  const { lang } = usePrefs();
+  return <AppInner key={lang} />;
+}
+
+function AppInner() {
   const [session, setSession] = useState(undefined);
-  const [roles, setRoles] = useLocal('choir-roles', null);
   const [fs, setFs] = useLocal('choir-font-size', 16);
   const route = useHashRoute();
   const [me, setMe] = useLocal('choir-me', null);
@@ -37,17 +45,16 @@ export default function App() {
   if (session === undefined) return null;
   if (!session) return <Login onDone={() => currentSession().then(setSession)} />;
   if (route[0] === 'stage') return <Stage sundayId={route[1]} />;
-  const logout = async () => { await signOut(); setMe(null); setSession(null); go(''); };
+  const logout = async () => { clearHistory(); await signOut(); setMe(null); setSession(null); go(''); };
   if (!session.admin && !members) return null;
   const meMember = members?.find((m) => m.id === me) || null;
   if (!session.admin && !meMember) {
     return <MemberLogin members={members} onDone={(m) => { setMe(m); go(''); }} onCancel={logout} />;
   }
 
-  const myRoles = session.admin ? ['choir', 'media', 'band', 'moderator'] : roles;
-  if (!myRoles || !myRoles.length || route[0] === 'roles') {
-    return <RolePicker initial={roles || []} showBack={!!(myRoles && myRoles.length)} onDone={(r) => { setRoles(r); go(''); }} />;
-  }
+  // Roles are given by the admin / leaders (Admin › Members); a person switches only between their own.
+  const leaderLike = !session.admin && meMember?.active !== false && (meMember?.permissions || []).length > 0;
+  const myRoles = session.admin ? ALL_ROLES : ALL_ROLES.filter((r) => rolesOf(meMember).includes(r) || (r === 'moderator' && leaderLike));
 
   const leader = !session.admin && meMember && meMember.active !== false && (meMember.permissions || []).some(isStaffPerm);
   const perms = session.admin ? ALL_PERMS : meMember && meMember.active !== false ? (meMember.permissions || []) : [];
@@ -63,6 +70,7 @@ export default function App() {
   if (route[0] === 'prompter') return <Teleprompter ctx={ctx} sundayId={route[1]} />;
   let page;
   if (route[0] === 'schedule') page = <Roster ctx={ctx} sub="attend" />;
+  else if (route[0] === 'settings' || route[0] === 'roles') page = <Settings ctx={ctx} />;
   else if (route[0] === 'events') page = <EventsPage ctx={ctx} />;
   else if (route[0] === 'roster') page = <Roster ctx={ctx} sub={route[1]} />;
   else if (route[0] === 'present') page = <Presenter ctx={ctx} sundayId={route[1]} />;

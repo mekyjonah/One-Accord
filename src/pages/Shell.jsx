@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react';
 import { useRows, go, useCanGoBack, goBack, useYear, setDefaultYear, useChoirName } from '../lib/useData.js';
 import { monthKey, monthName, dayLabel, MONTH_COLORS, todayISO } from '../lib/dates.js';
 import { defaultSunday } from '../lib/sundays.js';
+import UndoBar from '../components/UndoBar.jsx';
 import { Book, Gear, Out, Users, Back, Star, Calendar, Up, Down } from '../components/Icons.jsx';
 
 export default function Shell({ ctx, route, children }) {
@@ -40,7 +41,7 @@ export default function Shell({ ctx, route, children }) {
           </button>
           {meOpen && (
             <div className="me-sub">
-              {!ctx.admin && <a className="nav" href="#/roles"><Gear />My roles</a>}
+              <a className="nav" href="#/settings"><Gear />Settings</a>
               <button className="nav" onClick={ctx.logout}><Out />Sign out</button>
             </div>
           )}
@@ -83,11 +84,10 @@ export default function Shell({ ctx, route, children }) {
         </nav>
       )}
       <main className="main">
-        {canBack && (
-          <div style={{ padding: '10px 32px 0' }}>
-            <button className="btn small" onClick={goBack}><Back width={16} />Back</button>
-          </div>
-        )}
+        <div className="main-top">
+          {canBack ? <button className="btn small" onClick={goBack}><Back width={16} />Back</button> : <span />}
+          <UndoBar />
+        </div>
         {children}
       </main>
     </div>

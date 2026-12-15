@@ -1,7 +1,6 @@
 import { useState } from 'react';
 import { signIn, rpc, DEMO } from '../lib/db.js';
-import { Check } from '../components/Icons.jsx';
-import { useCanGoBack, goBack, go, useChoirName } from '../lib/useData.js';
+import { useChoirName } from '../lib/useData.js';
 
 export default function Login({ onDone }) {
   const [pw, setPw] = useState('');
@@ -30,39 +29,6 @@ export default function Login({ onDone }) {
         <button className="btn primary" disabled={busy || !pw}>{busy ? 'Signing in…' : 'Sign in'}</button>
         <button type="button" className="btn ghost small" onClick={() => setAdmin(!admin)}>{admin ? 'I’m in the choir, band or media team' : 'I’m the admin'}</button>
       </form>
-    </div>
-  );
-}
-
-const ROLES = [
-  ['choir', 'Choir', 'Song lists, singers and the words'],
-  ['media', 'Media', 'Show the words on the projector'],
-  ['band', 'Band', 'Keys and the number sheets'],
-  ['moderator', 'Moderator', 'Running order, script and teleprompter'],
-];
-
-export function RolePicker({ initial, onDone, showBack }) {
-  const [sel, setSel] = useState(initial);
-  const canBack = useCanGoBack();
-  const toggle = (r) => setSel(sel.includes(r) ? sel.filter((x) => x !== r) : [...sel, r]);
-  return (
-    <div className="center">
-      <div className="login">
-        {showBack && <button type="button" className="btn small" style={{ alignSelf: 'flex-start' }} onClick={() => (canBack ? goBack() : go(''))}>‹ Back</button>}
-        <div>
-          <h1 style={{ margin: '0 0 6px', fontSize: 22 }}>What do you do on Sunday?</h1>
-          <div className="muted" style={{ fontSize: 14 }}>Pick one or more. You can change this any time.</div>
-        </div>
-        <div className="role-grid">
-          {ROLES.map(([id, name, desc]) => (
-            <button key={id} type="button" className={'role' + (sel.includes(id) ? ' on' : '')} aria-pressed={sel.includes(id)} onClick={() => toggle(id)}>
-              <span className="check">{sel.includes(id) && <Check />}</span>
-              <span><b>{name}</b><span>{desc}</span></span>
-            </button>
-          ))}
-        </div>
-        <button className="btn primary" disabled={!sel.length} onClick={() => onDone(ROLES.map((r) => r[0]).filter((r) => sel.includes(r)))}>Continue</button>
-      </div>
     </div>
   );
 }
