@@ -375,3 +375,37 @@ button.chip:hover { border-color: var(--accent); }
 .member-body .field > span:first-child { font-size: 12px; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: .05em; }
 .chip.small { min-height: 24px; padding: 2px 9px; font-size: 12px; }
 .chip.warn { background: #FBEAEA; border-color: #E5B3B3; color: #A3262A; }
+/* Moderator item timers (2026-12-15) */
+.item-timer { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 6px 14px 10px 70px; }
+.item-timer-time { font-variant-numeric: tabular-nums; font-weight: 700; font-size: 20px; color: var(--ink2); min-width: 72px; }
+.item-timer.running .item-timer-time { color: #1F5B40; }
+.item-timer.over .item-timer-time { color: #C0262D; }
+.item-timer.over { background: #FDF0F0; }
+@media (max-width: 900px) { .item-timer { padding-left: 14px; } }
+/* Bible (2026-12-15) */
+.bible { display: flex; flex-direction: column; gap: 12px; padding-bottom: 140px; }
+.bible-nav { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; max-width: 900px; }
+.bible-nav select:first-child { width: auto; min-width: 150px; }
+.bible-text { max-width: 720px; line-height: 1.75; font-family: Georgia, 'Times New Roman', serif; color: var(--ink); background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 18px 22px; }
+.bible-text > div { display: inline; }
+.verse { cursor: pointer; border-radius: 4px; padding: 1px 2px; box-decoration-break: clone; -webkit-box-decoration-break: clone; }
+.verse sup { font-family: 'Plus Jakarta Sans', system-ui, sans-serif; font-size: 0.62em; color: var(--accent); font-weight: 700; margin-right: 3px; }
+.verse.ul { text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 3px; text-decoration-color: var(--accent); }
+.verse.sel { outline: 2px dashed var(--accent); outline-offset: 1px; }
+.verse.flash { animation: vflash 2s ease-out; }
+@keyframes vflash { from { background: #FFE58A; } }
+.verse-note { display: block; font-family: 'Plus Jakarta Sans', system-ui, sans-serif; font-size: 13px; color: var(--accent-ink); background: var(--accent-soft); border-radius: 8px; padding: 6px 10px; margin: 4px 0 8px; cursor: pointer; }
+.verse-note-edit { display: flex; flex-direction: column; gap: 6px; margin: 6px 0 10px; font-family: 'Plus Jakarta Sans', system-ui, sans-serif; }
+.bible-text > div:has(.verse-note), .bible-text > div:has(.verse-note-edit) { display: block; }
+.bible-bar { position: fixed; left: 50%; transform: translateX(-50%); bottom: 24px; z-index: 40; display: flex; align-items: center; gap: 6px; flex-wrap: wrap; justify-content: center; background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 8px 12px; box-shadow: 0 6px 24px rgba(40,25,10,.18); max-width: calc(100vw - 24px); }
+.bible-dot { width: 32px; height: 32px; border-radius: 50%; border: 2px solid rgba(0,0,0,.12); }
+.bible-results { display: flex; flex-direction: column; gap: 4px; max-height: 360px; overflow-y: auto; max-width: 720px; }
+.bible-hit { text-align: left; border: 0; background: transparent; padding: 8px; border-radius: 8px; font-size: 14px; line-height: 1.5; }
+.bible-hit:hover { background: var(--accent-soft); }
+.bible-hit b { color: var(--accent); margin-right: 4px; }
+html[data-theme=dark] .verse[style], html[data-theme=contrast] .verse[style] { filter: invert(1) hue-rotate(180deg); color: #2A2622; }
+.readings { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 6px; }
+.reading { border: 1px solid var(--line); border-radius: 10px; padding: 4px 8px; }
+.reading-text { font-family: Georgia, serif; font-size: 15px; line-height: 1.6; padding: 4px 8px 8px; }
+.reading-text sup { color: var(--accent); font-size: .65em; font-weight: 700; margin-right: 2px; }
+.sermon .field { display: flex; flex-direction: column; gap: 4px; font-size: 13px; font-weight: 600; color: var(--muted); margin-bottom: 10px; }

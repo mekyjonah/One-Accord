@@ -1,5 +1,5 @@
 import { singers, activeMembers } from '../lib/alerts.js';
-import { isModPart } from '../lib/sundays.js';
+import { isSongPart } from '../lib/sundays.js';
 import { SingerInput } from '../components/LiveInput.jsx';
 import { Fragment, useState } from 'react';
 import { useRows, useYear } from '../lib/useData.js';
@@ -98,7 +98,7 @@ export default function RosterTable({ ctx, tabs }) {
                       return (
                         <td key={n} style={{ padding: '6px 8px', borderBottom: '1px solid var(--line2)', minWidth: 130, background: mine ? 'var(--accent-soft)' : undefined }}>
                           {ctx.can('roster')
-                            ? <SingerInput part={p} members={ctx.members} list={isModPart(p) ? 'all-member-names' : 'member-names'} style={{ minHeight: 36, padding: '4px 8px', fontSize: 14 }} aria-label={`${dayLabel(s.date)} ${n} singer`} />
+                            ? <SingerInput part={p} members={ctx.members} list={!isSongPart(p) ? 'all-member-names' : 'member-names'} style={{ minHeight: 36, padding: '4px 8px', fontSize: 14 }} aria-label={`${dayLabel(s.date)} ${n} singer`} />
                             : <span style={{ fontWeight: mine ? 700 : 400, color: p.singer ? 'var(--ink)' : 'var(--faint)' }}>{p.singer || '—'}</span>}
                         </td>
                       );

@@ -3,7 +3,7 @@ import { useRows, go, useCanGoBack, goBack, useYear, setDefaultYear, useChoirNam
 import { monthKey, monthName, dayLabel, MONTH_COLORS, todayISO } from '../lib/dates.js';
 import { defaultSunday } from '../lib/sundays.js';
 import UndoBar from '../components/UndoBar.jsx';
-import { Book, Gear, Out, Users, Back, Star, Calendar, Up, Down } from '../components/Icons.jsx';
+import { Cross, Book, Gear, Out, Users, Back, Star, Calendar, Up, Down } from '../components/Icons.jsx';
 
 export default function Shell({ ctx, route, children }) {
   const { rows: sundays } = useRows('sundays');
@@ -47,6 +47,7 @@ export default function Shell({ ctx, route, children }) {
           )}
           <a className={'nav' + (section === 'roster' || section === 'schedule' ? ' on' : '')} href="#/roster"><Calendar />Roster &amp; attendance</a>
           <a className={'nav' + (section === 'library' ? ' on' : '')} href="#/library"><Book />Song library</a>
+          <a className={'nav' + (section === 'bible' ? ' on' : '')} href="#/bible"><Cross />Bible</a>
           <a className={'nav' + (section === 'events' ? ' on' : '')} href="#/events"><Star />Upcoming events</a>
           {ctx.staff && <a className={'nav' + (section === 'admin' ? ' on' : '')} href="#/admin"><Gear />{ctx.admin ? 'Admin tools' : 'Leader tools'}</a>}
         </div>

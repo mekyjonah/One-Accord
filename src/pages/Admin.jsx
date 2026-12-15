@@ -5,6 +5,7 @@ import { PERMS, isStaffPerm, ROLE_NAMES, ALL_ROLES, rolesOf } from '../lib/perms
 import { longLabel, nextSundayISO, addDays, todayISO } from '../lib/dates.js';
 import { splitImport, fold, firstTwoLines } from '../lib/sheet.js';
 import { Plus, Up, Down } from '../components/Icons.jsx';
+import { useTimersOn, setTimersOn } from '../lib/programme.js';
 import { useAlerts } from '../lib/alerts.js';
 import { dayLabel } from '../lib/dates.js';
 
@@ -382,6 +383,20 @@ function ChoirName() {
   );
 }
 
+function TimerSwitch() {
+  const on = useTimersOn();
+  return (
+    <div className="card" style={{ maxWidth: 560, display: 'flex', flexDirection: 'column', gap: 8 }}>
+      <b>Moderator timers</b>
+      <label className="row toggle-row" style={{ fontSize: 14 }}>
+        <input type="checkbox" checked={on} onChange={(e) => setTimersOn(e.target.checked)} />
+        <span>Show a start / pause / stop timer for every item of the running order</span>
+      </label>
+      <div className="muted" style={{ fontSize: 13 }}>The timer counts down the planned minutes. When time is up it goes into minus and turns red.</div>
+    </div>
+  );
+}
+
 function Settings() {
   const [pw, setPw] = useState('');
   const [msg, setMsg] = useState('');
@@ -389,6 +404,7 @@ function Settings() {
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
     <ChoirName />
+    <TimerSwitch />
     <div className="card" style={{ maxWidth: 560, display: 'flex', flexDirection: 'column', gap: 12 }}>
       <b>Change the admin password</b>
       {DEMO && <div className="muted">Not available in demo mode.</div>}
@@ -402,7 +418,7 @@ function Settings() {
 }
 
 
-const BACKUP_TABLES = ['settings', 'songs', 'template_parts', 'sundays', 'sunday_parts', 'sunday_songs', 'members', 'rehearsals', 'attendance', 'absences', 'swap_requests', 'programme_items', 'programme_scripts', 'announcements'];
+const BACKUP_TABLES = ['settings', 'songs', 'template_parts', 'sundays', 'sunday_parts', 'sunday_songs', 'members', 'rehearsals', 'attendance', 'absences', 'swap_requests', 'programme_items', 'programme_scripts', 'announcements', 'sermons'];
 function Backup() {
   const [msg, setMsg] = useState('');
   const download = async () => {

@@ -13,7 +13,7 @@ export const ADMIN_EMAIL = 'admin@newlife-choir.app';
 export const CHOIR_EMAIL = 'choir@newlife-choir.app';
 export const DEMO = !URL || !KEY;
 
-const TABLES = ['songs', 'template_parts', 'sundays', 'sunday_parts', 'sunday_songs', 'members', 'rehearsals', 'attendance', 'swap_requests', 'absences', 'settings', 'programme_items', 'programme_scripts', 'moderator_notes', 'announcements', 'live_notes', 'service_live'];
+const TABLES = ['songs', 'template_parts', 'sundays', 'sunday_parts', 'sunday_songs', 'members', 'rehearsals', 'attendance', 'swap_requests', 'absences', 'settings', 'programme_items', 'programme_scripts', 'moderator_notes', 'announcements', 'live_notes', 'service_live', 'sermons', 'bible_marks'];
 const listeners = new Set();
 // Changes are announced in small batches, so adding a whole year doesn't reload the lists hundreds of times.
 const pendingTables = new Set(); let emitTimer = null;
@@ -61,9 +61,12 @@ const DEFAULTS = {
   moderator_notes: { text: '' },
   announcements: { title: '', body: '', done: false, event_id: null },
   live_notes: { from_name: '' },
+  sermons: { title: '', main_text: '', readings: [], outline: '' },
+  bible_marks: { version: '', style: 'yellow', note: '' },
+  service_live: { timers: {} },
 };
 const uid = () => (crypto.randomUUID ? crypto.randomUUID() : String(Math.random()).slice(2));
-const LS = 'choir-demo-db-v6';
+const LS = 'choir-demo-db-v7';
 function loadLocal() {
   try { const d = JSON.parse(store.get(LS)); if (d) return d; } catch { /* empty */ }
   return null;
@@ -157,7 +160,7 @@ async function rawRemove(table, id) {
   if (table === 'sundays') { const ids = local.sunday_parts.filter((p) => p.sunday_id === id).map((p) => p.id); local.sunday_parts = local.sunday_parts.filter((p) => p.sunday_id !== id); local.sunday_songs = local.sunday_songs.filter((s) => !ids.includes(s.part_id)); }
   if (table === 'sunday_parts') { local.sunday_songs = local.sunday_songs.filter((s) => s.part_id !== id); local.programme_items = (local.programme_items || []).map((x) => (x.part_id === id ? { ...x, part_id: null } : x)); }
   if (table === 'programme_items') local.programme_scripts = (local.programme_scripts || []).filter((x) => x.item_id !== id);
-  if (table === 'sundays') ['programme_items', 'programme_scripts', 'moderator_notes', 'announcements', 'live_notes', 'service_live'].forEach((t) => { local[t] = (local[t] || []).filter((x) => x.sunday_id !== id); });
+  if (table === 'sundays') ['programme_items', 'programme_scripts', 'moderator_notes', 'announcements', 'live_notes', 'service_live', 'sermons'].forEach((t) => { local[t] = (local[t] || []).filter((x) => x.sunday_id !== id); });
   if (table === 'members' || table === 'rehearsals' || table === 'sundays') { local.attendance = (local.attendance || []).filter((a) => a.member_id !== id && a.event_id !== id); local.absences = (local.absences || []).filter((a) => a.member_id !== id); }
   if (table === 'songs') local.sunday_songs = local.sunday_songs.filter((s) => s.song_id !== id);
   if (table === 'sundays') local.rehearsals = (local.rehearsals || []).map((r) => (r.event_id === id ? { ...r, event_id: null } : r));
@@ -367,7 +370,7 @@ export async function saveField(table, id, field, orig, value) {
 
 // Load a backup file back in. Everything in the file comes back as it was then;
 // things added after the backup are kept.
-const RESTORE_ORDER = ['settings', 'members', 'songs', 'template_parts', 'sundays', 'sunday_parts', 'sunday_songs', 'rehearsals', 'attendance', 'absences', 'swap_requests', 'programme_items', 'programme_scripts', 'announcements'];
+const RESTORE_ORDER = ['settings', 'members', 'songs', 'template_parts', 'sundays', 'sunday_parts', 'sunday_songs', 'rehearsals', 'attendance', 'absences', 'swap_requests', 'programme_items', 'programme_scripts', 'announcements', 'sermons'];
 export async function restoreBackup(data) {
   let n = 0;
   for (const t of RESTORE_ORDER) {

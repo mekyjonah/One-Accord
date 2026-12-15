@@ -3,7 +3,7 @@
 import { useRows } from './useData.js';
 import { insert, update, select } from './db.js';
 import { fold } from './sheet.js';
-import { isModPart } from './sundays.js';
+import { isModPart, isSongPart } from './sundays.js';
 import { isMine } from './alerts.js';
 
 // The usual order of a Sunday. The admin can save another one ("Save as the usual order").
@@ -63,7 +63,7 @@ const sameName = (a, b) => { const x = fold(a).replace(/ songs?$/, ''); const y 
 // Builds the running order of one day from the usual order. Choir parts that the day doesn't
 // have are left out (e.g. Thanksgiving on other Sundays); parts the template doesn't know are added after the last song part.
 export async function fillFromTemplate(sundayId, parts, tpl) {
-  const choirParts = parts.filter((p) => !isModPart(p));
+  const choirParts = parts.filter(isSongPart);
   const used = new Set();
   const rows = [];
   tpl.items.forEach((t) => {
@@ -121,6 +121,25 @@ export async function saveScript(item, existing, patch) {
   if (existing) await update('programme_scripts', existing.id, patch);
   else await insert('programme_scripts', { item_id: item.id, sunday_id: item.sunday_id, script: '', people: [], ...patch });
   return true;
+}
+
+// Moderator timers per item: { [itemId]: { ms: elapsed before the last start, since: ISO or null } }.
+export const useTimersOn = () => { const { rows } = useRows('settings'); return rows?.find((r) => r.id === 'moderator_timers')?.value === 'on'; };
+export async function setTimersOn(on) {
+  const [row] = await select('settings', { id: 'moderator_timers' });
+  if (row) await update('settings', 'moderator_timers', { value: on ? 'on' : 'off' });
+  else await insert('settings', { id: 'moderator_timers', value: on ? 'on' : 'off' });
+}
+export const timerMs = (t, now = Date.now()) => (t?.ms || 0) + (t?.since ? now - Date.parse(t.since) : 0);
+export async function setTimer(sundayId, live, itemId, action) {
+  const timers = { ...(live?.timers || {}) };
+  const t = timers[itemId] || { ms: 0, since: null };
+  const now = Date.now();
+  if (action === 'start' && !t.since) timers[itemId] = { ms: t.ms, since: new Date(now).toISOString() };
+  if (action === 'pause' && t.since) timers[itemId] = { ms: timerMs(t, now), since: null };
+  if (action === 'stop') timers[itemId] = { ms: 0, since: null };
+  if (live) await update('service_live', live.id, { timers });
+  else await insert('service_live', { sunday_id: sundayId, item_id: null, timers });
 }
 
 // Which item is running now (shared, so media and band can see it).

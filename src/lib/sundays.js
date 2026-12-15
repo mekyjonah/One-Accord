@@ -29,6 +29,11 @@ import { insert, select } from './db.js';
 // A new part of a day, copied from the template. "kind" is 'moderator' for the Moderator row.
 export const partFromTemplate = (t, sundayId) => ({ sunday_id: sundayId, name: t.name, color: t.color, position: t.position, singer: '', band_key: '', notes: '', ...(t.kind ? { kind: t.kind } : null) });
 export const isModPart = (p) => p?.kind === 'moderator';
+export const isPastorPart = (p) => p?.kind === 'pastor';
+// Rows with songs (choir parts). Moderator and Pastor rows are roster rows without songs.
+export const isSongPart = (p) => !p?.kind || p.kind === 'choir';
+// Which roster rows belong to which role.
+export const KIND_OF_ROLE = { choir: 'choir', moderator: 'moderator', pastor: 'pastor' };
 // Creates a service day (any weekday) with the service parts from the template.
 export async function createService(date, subtitle = '') {
   // Thanksgiving is only on the first Sunday of the month (Bea, Dec 2026).
