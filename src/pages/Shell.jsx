@@ -49,6 +49,7 @@ export default function Shell({ ctx, route, children }) {
             </div>
           )}
           <a className={'nav area-home' + (section === '' ? ' on' : '')} href="#/"><Home />Home</a>
+          <a className={'nav area-sched' + (section === 'services' ? ' on' : '')} href="#/services"><Calendar />Schedule</a>
           <a className={'nav area-roster' + (section === 'roster' || section === 'schedule' ? ' on' : '')} href="#/roster"><Calendar />Roster &amp; attendance</a>
           <a className={'nav area-songs' + (section === 'library' ? ' on' : '')} href="#/library"><Book />Song library</a>
           <a className={'nav area-bible' + (section === 'bible' ? ' on' : '')} href="#/bible"><Cross />Bible</a>
@@ -98,10 +99,11 @@ export default function Shell({ ctx, route, children }) {
       {phone && (
         <nav className="tabbar" aria-label="Main sections">
           <a className={'area-home' + (section === '' ? ' on' : '')} href="#/"><Home width={22} height={22} /><span>Home</span></a>
-          <a className={'area-roster' + (section === 'roster' || section === 'schedule' ? ' on' : '')} href="#/roster"><Calendar width={22} height={22} /><span>Roster</span></a>
+          <a className={'area-sched' + (section === 'services' ? ' on' : '')} href="#/services"><Calendar width={22} height={22} /><span>Schedule</span></a>
           <a className={'tab-sunday' + (section === 'sunday' ? ' on' : '')} href={next ? '#/sunday/' + next.id : '#/sunday'} aria-label={next?.date === today ? 'Today’s service' : 'Next Sunday'}><span className="tab-sunday-disc"><SundayIcon /></span><span>{next?.date === today ? 'Today' : 'Sunday'}</span></a>
+          <a className={'area-roster' + (section === 'roster' || section === 'schedule' ? ' on' : '')} href="#/roster"><Users width={22} height={22} /><span>Roster</span></a>
           <a className={'area-bible' + (section === 'bible' ? ' on' : '')} href="#/bible"><Cross width={22} height={22} /><span>Bible</span></a>
-          <button className={'area-more' + (menuOpen || ['events', 'admin', 'settings', 'library'].includes(section) ? ' on' : '')} aria-expanded={menuOpen} onClick={() => { setMenuOpen(!menuOpen); window.scrollTo(0, 0); }}><More width={22} height={22} /><span>More</span></button>
+          
         </nav>
       )}
     </div>

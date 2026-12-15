@@ -520,7 +520,7 @@ html[data-theme=dark] .verse[style], html[data-theme=contrast] .verse[style] { c
 :root { --a-home: var(--accent); --a-songs: #8A6420; --a-roster: #2F6A9E; --a-bible: #2D7A5C; --a-events: #A8344F; }
 html[data-theme=dark] { --a-home: #E2B867; --a-songs: #E2B867; --a-roster: #8DB6EA; --a-bible: #6FCB9E; --a-events: #F58CA2; }
 html[data-theme=contrast] { --a-home: #FFE14D; --a-songs: #FFE14D; --a-roster: #9CD0FF; --a-bible: #7CFFB2; --a-events: #FF9EB5; }
-.area-home { --area: var(--a-home); } .area-songs { --area: var(--a-songs); } .area-roster { --area: var(--a-roster); } .area-bible { --area: var(--a-bible); } .area-events { --area: var(--a-events); } .area-more { --area: var(--accent); }
+.area-home { --area: var(--a-home); } .area-songs { --area: var(--a-songs); } .area-roster { --area: var(--a-roster); } .area-bible { --area: var(--a-bible); } .area-events { --area: var(--a-events); } .area-sched { --area: var(--a-home); } .area-more { --area: var(--accent); }
 .menu-main .nav[class*=area-] svg { color: var(--area); }
 .menu-main .nav[class*=area-].on { color: var(--area); box-shadow: inset 3px 0 0 var(--area), var(--shadow); }
 
@@ -565,7 +565,7 @@ html[data-theme=dark] .home-next-title, html[data-theme=contrast] .home-next-tit
 .home-role.role-roster svg { color: var(--a-roster); }
 .home-links { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 200px), 1fr)); gap: 8px; }
 .home-links a { display: flex; align-items: center; gap: 10px; min-height: 52px; padding: 0 14px; border-radius: 14px; background: var(--card); border: 1px solid var(--line); color: var(--ink); text-decoration: none; font-weight: 600; font-size: 15px; }
-.home-links a:nth-child(1) svg { color: var(--a-songs); } .home-links a:nth-child(2) svg { color: var(--a-roster); } .home-links a:nth-child(3) svg { color: var(--a-bible); } .home-links a:nth-child(4) svg { color: var(--a-events); } .home-links a:nth-child(5) svg { color: var(--accent); }
+.home-links a svg { color: var(--accent); } .home-links a[href='#/library'] svg { color: var(--a-songs); } .home-links a[href='#/roster'] svg { color: var(--a-roster); } .home-links a[href='#/bible'] svg { color: var(--a-bible); } .home-links a[href='#/events'] svg { color: var(--a-events); }
 .home-results { display: flex; flex-direction: column; gap: 6px; }
 .res-h { font-family: 'Plus Jakarta Sans', system-ui, sans-serif; font-size: 12px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; margin: 10px 0 2px; }
 .res-songs { color: var(--a-songs); } .res-people, .res-roster { color: var(--a-roster); } .res-bible { color: var(--a-bible); }
@@ -574,10 +574,34 @@ html[data-theme=dark] .home-next-title, html[data-theme=contrast] .home-next-tit
 .res-ic { width: 32px; height: 32px; border-radius: 10px; flex: none; display: grid; place-items: center; font-weight: 800; color: var(--bg); }
 .res-songs-bg { background: var(--a-songs); } .res-people-bg, .res-roster-bg { background: var(--a-roster); } .res-bible-bg { background: var(--a-bible); }
 
-@media (max-width: 900px) { .menu-toggle { display: none !important; } }
 /* Big round Sunday button in the middle of the bar */
 .tabbar .tab-sunday { color: var(--accent-ink); position: relative; }
 .tab-sunday-disc { width: 58px; height: 58px; margin-top: -26px; border-radius: 50%; display: grid; place-items: center; background: var(--accent); color: var(--on-accent); box-shadow: 0 0 0 4px var(--bg), 0 10px 22px -8px color-mix(in srgb, var(--accent) 80%, transparent); }
 .tabbar .tab-sunday.on::before { display: none; }
 .tabbar .tab-sunday.on .tab-sunday-disc { background: linear-gradient(160deg, var(--accent), var(--accent-ink)); box-shadow: 0 0 0 4px var(--bg), 0 0 0 6px var(--gold), 0 10px 22px -8px color-mix(in srgb, var(--accent) 80%, transparent); }
 html[data-theme=dark] .tabbar .tab-sunday, html[data-theme=contrast] .tabbar .tab-sunday { color: var(--accent); }
+/* Schedule: every Sunday and event by month */
+.sched { display: flex; flex-direction: column; gap: 22px; max-width: 820px; }
+.sched-mh { display: flex; align-items: center; gap: 10px; font-size: 22px; margin: 0 0 10px; color: var(--accent-ink); scroll-margin-top: 12px; }
+html[data-theme=dark] .sched-mh, html[data-theme=contrast] .sched-mh { color: var(--ink); }
+.sched-mh .pip { width: 12px; height: 12px; border-radius: 4px; }
+.sched-list { display: flex; flex-direction: column; background: var(--card); border: 1px solid var(--line); border-radius: 18px; overflow: hidden; box-shadow: var(--shadow); }
+.sched-row { display: flex; align-items: center; gap: 14px; padding: 12px 16px; min-height: 68px; border-top: 1px solid var(--line2); color: var(--ink); text-decoration: none; scroll-margin: 120px; }
+.sched-row:first-child { border-top: 0; }
+.sched-row:hover { background: var(--zebra); }
+.sched-row.past { opacity: .55; }
+.sched-row.next { background: var(--accent-soft); box-shadow: inset 4px 0 0 var(--accent); }
+.sched-date { width: 48px; flex: none; display: flex; flex-direction: column; align-items: center; line-height: 1; }
+.sched-date b { font-family: var(--serif); font-size: 28px; font-weight: 600; color: var(--accent-ink); }
+html[data-theme=dark] .sched-date b, html[data-theme=contrast] .sched-date b { color: var(--accent); }
+.sched-date small { font-size: 12px; color: var(--muted); margin-top: 4px; text-transform: capitalize; }
+.sched-row.event .sched-date b { color: var(--a-events); }
+.sched-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.sched-title { font-weight: 700; font-size: 16px; }
+.sched-row.event .sched-title { color: var(--a-events); }
+.sched-sub { font-size: 13px; color: var(--muted); }
+.sched-mine { align-self: flex-start; margin-top: 4px; font-size: 12px; font-weight: 700; color: var(--gold-ink); background: var(--gold-soft); border-radius: 999px; padding: 2px 10px; }
+.sched-badge { background: var(--accent); color: var(--on-accent); flex: none; }
+.sched-go { color: var(--faint); font-size: 20px; flex: none; }
+.sched-months .btn { flex: none; }
+.sched-months { position: sticky; top: 0; z-index: 5; background: color-mix(in srgb, var(--bg) 94%, transparent); backdrop-filter: blur(8px); }

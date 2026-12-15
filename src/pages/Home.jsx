@@ -105,8 +105,9 @@ export default function Home({ ctx }) {
           <section>
             <h2 className="home-h">Everything</h2>
             <div className="home-links">
+              <a href="#/services"><Calendar /><span>Schedule</span></a>
               <a href="#/library"><Music /><span>Song library</span></a>
-              <a href="#/roster"><Calendar /><span>Roster &amp; attendance</span></a>
+              <a href="#/roster"><Users /><span>Roster &amp; attendance</span></a>
               <a href="#/bible"><Cross /><span>Bible</span></a>
               <a href="#/events"><Star /><span>Upcoming events</span></a>
               {ctx.staff && <a href="#/admin"><Users /><span>{ctx.admin ? 'Admin tools' : 'Leader tools'}</span></a>}
