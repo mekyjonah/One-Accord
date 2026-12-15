@@ -55,3 +55,12 @@ export async function createEvent(data) {
 }
 export const isEvent = (s) => s?.kind === 'event';
 export const choirEvent = (s) => s && (s.kind !== 'event' || s.choir_sings !== false);
+
+// Which roster rows a person sees: the rows of their own role(s) (choir parts, Moderator, Pastor).
+// The admin and roster planners can switch to the full roster.
+export function rosterScope(ctx, full) {
+  const kinds = (ctx.roles || []).map((r) => KIND_OF_ROLE[r]).filter(Boolean);
+  const canToggle = !!(ctx.admin || ctx.can?.('roster'));
+  const showAll = !kinds.length || (canToggle && full);
+  return { canToggle, showAll, keep: (p) => showAll || kinds.includes(p.kind || 'choir') };
+}

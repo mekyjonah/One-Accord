@@ -1,5 +1,5 @@
 import { singers, activeMembers } from '../lib/alerts.js';
-import { isSongPart, KIND_OF_ROLE } from '../lib/sundays.js';
+import { isSongPart, rosterScope } from '../lib/sundays.js';
 import { SingerInput } from '../components/LiveInput.jsx';
 import { useEffect, useRef, useState } from 'react';
 import { useRows, useLocal, useYear } from '../lib/useData.js';
@@ -51,7 +51,7 @@ function RosterCards({ ctx, tabs, byPerson }) {
   const { rows: parts } = useRows('sunday_parts', { sunday_id: ids.length ? ids : ['__none__'] }, ['sunday_parts', 'sundays']);
   const { rows: swaps } = useRows('swap_requests', { status: 'pending' });
   const [detail, setDetail] = useState(null);
-  const [full, setFull] = useLocal('choir-roster-full', !!ctx.admin);
+  const [full, setFull] = useLocal('choir-roster-full', true);
   // If the remembered month has no services in the chosen year, show the first month of that year that has some
   // (the next one coming up if there is one). The year itself only changes when someone picks it.
   const jumped = useRef(null);
@@ -66,12 +66,10 @@ function RosterCards({ ctx, tabs, byPerson }) {
   if (!sundays || !parts || !swaps) return <div className="content muted">Loading…</div>;
   const allPartsOf = (sid) => parts.filter((p) => p.sunday_id === sid).sort((a, b) => a.position - b.position);
   // Each person sees the rows of their own role(s) (choir parts, Moderator, Pastor); "Full roster" shows everything.
-  const myKinds = ctx.roles.map((r) => KIND_OF_ROLE[r]).filter(Boolean);
-  const canFilter = myKinds.length > 0;
-  const showAll = !canFilter || full;
-  const partsOf = (sid) => (showAll ? allPartsOf(sid) : allPartsOf(sid).filter((p) => myKinds.includes(p.kind || 'choir')));
+  const scope = rosterScope(ctx, full);
+  const partsOf = (sid) => allPartsOf(sid).filter(scope.keep);
   const hasMonth = (m) => sorted.some((s) => s.date.startsWith(`${year}-${String(m).padStart(2, '0')}`));
-  const myTurns = nextOnes.flatMap((s) => partsOf(s.id).filter((p) => isMine(p.singer, ctx.me)).map((p) => ({ s, p }))).slice(0, 1);
+  const myTurns = nextOnes.flatMap((s) => allPartsOf(s.id).filter((p) => isMine(p.singer, ctx.me)).map((p) => ({ s, p }))).slice(0, 1);
 
   return (
     <>
@@ -106,7 +104,7 @@ function RosterCards({ ctx, tabs, byPerson }) {
             </div>
           </div>
         )}
-        {canFilter && (
+        {scope.canToggle && (
           <div className="seg" role="group" aria-label="Roster view" style={{ alignSelf: 'flex-start' }}>
             <button className={!full ? 'on' : ''} aria-pressed={!full} onClick={() => setFull(false)}>My part</button>
             <button className={full ? 'on' : ''} aria-pressed={full} onClick={() => setFull(true)}>Full roster</button>
