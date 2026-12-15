@@ -121,7 +121,7 @@ function Leaders() {
       {list.map((m) => {
         const has = m.permissions || [];
         return (
-          <section key={m.id} className="card" style={has.length ? { borderColor: '#D9C6D9' } : null}>
+          <section key={m.id} className="card" style={has.length ? { borderColor: 'var(--accent-line)' } : null}>
             <div className="row" style={{ justifyContent: 'space-between', marginBottom: 10 }}>
               <b style={{ fontSize: 16 }}>{m.name}{has.some(isStaffPerm) ? <span className="badge" style={{ marginLeft: 8, background: 'var(--accent-soft)', color: 'var(--accent)' }}>Leader</span> : has.includes('moderate') ? <span className="badge" style={{ marginLeft: 8 }}>Moderator</span> : null}</b>
               <span className="muted" style={{ fontSize: 13 }}>{m.section}</span>

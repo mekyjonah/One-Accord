@@ -83,7 +83,7 @@ function AppInner() {
 
   return (
     <Shell ctx={ctx} route={route}>
-      {DEMO && <div style={{ background: '#F6EBD8', color: '#7A4F0C', fontSize: 13, padding: '8px 32px' }}>Demo mode: changes are saved only on this device until the database is connected.</div>}
+      {DEMO && <div style={{ background: 'var(--warn-soft)', color: 'var(--warn-ink)', fontSize: 13, padding: '8px 32px' }}>Demo mode: changes are saved only on this device until the database is connected.</div>}
       {route[0] !== 'present' && <AlertBar ctx={ctx} />}
       {page}
     </Shell>

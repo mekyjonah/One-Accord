@@ -60,7 +60,7 @@ export default function Schedule({ ctx, tabs }) {
               <b style={{ fontSize: 13 }}>{year}</b>
               {Array.from({ length: 12 }, (_, i) => { const mk = `${year}-${String(i + 1).padStart(2, '0')}`; return <button key={mk} className="btn small" style={mk < thisMonth ? { color: 'var(--faint)' } : null} onClick={() => setCal(mk)}>{monthName(mk).split(' ')[0].slice(0, 3)}</button>; })}
             </div>
-            {myAway.map((a) => <div key={a.id} style={{ fontSize: 14, color: '#A3262A' }}>Away {rangeLabel(a)}{a.note && <span className="muted"> · {a.note}</span>}</div>)}
+            {myAway.map((a) => <div key={a.id} style={{ fontSize: 14, color: 'var(--danger)' }}>Away {rangeLabel(a)}{a.note && <span className="muted"> · {a.note}</span>}</div>)}
           </div>
         )}
         {ctx.me && (
@@ -87,7 +87,7 @@ export default function Schedule({ ctx, tabs }) {
               <section className="card" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
                 <div className="row" style={{ justifyContent: 'space-between', alignItems: 'flex-start' }}>
                   <div>
-                    <div style={{ fontSize: 12, fontWeight: 700, color: e.kind === 'sunday' ? 'var(--accent)' : '#2F6A9E', marginBottom: 2 }}>{e.kind === 'sunday' ? (e.title ? '★ Event: ' + e.title : new Date(e.date + 'T12:00:00').getDay() === 0 ? 'Sunday service' : 'Service') : 'Rehearsal' + (e.event_id ? ' for ' + (sundays.find((s) => s.id === e.event_id)?.title || 'an event') : '')}</div>
+                    <div style={{ fontSize: 12, fontWeight: 700, color: e.kind === 'sunday' ? 'var(--accent)' : 'var(--blue)', marginBottom: 2 }}>{e.kind === 'sunday' ? (e.title ? '★ Event: ' + e.title : new Date(e.date + 'T12:00:00').getDay() === 0 ? 'Sunday service' : 'Service') : 'Rehearsal' + (e.event_id ? ' for ' + (sundays.find((s) => s.id === e.event_id)?.title || 'an event') : '')}</div>
                     <div style={{ fontWeight: 700, fontSize: 17 }}>{longLabel(e.date)}{e.time && ` · ${e.time}`}</div>
                     {(e.place || e.notes) && <div className="muted" style={{ fontSize: 14 }}>{[e.place, e.notes].filter(Boolean).join(' · ')}</div>}
                   </div>
@@ -98,7 +98,7 @@ export default function Schedule({ ctx, tabs }) {
                   </div>
                 </div>
                 {!!myParts.length && <div style={{ fontSize: 14, color: myParts[0].color, fontWeight: 600 }}>You’re ministering: {myParts.map((p) => p.name).join(', ')}</div>}
-                {ctx.me && !past && myAbs && <div style={{ fontSize: 14, color: '#A3262A' }}>You’re away ({rangeLabel(myAbs)}{myAbs.note ? ', ' + myAbs.note : ''}), so you count as not coming. <button className="btn ghost small" onClick={() => setCal(mk)}>Change</button></div>}
+                {ctx.me && !past && myAbs && <div style={{ fontSize: 14, color: 'var(--danger)' }}>You’re away ({rangeLabel(myAbs)}{myAbs.note ? ', ' + myAbs.note : ''}), so you count as not coming. <button className="btn ghost small" onClick={() => setCal(mk)}>Change</button></div>}
                 {ctx.me && !past && !myAbs && (
                   <div className="row">
                     <span style={{ fontSize: 14 }}>Are you coming?</span>
@@ -157,7 +157,7 @@ function NotComingDialog({ ctx, warn, onClose }) {
         <label className="row" style={{ fontSize: 15 }}><input type="checkbox" checked={handed} onChange={(e) => setHanded(e.target.checked)} style={{ width: 22, height: 22 }} />I’ve given my part to someone else</label>
         {handed && <input className="input" list="member-names-dlg" placeholder="Who takes over?" value={who} onChange={(e) => setWho(e.target.value)} aria-label="Who takes over" />}
         <datalist id="member-names-dlg">{singers(ctx.members).map((m) => <option key={m.id} value={m.name} />)}</datalist>
-        {!told && <div style={{ fontSize: 14, color: '#A3262A' }}>Please let your choir leader know as soon as you can.</div>}
+        {!told && <div style={{ fontSize: 14, color: 'var(--danger)' }}>Please let your choir leader know as soon as you can.</div>}
         <div className="row" style={{ justifyContent: 'flex-end' }}>
           <button className="btn" onClick={onClose}>I’ll come after all</button>
           <button className="btn primary" onClick={save}>Save “Not coming”</button>
@@ -199,7 +199,7 @@ function AwayView({ ctx, abs, parts, events, att, openCal }) {
                 <button className="btn ghost small danger" onClick={() => window.confirm(`Remove ${m.name}’s absence?`) && remove('absences', a.id)}>Remove</button>
               </div>
               {a.note && <div className="muted" style={{ fontSize: 13 }}>{a.note}</div>}
-              {hits.map((p) => <div key={p.id} style={{ fontSize: 13, color: '#A3262A', fontWeight: 600 }}>Scheduled for {p.name} on {dayLabel(p.date)}: needs someone to take over</div>)}
+              {hits.map((p) => <div key={p.id} style={{ fontSize: 13, color: 'var(--danger)', fontWeight: 600 }}>Scheduled for {p.name} on {dayLabel(p.date)}: needs someone to take over</div>)}
             </div>
           );
         })}
@@ -212,7 +212,7 @@ function AwayView({ ctx, abs, parts, events, att, openCal }) {
           const coming = active.filter((m) => statusOf(m, e, att, abs) === 'yes').length;
           return (
             <div key={e.id} className="row" style={{ justifyContent: 'space-between', padding: '8px 0', borderBottom: '1px solid var(--line2)', fontSize: 14 }}>
-              <span><b style={{ color: e.kind === 'sunday' ? 'var(--accent)' : '#2F6A9E' }}>{e.kind === 'sunday' ? 'Service' : 'Rehearsal'}</b> · {dayLabel(e.date)}</span>
+              <span><b style={{ color: e.kind === 'sunday' ? 'var(--accent)' : 'var(--blue)' }}>{e.kind === 'sunday' ? 'Service' : 'Rehearsal'}</b> · {dayLabel(e.date)}</span>
               <span><b style={{ color: COLOR.yes }}>{coming}</b> coming · <b style={{ color: COLOR.no }}>{away.length}</b> away{away.length ? ': ' + away.map((m) => m.name).join(', ') : ''}</span>
             </div>
           );

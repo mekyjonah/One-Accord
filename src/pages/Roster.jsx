@@ -88,7 +88,7 @@ function RosterCards({ ctx, tabs, byPerson }) {
         {MONTHS.map((m, i) => {
           const on = month === i + 1;
           return (
-            <button key={m} onClick={() => setMonth(i + 1)} aria-pressed={on} className="btn small" style={on ? { background: 'var(--accent)', borderColor: 'var(--accent)', color: '#fff' } : { color: hasMonth(i + 1) ? 'var(--ink)' : 'var(--faint)' }}>
+            <button key={m} onClick={() => setMonth(i + 1)} aria-pressed={on} className="btn small" style={on ? { background: 'var(--accent)', borderColor: 'var(--accent)', color: 'var(--on-accent)' } : { color: hasMonth(i + 1) ? 'var(--ink)' : 'var(--faint)' }}>
               <span className="pip" style={{ background: MONTH_COLORS[i], width: 8, height: 8 }} />{m}
             </button>
           );
@@ -126,21 +126,21 @@ function RosterCards({ ctx, tabs, byPerson }) {
               const twice = Object.entries(counts).filter(([, c]) => c > 1).map(([n]) => ctx.members.find((m) => fold(m.name) === n)?.name || n);
               return (
                 <section key={s.id} style={{ borderBottom: '1px solid var(--line2)', opacity: s.date < today ? 0.7 : 1 }}>
-                  <button onClick={() => { setOpenId(expanded ? null : s.id); setEditing(null); }} aria-expanded={expanded} className="row" style={{ width: '100%', justifyContent: 'space-between', border: 0, background: expanded ? '#FAF7F3' : 'transparent', borderRadius: 10, padding: '14px 14px', textAlign: 'left', flexWrap: 'nowrap' }}>
+                  <button onClick={() => { setOpenId(expanded ? null : s.id); setEditing(null); }} aria-expanded={expanded} className="row" style={{ width: '100%', justifyContent: 'space-between', border: 0, background: expanded ? 'var(--zebra)' : 'transparent', borderRadius: 10, padding: '14px 14px', textAlign: 'left', flexWrap: 'nowrap' }}>
                     <span>
                       <span style={{ fontWeight: 700, fontSize: 16 }}>{dayLabel(s.date)}{s.kind === 'event' && <span style={{ color: 'var(--accent)', fontSize: 14 }}> · ★ {s.title}</span>}</span>
                       {s.subtitle && <span style={{ color: 'var(--accent)', fontSize: 14 }}> · {s.subtitle}</span>}
                     </span>
                     <span className="row" style={{ gap: 10, flexWrap: 'nowrap' }}>
                       {mineHere && <span className="badge" style={{ background: 'var(--accent-soft)', color: 'var(--accent)' }}>You</span>}
-                      {ctx.can('roster') && !!twice.length && <span className="badge" style={{ background: '#FBEAEA', color: '#7A1D20' }}>Planned twice</span>}
+                      {ctx.can('roster') && !!twice.length && <span className="badge" style={{ background: 'var(--danger-soft)', color: 'var(--danger-ink)' }}>Planned twice</span>}
                       <span className="muted" style={{ fontSize: 13 }}>{filled.length} of {ps.length}</span>
                       {expanded ? <Up width={16} /> : <Down width={16} />}
                     </span>
                   </button>
                   {expanded && (
                   <div style={{ padding: '4px 14px 16px' }}>
-                  {ctx.can('roster') && !!twice.length && <div style={{ fontSize: 14, color: '#7A1D20', background: '#FBEAEA', borderRadius: 8, padding: '8px 10px', marginBottom: 8 }}>{twice.join(', ')} {twice.length === 1 ? 'is' : 'are'} planned twice in this service.</div>}
+                  {ctx.can('roster') && !!twice.length && <div style={{ fontSize: 14, color: 'var(--danger-ink)', background: 'var(--danger-soft)', borderRadius: 8, padding: '8px 10px', marginBottom: 8 }}>{twice.join(', ')} {twice.length === 1 ? 'is' : 'are'} planned twice in this service.</div>}
                   <div className="row" style={{ justifyContent: 'space-between', marginBottom: 6 }}>
                     <a href={'#/sunday/' + s.id} className="btn ghost small">Go to song list »</a>
                     {ctx.can('roster') && <button className={'btn small' + (isEditing ? ' primary' : '')} onClick={() => setEditing(isEditing ? null : s.id)}>{isEditing ? 'Done' : 'Edit'}</button>}
@@ -148,8 +148,8 @@ function RosterCards({ ctx, tabs, byPerson }) {
                   {isEditing ? (
                     <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
                       {allPartsOf(s.id).map((p, i) => (
-                        <label key={p.id} className="row" style={{ gap: 10, fontSize: 14, padding: '4px 6px', borderRadius: 8, background: i % 2 ? '#F2EFEB' : '#fff' }}>
-                          <span style={{ width: 120, color: p.color, fontWeight: 600, display: 'flex', alignItems: 'center', gap: 8 }}><span className="dot" style={{ background: p.color }} />{short(p.name)}</span>
+                        <label key={p.id} className="row" style={{ gap: 10, fontSize: 14, padding: '4px 6px', borderRadius: 8, background: i % 2 ? 'var(--zebra)' : 'var(--card)' }}>
+                          <span className="roster-part" style={{ width: 120, color: p.color, fontWeight: 600, display: 'flex', alignItems: 'center', gap: 8 }}><span className="dot" style={{ background: p.color }} />{short(p.name)}</span>
                           <SingerInput part={p} members={ctx.members} list={!isSongPart(p) ? 'all-member-names' : 'member-names'} style={{ flex: 1, minHeight: 38, padding: '6px 10px', fontSize: 14 }} placeholder="Name" />
                         </label>
                       ))}
@@ -164,13 +164,13 @@ function RosterCards({ ctx, tabs, byPerson }) {
                         const showing = detail === p.id;
                         const pendTo = pend.map((w) => ctx.members.find((m) => m.id === w.to_member_id)?.name || '?');
                         return (
-                          <div key={p.id} style={{ borderRadius: 8, background: i % 2 ? '#F2EFEB' : '#fff' }}>
+                          <div key={p.id} style={{ borderRadius: 8, background: i % 2 ? 'var(--zebra)' : 'var(--card)' }}>
                             <button onClick={() => actionable && setDetail(showing ? null : p.id)} aria-expanded={actionable ? showing : undefined}
                               style={{ width: '100%', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10, border: 0, background: 'transparent', padding: '8px 8px', fontSize: 15, textAlign: 'left', cursor: actionable ? 'pointer' : 'default' }}>
-                              <span style={{ display: 'flex', alignItems: 'center', gap: 8, color: p.color, fontWeight: 600 }}><span className="dot" style={{ background: p.color }} />{short(p.name)}</span>
+                              <span className="roster-part" style={{ display: 'flex', alignItems: 'center', gap: 8, color: p.color, fontWeight: 600 }}><span className="dot" style={{ background: p.color }} />{short(p.name)}</span>
                               <span style={{ textAlign: 'right', display: 'flex', alignItems: 'center', gap: 6 }}>
                                 {pend.length
-                                  ? <span style={{ color: '#A3262A', fontWeight: 600 }}>{p.singer} → {pendTo.join(', ')} <span style={{ fontSize: 12, fontWeight: 500 }}>(pending)</span></span>
+                                  ? <span style={{ color: 'var(--danger)', fontWeight: 600 }}>{p.singer} → {pendTo.join(', ')} <span style={{ fontSize: 12, fontWeight: 500 }}>(pending)</span></span>
                                   : <span style={{ fontWeight: mine ? 700 : 500 }}>{p.singer}</span>}
                                 {mine && !pend.length && <span className="badge" style={{ background: 'var(--accent-soft)', color: 'var(--accent)' }}>You</span>}
                                 {actionable && (showing ? <Up width={14} /> : <Down width={14} />)}
@@ -179,7 +179,7 @@ function RosterCards({ ctx, tabs, byPerson }) {
                             {showing && (
                               <div style={{ padding: '0 8px 10px' }}>
                                 {pend.map((w, j) => (
-                                  <div key={w.id} className="row" style={{ justifyContent: 'space-between', fontSize: 13, color: '#A3262A' }}>
+                                  <div key={w.id} className="row" style={{ justifyContent: 'space-between', fontSize: 13, color: 'var(--danger)' }}>
                                     <span>Waiting for {pendTo[j]} to accept.</span>
                                     {canCancel && <button className="btn ghost small danger" onClick={() => remove('swap_requests', w.id)}>Cancel request</button>}
                                   </div>
@@ -233,7 +233,7 @@ function SwapBox({ ctx, p, pend, onDone }) {
   return (
     <div style={{ padding: '4px 8px 10px' }}>
       {pend.map((w, j) => (
-        <div key={w.id} className="row" style={{ justifyContent: 'space-between', fontSize: 13, color: '#A3262A' }}>
+        <div key={w.id} className="row" style={{ justifyContent: 'space-between', fontSize: 13, color: 'var(--danger)' }}>
           <span>Waiting for {pendTo[j]} to accept.</span>
           {canCancel && <button className="btn ghost small danger" onClick={() => remove('swap_requests', w.id)}>Cancel request</button>}
         </div>
@@ -260,7 +260,7 @@ function ByPerson({ ctx, services, partsOf, swaps }) {
     <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(280px, 1fr))', gap: 12 }}>
         {withTurns.filter((x) => x.t.length).map(({ m, t }) => (
-          <section key={m.id} className="card" style={ctx.me?.id === m.id ? { borderColor: '#D9C6D9', background: '#FDFBFD' } : null}>
+          <section key={m.id} className="card" style={ctx.me?.id === m.id ? { borderColor: 'var(--accent-line)', background: 'var(--accent-soft)' } : null}>
             <div className="row" style={{ justifyContent: 'space-between', marginBottom: 8 }}>
               <b>{m.name}</b><span className="muted" style={{ fontSize: 13 }}>{t.length} {t.length === 1 ? 'time' : 'times'}</span>
             </div>
@@ -270,12 +270,12 @@ function ByPerson({ ctx, services, partsOf, swaps }) {
               const canSee = mine || (pend.length > 0 && ctx.can('roster'));
               const showing = open === p.id;
               return (
-                <div key={p.id} style={{ borderRadius: 6, background: i % 2 ? '#F2EFEB' : '#fff' }}>
+                <div key={p.id} style={{ borderRadius: 6, background: i % 2 ? 'var(--zebra)' : 'var(--card)' }}>
                   <div className="row" style={{ justifyContent: 'space-between', padding: '6px 8px', fontSize: 14, flexWrap: 'nowrap' }}>
                     <a href={'#/sunday/' + s.id} style={{ textDecoration: 'none', color: 'var(--ink)' }}>{dayLabel(s.date)}</a>
                     <span className="row" style={{ gap: 6, flexWrap: 'nowrap' }}>
-                      <span style={{ color: p.color, fontWeight: 600 }}>{short(p.name)}</span>
-                      {pend.length > 0 && <span style={{ color: '#A3262A', fontSize: 12, fontWeight: 600 }}>(pending)</span>}
+                      <span className="roster-part" style={{ color: p.color, fontWeight: 600 }}>{short(p.name)}</span>
+                      {pend.length > 0 && <span style={{ color: 'var(--danger)', fontSize: 12, fontWeight: 600 }}>(pending)</span>}
                       {canSee && <button className="btn ghost small" aria-expanded={showing} onClick={() => setOpen(showing ? null : p.id)}>{pend.length ? 'See' : 'Swap'}{showing ? <Up width={14} /> : <Down width={14} />}</button>}
                     </span>
                   </div>
@@ -360,18 +360,18 @@ function MyRoster({ ctx, tabs }) {
                 const showing = detail === p.id;
                 const pendTo = pend.map((w) => ctx.members.find((m) => m.id === w.to_member_id)?.name || '?');
                 return (
-                  <div key={p.id} style={{ borderRadius: 6, background: i % 2 ? 'rgba(242,239,235,.85)' : 'rgba(255,255,255,.6)', opacity: s.date < today ? 0.6 : 1 }}>
+                  <div key={p.id} style={{ borderRadius: 6, background: i % 2 ? 'var(--zebra)' : 'transparent', opacity: s.date < today ? 0.6 : 1 }}>
                     <div className="row" style={{ justifyContent: 'space-between', padding: '6px 8px', fontSize: 14, flexWrap: 'nowrap', cursor: actionable ? 'pointer' : 'default' }} onClick={() => actionable && setDetail(showing ? null : p.id)} role={actionable ? 'button' : undefined} aria-expanded={actionable ? showing : undefined}>
                       <a href={'#/sunday/' + s.id} onClick={(e) => e.stopPropagation()} style={{ textDecoration: 'none', color: 'var(--ink)' }}>{dayLabel(s.date)}{s.kind === 'event' && <span style={{ color: 'var(--accent)' }}> · ★ {s.title}</span>}{s.subtitle && <span className="muted"> · {s.subtitle}</span>}</a>
                       <span style={{ display: 'flex', alignItems: 'center', gap: 6, whiteSpace: 'nowrap' }}>
-                        {pend.length ? <span style={{ color: '#A3262A', fontWeight: 600 }}>{short(p.name)} → {pendTo.join(', ')} <span style={{ fontSize: 12, fontWeight: 500 }}>(pending)</span></span> : <span style={{ color: p.color, fontWeight: 600 }}>{short(p.name)}</span>}
+                        {pend.length ? <span style={{ color: 'var(--danger)', fontWeight: 600 }}>{short(p.name)} → {pendTo.join(', ')} <span style={{ fontSize: 12, fontWeight: 500 }}>(pending)</span></span> : <span className="roster-part" style={{ color: p.color, fontWeight: 600 }}>{short(p.name)}</span>}
                         {actionable && (showing ? <Up width={14} /> : <Down width={14} />)}
                       </span>
                     </div>
                     {showing && (
                       <div style={{ padding: '0 8px 10px' }}>
                         {pend.map((w, j) => (
-                          <div key={w.id} className="row" style={{ justifyContent: 'space-between', fontSize: 13, color: '#A3262A' }}>
+                          <div key={w.id} className="row" style={{ justifyContent: 'space-between', fontSize: 13, color: 'var(--danger)' }}>
                             <span>Waiting for {pendTo[j]} to accept.</span>
                             {canCancel && <button className="btn ghost small danger" onClick={() => remove('swap_requests', w.id)}>Cancel request</button>}
                           </div>

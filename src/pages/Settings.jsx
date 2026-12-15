@@ -5,9 +5,9 @@ import { ROLE_NAMES } from '../lib/perms.js';
 import { Out } from '../components/Icons.jsx';
 
 const THEMES = [
-  ['light', 'Light', 'The usual warm colours.', '#FBFAF8', '#2A2622'],
-  ['dark', 'Dark', 'Easy on the eyes: light text on black.', '#111', '#EEE'],
-  ['contrast', 'High contrast', 'Strong black and white for weak eyes.', '#000', '#FFF'],
+  ['light', 'Light', 'Ivory paper with plum ink.', '#FBF7F0', '#3E1C3E'],
+  ['dark', 'Dark', 'Deep plum with gold, easy on the eyes at night.', '#1A1219', '#E2B867'],
+  ['contrast', 'High contrast', 'Strong black and white with yellow, for weak eyes.', '#000', '#FFE14D'],
 ];
 const ZOOMS = [[100, 'Normal'], [115, 'Bigger'], [130, 'Biggest']];
 

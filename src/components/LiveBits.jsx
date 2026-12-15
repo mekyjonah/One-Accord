@@ -51,7 +51,7 @@ export function RunningOrderMini({ sundayId, parts }) {
                 <span className="prog-time">{hhmm(times[i].start)}</span>
                 <span className="dot" style={{ background: p?.color || '#C9BFB4' }} />
                 <span style={{ flex: 1 }}>{name(it)}{(p?.singer || it.person) && <span className="muted"> · {p ? p.singer : it.person}</span>}</span>
-                {i === cur && <span className="badge" style={{ background: '#E4F1EA', color: '#1F5B40' }}>Now</span>}
+                {i === cur && <span className="badge" style={{ background: 'var(--ok-soft)', color: 'var(--ok-ink)' }}>Now</span>}
               </li>
             );
           })}

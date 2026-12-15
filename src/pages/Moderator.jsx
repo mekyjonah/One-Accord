@@ -95,7 +95,7 @@ export default function ModeratorView({ ctx, sunday, parts, byPart, songById }) 
                   <span className="prog-bar" style={{ background: color }} />
                   <span className="prog-main">
                     <b>{(part?.name || it.title) || 'Untitled'}</b>
-                    {isLive && <span className="badge" style={{ marginLeft: 8, background: '#E4F1EA', color: '#1F5B40' }}>Now</span>}
+                    {isLive && <span className="badge" style={{ marginLeft: 8, background: 'var(--ok-soft)', color: 'var(--ok-ink)' }}>Now</span>}
                     <span className="sub">{[KIND_LABEL[it.kind], person, `${it.minutes || 0} min`, (script?.script || script?.people?.length) ? 'script ✓' : ''].filter(Boolean).join(' · ')}</span>
                   </span>
                   {open ? <Up width={16} /> : <Down width={16} />}

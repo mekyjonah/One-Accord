@@ -83,28 +83,28 @@ export default function AbsenceCalendar({ ctx, absences, events, parts, startMon
             return (
               <button key={d} className={cls} disabled={d < today} onClick={() => tap(d)} aria-pressed={!!sel} aria-label={dayLabel(d) + (awayOn(d) ? ', away' : '') + (ev.length ? ', ' + ev.map((e) => e.kind === 'sunday' ? 'service' : 'rehearsal').join(' and ') : '')}>
                 {Number(d.slice(8))}
-                {!!ev.length && <span className="cal-dots">{ev.map((e) => <i key={e.id} style={{ background: e.kind === 'sunday' ? 'var(--accent)' : '#2F6A9E' }} />)}</span>}
+                {!!ev.length && <span className="cal-dots">{ev.map((e) => <i key={e.id} style={{ background: e.kind === 'sunday' ? 'var(--accent)' : 'var(--blue)' }} />)}</span>}
               </button>
             );
           })}
         </div>
         <div className="row muted" style={{ fontSize: 12, gap: 12 }}>
           <span><i className="dot" style={{ background: 'var(--accent)' }} /> service</span>
-          <span><i className="dot" style={{ background: '#2F6A9E' }} /> rehearsal</span>
-          <span><i className="dot" style={{ background: '#F2D4D4' }} /> already away</span>
+          <span><i className="dot" style={{ background: 'var(--blue)' }} /> rehearsal</span>
+          <span><i className="dot" style={{ background: 'var(--danger-soft)' }} /> already away</span>
         </div>
         {start && (
           <div className="card" style={{ display: 'flex', flexDirection: 'column', gap: 8, padding: 12 }}>
             <b>{rangeLabel({ start_date: lo, end_date: hi })}{!end && <span className="muted" style={{ fontWeight: 400 }}> · tap the last day, or save just this day</span>}</b>
             <input className="input" placeholder="Reason (optional), e.g. holiday, travelling" value={note} onChange={(e) => setNote(e.target.value)} aria-label="Reason" />
-            {!!clashesIn(lo, hi).length && <div style={{ fontSize: 14, color: '#A3262A' }}>You’re scheduled to minister on {clashesIn(lo, hi).map((p) => `${dayLabel(p.date)} (${p.name})`).join(', ')}.</div>}
+            {!!clashesIn(lo, hi).length && <div style={{ fontSize: 14, color: 'var(--danger)' }}>You’re scheduled to minister on {clashesIn(lo, hi).map((p) => `${dayLabel(p.date)} (${p.name})`).join(', ')}.</div>}
             <div className="row"><button className="btn primary" onClick={save}>Save absence</button><button className="btn ghost" onClick={() => { setStart(null); setEnd(null); }}>Clear</button></div>
           </div>
         )}
         {saved && (
           <div role="status" style={{ fontSize: 14 }}>
             Saved: away {rangeLabel(saved)}. You’ll show as “Not coming” for everything in that time.
-            {!!saved.clashes.length && <div style={{ color: '#A3262A', marginTop: 4 }}>Please tell the choir leader and ask someone to take over {saved.clashes.map((p) => `${p.name} on ${dayLabel(p.date)}`).join(', ')} (in the Roster).</div>}
+            {!!saved.clashes.length && <div style={{ color: 'var(--danger)', marginTop: 4 }}>Please tell the choir leader and ask someone to take over {saved.clashes.map((p) => `${p.name} on ${dayLabel(p.date)}`).join(', ')} (in the Roster).</div>}
           </div>
         )}
         {!!upcoming.length && (
