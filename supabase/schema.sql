@@ -754,3 +754,7 @@ begin
   end if;
   return new;
 end $$;
+
+-- 2026-12-15 (Bea): nobody gets a role automatically; the admin / leaders tick them.
+alter table public.members alter column roles set default '{}';
+update public.members set roles = '{}';

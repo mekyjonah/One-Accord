@@ -35,7 +35,8 @@ export function TextSize({ ctx }) {
 
 export function useView(ctx) {
   const [v, setV] = useLocal('choir-view', ctx.roles[0]);
-  return [ctx.roles.includes(v) ? v : ctx.roles[0], setV];
+  // No role given yet: show the plain song lists until the admin or a leader gives one.
+  return [ctx.roles.includes(v) ? v : ctx.roles[0] || 'choir', setV];
 }
 
 export default function SundayPage({ ctx: ctx0, sundayId }) {
@@ -89,6 +90,7 @@ export default function SundayPage({ ctx: ctx0, sundayId }) {
         </div>
         {(showProgramme || ctx.roles.includes('moderator')) && <div className="row">
           <ViewTabs ctx={ctx} view={view} setView={setView} />
+          {!ctx.roles.length && <span className="chip warn">No role yet: ask the admin or a leader</span>}
           <TextSize ctx={ctx} />
         </div>}
       </header>

@@ -4,7 +4,7 @@ import { insert, update, remove, select, changeOwnPassword, DEMO, rpc, restoreBa
 import { PERMS, isStaffPerm, ROLE_NAMES, ALL_ROLES, rolesOf } from '../lib/perms.js';
 import { longLabel, nextSundayISO, addDays, todayISO } from '../lib/dates.js';
 import { splitImport, fold, firstTwoLines } from '../lib/sheet.js';
-import { Plus } from '../components/Icons.jsx';
+import { Plus, Up, Down } from '../components/Icons.jsx';
 import { useAlerts } from '../lib/alerts.js';
 import { dayLabel } from '../lib/dates.js';
 
@@ -199,6 +199,7 @@ function Members({ ctx }) {
   const makeCode = async (m) => { try { const c = await rpc('generate_member_code', { p_member: m.id }); setCodes({ ...codes, [m.id]: c }); } catch (e) { setCodes({ ...codes, [m.id]: 'Error: ' + e.message }); } };
   const [name, setName] = useState('');
   const [section, setSection] = useState('Soprano');
+  const [openId, setOpenId] = useState(null);
   if (!rows) return <p className="muted">Loading…</p>;
   const list = [...rows].sort((a, b) => (a.section || 'z').localeCompare(b.section || 'z') || a.name.localeCompare(b.name));
   const add = async (e) => { e.preventDefault(); if (!name.trim()) return; await insert('members', { name: name.trim(), section, active: true }); setName(''); };
@@ -211,28 +212,53 @@ function Members({ ctx }) {
       </form>
       <div className="card">
         <b>{list.length} members</b>
-        <div className="muted" style={{ fontSize: 14, margin: '4px 0 8px' }}>To sign in, a member needs a personal code: tap “New sign-in code” and give it to them in person or by private message. It works once and for 7 days. They need a new one for a new phone or after signing out. Lost phone or someone left? Tap “Sign out phones”, or “Not active”: that person can no longer do anything. Members set to Band, Media or “Not singing” don’t appear in the lead singer lists. The coloured buttons are each person’s roles (Choir, Media, Band, Moderator): only you and leaders with the members right can change them, and people can switch only between their own roles.</div>
-        {list.map((m) => (
-          <div key={m.id} className="row" style={{ justifyContent: 'space-between', padding: '8px 0', borderBottom: '1px solid var(--line2)', opacity: m.active === false ? 0.5 : 1 }}>
-            <input className="input" style={{ flex: 2, minWidth: 160, minHeight: 36 }} defaultValue={m.name} key={m.name} aria-label="Name" onBlur={(e) => e.target.value.trim() && e.target.value.trim() !== m.name && renameMember(m, e.target.value.trim(), ctx.can('roster'))} />
-            <select className="input" style={{ flex: 1, minWidth: 110, minHeight: 36 }} value={m.section} onChange={(e) => update('members', m.id, { section: e.target.value })} aria-label="Section">{SECTIONS.map((x) => <option key={x} value={x}>{x || 'No section'}</option>)}</select>
-            {codes[m.id]
-              ? <span style={{ fontSize: 13, background: 'var(--accent-soft)', color: 'var(--accent)', borderRadius: 8, padding: '6px 10px' }}>Code for {m.name}: <b style={{ fontSize: 16, letterSpacing: '0.15em' }}>{codes[m.id]}</b></span>
-              : <button className="btn small" onClick={() => makeCode(m)}>New sign-in code</button>}
-            <span className="role-chips" role="group" aria-label={`Roles of ${m.name}`}>
-              {ALL_ROLES.map((r) => {
-                const has = rolesOf(m).includes(r);
-                const toggle = () => { const next = has ? rolesOf(m).filter((x) => x !== r) : [...rolesOf(m), r]; if (next.length) update('members', m.id, { roles: ALL_ROLES.filter((x) => next.includes(x)) }); };
-                return <button key={r} type="button" className={'chip' + (has ? ' on' : '')} aria-pressed={has} onClick={toggle}>{ROLE_NAMES[r]}</button>;
-              })}
-            </span>
-            <label className="row" style={{ gap: 6, fontSize: 13 }}><input type="checkbox" checked={!!m.reliable} onChange={(e) => update('members', m.id, { reliable: e.target.checked })} style={{ width: 18, height: 18 }} />Always there</label>
-            {out[m.id] ? <span className="muted" style={{ fontSize: 13 }}>{out[m.id]}</span> : <button className="btn small" title="Lost phone? Sign this person out everywhere" onClick={() => signOutPhones(m)}>Sign out phones</button>}
-            <button className="btn small" onClick={() => update('members', m.id, { active: m.active === false })}>{m.active === false ? 'Back in choir' : 'Not active'}</button>
-            <button className="btn small danger" onClick={() => window.confirm(`Remove ${m.name} and their attendance answers?`) && remove('members', m.id)}>Remove</button>
-          </div>
-        ))}
+        <div className="muted" style={{ fontSize: 14, margin: '4px 0 8px' }}>To sign in, a member needs a personal code: tap “New sign-in code” and give it to them in person or by private message. It works once and for 7 days. They need a new one for a new phone or after signing out. Lost phone or someone left? Tap “Sign out phones”, or “Not active”: that person can no longer do anything. Members set to Band, Media or “Not singing” don’t appear in the lead singer lists. Tap a name to see its options. Roles (Choir, Media, Band, Moderator) decide which views a person sees: only you and leaders with the members right can give them, and nobody gets a role automatically.</div>
       </div>
+      {list.map((m) => {
+        const roles = rolesOf(m);
+        const isOpen = openId === m.id;
+        return (
+          <section key={m.id} className={'member-box' + (isOpen ? ' open' : '')} style={{ opacity: m.active === false ? 0.55 : 1 }}>
+            <button type="button" className="member-head" aria-expanded={isOpen} onClick={() => setOpenId(isOpen ? null : m.id)}>
+              <span className="member-name" data-no-translate>{m.name}</span>
+              <span className="member-sub">
+                {m.section && <span>{m.section}</span>}
+                {roles.length ? roles.map((r) => <span key={r} className="chip on small">{ROLE_NAMES[r]}</span>) : <span className="chip warn small">No role yet</span>}
+                {m.active === false && <span className="badge">Not active</span>}
+              </span>
+              <span className="member-caret">{isOpen ? <Up width={16} /> : <Down width={16} />}</span>
+            </button>
+            {isOpen && (
+              <div className="member-body">
+                <label className="field"><span>Name</span>
+                  <input className="input" defaultValue={m.name} key={m.name} aria-label="Name" onBlur={(e) => e.target.value.trim() && e.target.value.trim() !== m.name && renameMember(m, e.target.value.trim(), ctx.can('roster'))} />
+                </label>
+                <label className="field"><span>Section</span>
+                  <select className="input" value={m.section} onChange={(e) => update('members', m.id, { section: e.target.value })} aria-label="Section">{SECTIONS.map((x) => <option key={x} value={x}>{x || 'No section'}</option>)}</select>
+                </label>
+                <div className="field"><span>Roles</span>
+                  <span className="role-chips" role="group" aria-label={`Roles of ${m.name}`}>
+                    {ALL_ROLES.map((r) => {
+                      const has = roles.includes(r);
+                      const toggle = () => { const next = has ? roles.filter((x) => x !== r) : [...roles, r]; update('members', m.id, { roles: ALL_ROLES.filter((x) => next.includes(x)) }); };
+                      return <button key={r} type="button" className={'chip' + (has ? ' on' : '')} aria-pressed={has} onClick={toggle}>{has ? '✓ ' : ''}{ROLE_NAMES[r]}</button>;
+                    })}
+                  </span>
+                </div>
+                <label className="row toggle-row" style={{ fontSize: 14 }}><input type="checkbox" checked={!!m.reliable} onChange={(e) => update('members', m.id, { reliable: e.target.checked })} />Always there</label>
+                <div className="row" style={{ gap: 8 }}>
+                  {codes[m.id]
+                    ? <span style={{ fontSize: 13, background: 'var(--accent-soft)', color: 'var(--accent)', borderRadius: 8, padding: '6px 10px' }}>Code for {m.name}: <b style={{ fontSize: 16, letterSpacing: '0.15em' }}>{codes[m.id]}</b></span>
+                    : <button className="btn small" onClick={() => makeCode(m)}>New sign-in code</button>}
+                  {out[m.id] ? <span className="muted" style={{ fontSize: 13 }}>{out[m.id]}</span> : <button className="btn small" title="Lost phone? Sign this person out everywhere" onClick={() => signOutPhones(m)}>Sign out phones</button>}
+                  <button className="btn small" onClick={() => update('members', m.id, { active: m.active === false })}>{m.active === false ? 'Back in choir' : 'Not active'}</button>
+                  <button className="btn small danger" onClick={() => window.confirm(`Remove ${m.name} and their attendance answers?`) && remove('members', m.id)}>Remove</button>
+                </div>
+              </div>
+            )}
+          </section>
+        );
+      })}
     </div>
   );
 }
