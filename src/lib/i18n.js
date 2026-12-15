@@ -514,6 +514,16 @@ const WORDS = {
   "Songs and screen": ["Chants et écran", "Lieder und Bildschirm"],
   "Show translations under songs": ["Afficher les traductions sous les chants", "Übersetzungen unter Liedern zeigen"],
   "of": ["sur", "von"],
+  "Go to song list »": ["Aller à la liste des chants »", "Zur Liederliste »"],
+  "Swap": ["Échanger", "Tauschen"],
+  "(pending)": ["(en attente)", "(ausstehend)"],
+  "time": ["fois", "Mal"],
+  "times": ["fois", "Mal"],
+  "No role yet": ["Pas encore de rôle", "Noch keine Rolle"],
+  "No role yet: ask the admin or a leader": ["Pas encore de rôle : demandez à l’admin ou à un responsable", "Noch keine Rolle: frag den Admin oder einen Leiter"],
+  "to accept.": ["qu’il/elle accepte.", ", bis angenommen wird."],
+  "Tap a name to see its options. Roles (Choir, Media, Band, Moderator) decide which views a person sees: only you and leaders with the members right can give them, and nobody gets a role automatically.": ["Touchez un nom pour voir ses options. Les rôles (Chorale, Média, Musiciens, Modérateur) décident des vues visibles : seuls vous et les responsables ayant le droit « membres » peuvent les donner, et personne n’en reçoit automatiquement.", "Tippe auf einen Namen, um die Optionen zu sehen. Rollen (Chor, Medien, Band, Moderator) bestimmen, welche Ansichten jemand sieht: Nur du und Leiter mit dem Mitglieder-Recht können sie vergeben, niemand bekommt automatisch eine."],
+  "members": ["membres", "Mitglieder"],
 };
 
 export const LANGS = [

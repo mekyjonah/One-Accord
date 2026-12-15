@@ -362,3 +362,16 @@ button.chip:hover { border-color: var(--accent); }
 .undo-toast { position: fixed; bottom: 110px; left: 50%; transform: translateX(-50%); z-index: 60; background: #2A2622; color: #fff; padding: 10px 16px; border-radius: 12px; font-size: 14px; box-shadow: 0 4px 16px rgba(0,0,0,.18); }
 @media (max-width: 900px) { .main-top { padding: 8px 16px 0; } }
 @media print { .main-top { display: none; } }
+/* Members list (2026-12-15): one box per person, tap the name to open its options */
+.member-box { background: var(--card); border: 1.5px solid #DDD3C8; border-radius: 14px; box-shadow: 0 1px 3px rgba(60,40,20,.06); overflow: hidden; }
+.member-box.open { border-color: var(--accent); }
+.member-head { width: 100%; display: flex; align-items: center; gap: 12px; flex-wrap: wrap; border: 0; background: transparent; padding: 14px 16px; text-align: left; min-height: 56px; }
+.member-head:hover { background: #FAF7F3; }
+.member-name { font-weight: 700; font-size: 18px; color: var(--ink); }
+.member-sub { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font-size: 13px; color: var(--muted); flex: 1; }
+.member-caret { margin-left: auto; color: var(--faint); display: flex; }
+.member-body { display: flex; flex-direction: column; gap: 12px; padding: 14px 16px 16px; border-top: 1.5px solid var(--line); background: #FCFBF9; }
+.member-body .field { display: flex; flex-direction: column; gap: 4px; }
+.member-body .field > span:first-child { font-size: 12px; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: .05em; }
+.chip.small { min-height: 24px; padding: 2px 9px; font-size: 12px; }
+.chip.warn { background: #FBEAEA; border-color: #E5B3B3; color: #A3262A; }

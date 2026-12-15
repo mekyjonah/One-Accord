@@ -132,7 +132,7 @@ function RosterCards({ ctx, tabs, byPerson }) {
                   <div style={{ padding: '4px 14px 16px' }}>
                   {ctx.can('roster') && !!twice.length && <div style={{ fontSize: 14, color: '#7A1D20', background: '#FBEAEA', borderRadius: 8, padding: '8px 10px', marginBottom: 8 }}>{twice.join(', ')} {twice.length === 1 ? 'is' : 'are'} planned twice in this service.</div>}
                   <div className="row" style={{ justifyContent: 'space-between', marginBottom: 6 }}>
-                    <a href={'#/sunday/' + s.id} className="btn ghost small">Open song list</a>
+                    <a href={'#/sunday/' + s.id} className="btn ghost small">Go to song list »</a>
                     {ctx.can('roster') && <button className={'btn small' + (isEditing ? ' primary' : '')} onClick={() => setEditing(isEditing ? null : s.id)}>{isEditing ? 'Done' : 'Edit'}</button>}
                   </div>
                   {isEditing ? (
@@ -199,7 +199,7 @@ function RosterCards({ ctx, tabs, byPerson }) {
           </div>
         )}
 
-        {byPerson && <ByPerson ctx={ctx} services={inMonth} partsOf={partsOf} />}
+        {byPerson && <ByPerson ctx={ctx} services={inMonth} partsOf={partsOf} swaps={swaps} />}
 
         {ctx.can('services') && !byPerson && (
           <div className="card row">
@@ -216,7 +216,31 @@ function RosterCards({ ctx, tabs, byPerson }) {
   );
 }
 
-function ByPerson({ ctx, services, partsOf }) {
+// Ask someone to take over one of your turns (or see / cancel a request already sent).
+function SwapBox({ ctx, p, pend, onDone }) {
+  const pendTo = pend.map((w) => ctx.members.find((m) => m.id === w.to_member_id)?.name || '?');
+  const canCancel = pend.some((w) => (ctx.me && fold(w.from_name) === fold(ctx.me.name)) || ctx.can('roster'));
+  return (
+    <div style={{ padding: '4px 8px 10px' }}>
+      {pend.map((w, j) => (
+        <div key={w.id} className="row" style={{ justifyContent: 'space-between', fontSize: 13, color: '#A3262A' }}>
+          <span>Waiting for {pendTo[j]} to accept.</span>
+          {canCancel && <button className="btn ghost small danger" onClick={() => remove('swap_requests', w.id)}>Cancel request</button>}
+        </div>
+      ))}
+      {!pend.length && (
+        <select className="input" style={{ width: '100%', minHeight: 38, fontSize: 14 }} defaultValue="" aria-label="Ask someone to take over" onChange={async (e) => { if (!e.target.value) return; await insert('swap_requests', { part_id: p.id, from_name: ctx.me.name, to_member_id: e.target.value, status: 'pending' }); onDone(); }}>
+          <option value="">Ask someone to take over…</option>
+          {(isModPart(p) ? activeMembers(ctx.members) : singers(ctx.members)).filter((m) => m.id !== ctx.me.id).map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}
+        </select>
+      )}
+    </div>
+  );
+}
+
+function ByPerson({ ctx, services, partsOf, swaps }) {
+  const today = todayISO();
+  const [open, setOpen] = useState(null);
   const turns = (name) => services.flatMap((s) => partsOf(s.id).filter((p) => splitNames(p.singer).includes(fold(name))).map((p) => ({ s, p })));
   const active = activeMembers(ctx.members).filter((m) => !NON_SINGING_SET.has(m.section) || turns(m.name).length);
   // Your own schedule first, then everyone else.
@@ -230,11 +254,25 @@ function ByPerson({ ctx, services, partsOf }) {
             <div className="row" style={{ justifyContent: 'space-between', marginBottom: 8 }}>
               <b>{m.name}</b><span className="muted" style={{ fontSize: 13 }}>{t.length} {t.length === 1 ? 'time' : 'times'}</span>
             </div>
-            {t.map(({ s, p }, i) => (
-              <a key={p.id} href={'#/sunday/' + s.id} className="row" style={{ justifyContent: 'space-between', padding: '6px 8px', borderRadius: 6, background: i % 2 ? '#F2EFEB' : '#fff', fontSize: 14, textDecoration: 'none', color: 'var(--ink)' }}>
-                <span>{dayLabel(s.date)}</span><span style={{ color: p.color, fontWeight: 600 }}>{short(p.name)}</span>
-              </a>
-            ))}
+            {t.map(({ s, p }, i) => {
+              const pend = s.date >= today ? (swaps || []).filter((w) => w.part_id === p.id) : [];
+              const mine = ctx.me?.id === m.id && s.date >= today;
+              const canSee = mine || (pend.length > 0 && ctx.can('roster'));
+              const showing = open === p.id;
+              return (
+                <div key={p.id} style={{ borderRadius: 6, background: i % 2 ? '#F2EFEB' : '#fff' }}>
+                  <div className="row" style={{ justifyContent: 'space-between', padding: '6px 8px', fontSize: 14, flexWrap: 'nowrap' }}>
+                    <a href={'#/sunday/' + s.id} style={{ textDecoration: 'none', color: 'var(--ink)' }}>{dayLabel(s.date)}</a>
+                    <span className="row" style={{ gap: 6, flexWrap: 'nowrap' }}>
+                      <span style={{ color: p.color, fontWeight: 600 }}>{short(p.name)}</span>
+                      {pend.length > 0 && <span style={{ color: '#A3262A', fontSize: 12, fontWeight: 600 }}>(pending)</span>}
+                      {canSee && <button className="btn ghost small" aria-expanded={showing} onClick={() => setOpen(showing ? null : p.id)}>{pend.length ? 'See' : 'Swap'}{showing ? <Up width={14} /> : <Down width={14} />}</button>}
+                    </span>
+                  </div>
+                  {showing && <SwapBox ctx={ctx} p={p} pend={pend} onDone={() => setOpen(null)} />}
+                </div>
+              );
+            })}
           </section>
         ))}
       </div>
