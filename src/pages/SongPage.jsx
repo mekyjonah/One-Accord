@@ -51,12 +51,12 @@ export default function SongPage({ ctx, sundayId, index, songId }) {
   return (
     <div className={'songview' + (dark ? ' dark' : '') + (media ? ' media-only' : '')} onTouchStart={(e) => setTouchX(e.touches[0].clientX)} onTouchEnd={onTouchEnd}>
       <div className="row" style={{ justifyContent: 'space-between', marginBottom: 22 }}>
-        <a className="btn" href={backHref}><Back width={16} />{sundayId ? 'Back to Sunday schedule' : 'Library'}</a>
-        {view !== 'media' && <div className="row view-row">
+        <a className="btn" href={backHref}><Back width={16} />{sundayId ? (inList ? 'Back to ' + inList.part.name : 'Back to Sunday schedule') : 'Library'}</a>
+        <div className="row view-row">
           <ViewTabs ctx={ctx} view={view} setView={setView} only={SONG_VIEWS} />
           <TextSize ctx={ctx} />
-          {ctx.can('songs') && <button className="btn" onClick={() => setEditing(true)}>Edit song</button>}
-        </div>}
+          {ctx.can('songs') && view !== 'media' && <button className="btn" onClick={() => setEditing(true)}>Edit song</button>}
+        </div>
       </div>
       {inList && <div style={{ fontSize: 13, opacity: 0.7, marginBottom: 4, color: dark ? undefined : inList.part.color, fontWeight: 600 }}>{inList.part.name} · song {index + 1} of {sun.order.length}</div>}
       <h1 style={{ margin: '0 0 4px', fontSize: 30 }}>{song.title}</h1>

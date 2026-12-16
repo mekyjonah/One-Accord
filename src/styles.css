@@ -618,3 +618,10 @@ pre.band { scrollbar-width: none; }
 pre.band::-webkit-scrollbar { display: none; }
 .songview.media-only { background: #000; color: #fff; min-height: 100vh; }
 .songview.media-only .btn { background: transparent; color: #fff; border-color: rgba(255,255,255,.3); }
+
+/* Moderator timer (Bea 16 Dec): time sits right next to the buttons, white on black; red when over */
+.item-timer { justify-content: flex-start; gap: 8px; flex-wrap: wrap; }
+.item-timer .item-timer-time { order: 0; display: inline-flex; align-items: center; justify-content: center; min-width: 84px; min-height: 36px; padding: 0 12px; border-radius: 10px; background: #000; color: #fff; font-size: 19px; font-weight: 800; font-variant-numeric: tabular-nums; }
+.item-timer.running .item-timer-time { color: #fff; }
+.item-timer.over .item-timer-time { background: #B3261E; color: #fff; }
+.item-timer.over { background: transparent; }

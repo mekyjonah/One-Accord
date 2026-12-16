@@ -146,7 +146,7 @@ export default function SundayPage({ ctx: ctx0, sundayId }) {
                     return (
                       <article key={e.id} className="band-song">
                         <h3 className="band-song-title">
-                          <span className="n">{i + 1}</span>{s.title}{s.version_label && <span className="v"> · {s.version_label}</span>}
+                          <span className="n">{i + 1}.</span>{s.title}{s.version_label && <span className="v"> · {s.version_label}</span>}
                           {s.default_key && <span className="v"> · usual key {s.default_key}</span>}
                         </h3>
                         <SongSheet sheet={s.sheet} mode="band" />
