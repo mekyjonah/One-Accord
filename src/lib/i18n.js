@@ -2,6 +2,11 @@
 // words on screen (buttons, menus, help texts) using the list below. Song words, names and
 // anything inside data-no-translate are never changed.
 const WORDS = {
+  "Quick start": ["Accès rapide", "Schnellstart"],
+  "Service plan": ["Déroulement du culte", "Gottesdienstablauf"],
+  "Band sheets": ["Partitions du groupe", "Band-Blätter"],
+  "Songs with chords and keys": ["Chants avec accords et tonalités", "Lieder mit Akkorden und Tonarten"],
+  "In order, with Start and timers": ["Dans l’ordre, avec Démarrer et minuteurs", "Der Reihe nach, mit Start und Timern"],
   "Only you can see this page": ["Vous seul voyez cette page", "Nur du siehst diese Seite"],
   "My next turn": ["Mon prochain tour", "Mein nächster Einsatz"],
   "Plan ahead": ["Préparer à l’avance", "Vorausplanen"],

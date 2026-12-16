@@ -31,7 +31,7 @@ export default function MediaView({ sunday, parts, byPart, songById }) {
     <div className="playlist">
       <div className="playlist-head">
         <div>
-          <h2>Service playlist</h2>
+          <h2>Service plan</h2>
           <div className="muted small">{times ? `${hhmm(times[0].start)} – ${hhmm(times.at(-1).end)} · ${items.length} items` : 'Songs in service order. The moderator can add the full running order.'}</div>
         </div>
         <a className="btn small" href={'#/present/' + sunday.id}><Screen width={16} />Projector</a>

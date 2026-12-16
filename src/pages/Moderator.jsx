@@ -64,7 +64,7 @@ export default function ModeratorView({ ctx, sunday, parts, byPart, songById }) 
 
       <section className="card">
         <div className="row" style={{ justifyContent: 'space-between', marginBottom: 10 }}>
-          <h2 style={{ margin: 0, fontSize: 18 }}>Running order</h2>
+          <h2 style={{ margin: 0, fontSize: 18 }}>Service plan</h2>
           {total && <span className="muted" style={{ fontSize: 14 }}>{total} · {items.length} items</span>}
         </div>
         {!items.length && (
