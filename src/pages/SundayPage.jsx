@@ -13,6 +13,7 @@ import { longLabel, todayISO, dayLabel } from '../lib/dates.js';
 import { isMine } from '../lib/alerts.js';
 import SongPicker from '../components/SongPicker.jsx';
 import { RichEditor, RichView } from '../components/RichText.jsx';
+import MediaView from './MediaView.jsx';
 import { Up, Down, X, Screen, Plus } from '../components/Icons.jsx';
 
 export function ViewTabs({ ctx, view, setView, only }) {
@@ -114,15 +115,10 @@ export default function SundayPage({ ctx: ctx0, sundayId }) {
         )}
         {view === 'pastor' && <PastorView ctx={ctx} sunday={sunday} parts={allParts} />}
         {view === 'moderator' && <ModeratorView ctx={ctx} sunday={sunday} parts={allParts} byPart={byPart} songById={songById} />}
-        {view !== 'moderator' && view !== 'pastor' && (view === 'media' || view === 'band') && <><LiveNoteBar sundayId={sunday.id} /><RunningOrderMini sundayId={sunday.id} parts={allParts} /></>}
+        {view === 'media' && <LiveNoteBar sundayId={sunday.id} />}
+        {view === 'band' && <><LiveNoteBar sundayId={sunday.id} /><RunningOrderMini sundayId={sunday.id} parts={allParts} /></>}
         {view !== 'moderator' && view !== 'pastor' && isEv && showProgramme && <h2 className="eyebrow" style={{ margin: '26px 0 12px', padding: 0 }}>Programme · who sings what</h2>}
         {showProgramme && view !== 'moderator' && view !== 'pastor' && <>
-        {view === 'media' && (
-          <div className="card row" style={{ justifyContent: 'space-between', marginBottom: 18 }}>
-            <div><b>Projector</b><div className="muted" style={{ fontSize: 14 }}>{order.length} songs in running order for the whole service.</div></div>
-            <a className="btn primary" href={'#/present/' + sunday.id}><Screen />Start projector</a>
-          </div>
-        )}
         {view === 'band' ? (
           <div className="band-flow">
             {parts.map((p) => {
@@ -158,6 +154,8 @@ export default function SundayPage({ ctx: ctx0, sundayId }) {
               );
             })}
           </div>
+        ) : view === 'media' ? (
+          <MediaView sunday={sunday} parts={allParts} byPart={byPart} songById={songById} />
         ) : (
         <div className="parts">
           {parts.map((p) => {

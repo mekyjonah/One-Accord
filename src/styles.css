@@ -625,3 +625,35 @@ pre.band::-webkit-scrollbar { display: none; }
 .item-timer.running .item-timer-time { color: #fff; }
 .item-timer.over .item-timer-time { background: #B3261E; color: #fff; }
 .item-timer.over { background: transparent; }
+/* Media: service playlist (like ProPresenter) */
+.playlist { max-width: 860px; display: flex; flex-direction: column; gap: 14px; }
+.playlist-head { display: flex; justify-content: space-between; align-items: flex-end; gap: 12px; flex-wrap: wrap; }
+.playlist-head h2 { margin: 0; font-size: 24px; }
+.pl-list { list-style: none; margin: 0; padding: 0; background: var(--card); border: 1px solid var(--line); border-radius: 18px; overflow: hidden; box-shadow: var(--shadow); }
+.pl-item { border-top: 1px solid var(--line2); }
+.pl-item:first-child { border-top: 0; }
+.pl-item.now { background: var(--ok-soft); }
+.pl-item.past { opacity: .55; }
+.pl-row { display: flex; align-items: center; gap: 12px; padding: 12px 14px; }
+.pl-time { width: 46px; flex: none; font-variant-numeric: tabular-nums; font-weight: 700; color: var(--muted); font-size: 14px; }
+.pl-bar { width: 4px; align-self: stretch; border-radius: 4px; flex: none; }
+.pl-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+.pl-main b { font-size: 16px; }
+.pl-now { background: var(--ok); color: #fff; }
+.pl-songs, .pl-ann { list-style: none; margin: 0; padding: 0 14px 12px 76px; display: flex; flex-direction: column; gap: 4px; }
+@media (max-width: 600px) { .pl-songs, .pl-ann { padding-left: 14px; } }
+.pl-song { all: unset; box-sizing: border-box; width: 100%; cursor: pointer; display: flex; align-items: baseline; gap: 8px; padding: 9px 12px; border-radius: 10px; background: var(--zebra); font-size: 15px; font-weight: 600; }
+.pl-song .n { color: var(--gold-ink); font-weight: 800; }
+.pl-song .chev { margin-left: auto; color: var(--faint); }
+.pl-song:focus-visible { outline: 2px solid var(--accent); }
+.pl-words { background: #000; color: #fff; border-radius: 12px; padding: 16px 18px; margin: 6px 0 8px; }
+.pl-words .lyric { font-size: 17px; }
+.pl-ann li { background: var(--zebra); border-radius: 10px; padding: 9px 12px; font-size: 15px; }
+.pl-ann-body { white-space: pre-wrap; color: var(--ink2); font-size: 14px; margin-top: 2px; }
+.pl-sermon { padding: 0 14px 12px 76px; display: flex; flex-direction: column; gap: 6px; }
+@media (max-width: 600px) { .pl-sermon { padding-left: 14px; } }
+.pl-sermon-title { font-family: var(--serif); font-size: 20px; font-weight: 600; }
+.pl-reading .pl-words { font-family: var(--serif); }
+.pl-upcoming h3 { margin: 6px 0 8px; font-size: 18px; }
+.pl-up { display: flex; gap: 12px; padding: 10px 14px; border-radius: 12px; background: var(--card); border: 1px solid var(--line); margin-bottom: 6px; color: var(--ink); text-decoration: none; font-size: 15px; }
+.pl-up-date { font-weight: 700; color: var(--accent); min-width: 110px; }
