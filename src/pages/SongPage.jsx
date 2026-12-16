@@ -5,6 +5,7 @@ import SongSheet from '../components/SongSheet.jsx';
 import SongEditor from './SongEditor.jsx';
 import { ViewTabs, TextSize, useView } from './SundayPage.jsx';
 import { Back } from '../components/Icons.jsx';
+import { FavStar } from './MySongs.jsx';
 
 const SONG_VIEWS = ['choir', 'media', 'band'];
 export default function SongPage({ ctx, sundayId, index, songId }) {
@@ -55,6 +56,7 @@ export default function SongPage({ ctx, sundayId, index, songId }) {
         <div className="row view-row">
           <ViewTabs ctx={ctx} view={view} setView={setView} only={SONG_VIEWS} />
           <TextSize ctx={ctx} />
+          <FavStar ctx={ctx} songId={song.id} />
           {ctx.can('songs') && view !== 'media' && <button className="btn" onClick={() => setEditing(true)}>Edit song</button>}
         </div>
       </div>

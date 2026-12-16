@@ -2,6 +2,20 @@
 // words on screen (buttons, menus, help texts) using the list below. Song words, names and
 // anything inside data-no-translate are never changed.
 const WORDS = {
+  "Only you can see this page": ["Vous seul voyez cette page", "Nur du siehst diese Seite"],
+  "My next turn": ["Mon prochain tour", "Mein nächster Einsatz"],
+  "Plan ahead": ["Préparer à l’avance", "Vorausplanen"],
+  "Song ideas": ["Idées de chants", "Liedideen"],
+  "Save idea": ["Enregistrer l’idée", "Idee speichern"],
+  "Suggest to library": ["Proposer à la bibliothèque", "Für die Bibliothek vorschlagen"],
+  "Favourite songs": ["Chants favoris", "Lieblingslieder"],
+  "Voice notes": ["Notes vocales", "Sprachnotizen"],
+  "● Record": ["● Enregistrer", "● Aufnehmen"],
+  "Service playlist": ["Déroulé du culte", "Gottesdienst-Ablauf"],
+  "The whole service in order": ["Tout le culte dans l’ordre", "Der ganze Gottesdienst der Reihe nach"],
+  "Ideas, favourites, my next turn": ["Idées, favoris, mon prochain tour", "Ideen, Favoriten, mein nächster Einsatz"],
+  "Coming up after this": ["À venir ensuite", "Danach geht es weiter mit"],
+  "Sent to library": ["Envoyé à la bibliothèque", "An die Bibliothek gesendet"],
   "Schedule": ["Programme", "Plan"],
   "Every Sunday and event": ["Chaque dimanche et événement", "Jeder Sonntag und jede Veranstaltung"],
   "Home": ["Accueil", "Start"],

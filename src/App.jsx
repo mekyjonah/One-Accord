@@ -7,6 +7,7 @@ import Settings from './pages/Settings.jsx';
 import Bible from './pages/Bible.jsx';
 import Home from './pages/Home.jsx';
 import Services from './pages/Services.jsx';
+import MySongs from './pages/MySongs.jsx';
 import EventsPage from './pages/Events.jsx';
 import Roster from './pages/Roster.jsx';
 import Shell from './pages/Shell.jsx';
@@ -77,6 +78,7 @@ function AppInner() {
   else if (route[0] === 'events') page = <EventsPage ctx={ctx} />;
   else if (route[0] === 'bible') page = <Bible ctx={ctx} />;
   else if (route[0] === 'services') page = <Services ctx={ctx} />;
+  else if (route[0] === 'mysongs') page = <MySongs ctx={ctx} />;
   else if (route[0] === 'roster') page = <Roster ctx={ctx} sub={route[1]} />;
   else if (route[0] === 'present') page = <Presenter ctx={ctx} sundayId={route[1]} />;
   else if (route[0] === 'library') page = route[1] ? <SongPage ctx={ctx} songId={route[1]} /> : <Library ctx={ctx} />;

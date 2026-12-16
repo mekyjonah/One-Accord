@@ -13,9 +13,9 @@ const hour = new Date().getHours();
 const greeting = hour < 12 ? 'Good morning' : hour < 18 ? 'Good afternoon' : 'Good evening';
 
 const ROLE_BUTTONS = {
-  choir: { label: 'My songs', sub: 'Song list for Sunday', icon: Music, view: 'choir' },
+  choir: { label: 'My songs', sub: 'Ideas, favourites, my next turn', icon: Music, href: '#/mysongs' },
   band: { label: 'Chord sheets', sub: 'Every song with chords', icon: Music, view: 'band' },
-  media: { label: 'Projector', sub: 'Slides for the screen', icon: Screen, view: 'media' },
+  media: { label: 'Service playlist', sub: 'The whole service in order', icon: Screen, view: 'media' },
   moderator: { label: 'Running order', sub: 'The service step by step', icon: Calendar, view: 'moderator' },
   pastor: { label: 'My sermon', sub: 'Title, readings, outline', icon: Cross, view: 'pastor' },
 };
@@ -96,7 +96,7 @@ export default function Home({ ctx }) {
             <h2 className="home-h">{roleKeys.length > 1 ? 'My roles' : 'My role'}</h2>
             <div className="home-roles">
               {roleKeys.map((r) => { const b = ROLE_BUTTONS[r]; if (!b) return null; const I = b.icon; return (
-                <button key={r} className={'home-role role-' + r} onClick={() => (r === 'media' && next ? go('present/' + next.id) : openSunday(b.view))}><I width={22} height={22} /><b>{b.label}</b><small>{b.sub}</small></button>
+                <button key={r} className={'home-role role-' + r} onClick={() => (b.href ? (window.location.hash = b.href) : openSunday(b.view))}><I width={22} height={22} /><b>{b.label}</b><small>{b.sub}</small></button>
               ); })}
               <a className="home-role role-roster" href="#/roster/mine"><Calendar width={22} height={22} /><b>When do I serve?</b><small>{myNext ? `Next: ${dayLabel(myNext.s.date)}, ${myNext.part.name}` : 'My roster'}</small></a>
             </div>

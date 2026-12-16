@@ -826,3 +826,26 @@ grant execute on function public.can_preach(uuid) to authenticated;
 do $$ begin
   begin alter publication supabase_realtime add table public.sermons; exception when others then null; end;
 end $$;
+
+-- My songs (Dec 2026): each person's private space. Song ideas, favourite songs, a planned list
+-- for their next turn and short voice notes. Only the person who made them can see them.
+create table if not exists public.my_items (
+  id uuid primary key default gen_random_uuid(),
+  author text not null,
+  kind text not null check (kind in ('idea','fav','plan','voice')),
+  title text not null default '',
+  note text not null default '',
+  song_key text not null default '',
+  link text not null default '',
+  song_id uuid references public.songs(id) on delete cascade,
+  part_id uuid references public.sunday_parts(id) on delete set null,
+  song_ids uuid[] not null default '{}',
+  audio text not null default '',
+  status text not null default '',
+  created_at timestamptz not null default now()
+);
+create index if not exists my_items_author on public.my_items (author, kind);
+alter table public.my_items enable row level security;
+drop policy if exists "own items" on public.my_items;
+create policy "own items" on public.my_items for all to authenticated using (author = public.my_author()) with check (author = public.my_author());
+grant select, insert, update, delete on public.my_items to authenticated;

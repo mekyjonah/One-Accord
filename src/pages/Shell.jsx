@@ -51,6 +51,7 @@ export default function Shell({ ctx, route, children }) {
           <a className={'nav area-home' + (section === '' ? ' on' : '')} href="#/"><Home />Home</a>
           <a className={'nav area-sched' + (section === 'services' ? ' on' : '')} href="#/services"><Calendar />Schedule</a>
           <a className={'nav area-roster' + (section === 'roster' || section === 'schedule' ? ' on' : '')} href="#/roster"><Calendar />Roster &amp; attendance</a>
+          <a className={'nav area-songs' + (section === 'mysongs' ? ' on' : '')} href="#/mysongs"><Star />My songs</a>
           <a className={'nav area-songs' + (section === 'library' ? ' on' : '')} href="#/library"><Book />Song library</a>
           <a className={'nav area-bible' + (section === 'bible' ? ' on' : '')} href="#/bible"><Cross />Bible</a>
           <a className={'nav area-events' + (section === 'events' ? ' on' : '')} href="#/events"><Star />Upcoming events</a>
