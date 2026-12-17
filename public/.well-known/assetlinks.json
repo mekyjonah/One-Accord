@@ -1,0 +1,8 @@
+[{
+  "relation": ["delegate_permission/common.handle_all_urls"],
+  "target": {
+    "namespace": "android_app",
+    "package_name": "app.oneaccord",
+    "sha256_cert_fingerprints": ["62:C0:BD:32:D5:0F:24:13:03:AB:B8:99:18:0B:C2:92:BD:10:23:1F:EE:30:E2:6A:39:C8:18:7B:3B:BF:BD:99"]
+  }
+}]
