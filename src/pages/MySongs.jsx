@@ -1,6 +1,7 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { useRows } from '../lib/useData.js';
-import { insert, update, remove, authorKey } from '../lib/db.js';
+import { insert, update, remove, authorKey, uploadAudio } from '../lib/db.js';
+import AddMedia from '../components/AddMedia.jsx';
 import { isMine } from '../lib/alerts.js';
 import { isSongPart } from '../lib/sundays.js';
 import { dayLabel, todayISO } from '../lib/dates.js';
@@ -187,42 +188,25 @@ function Favourites({ favs, songById }) {
   );
 }
 
-// 5: short voice notes to remember a melody (kept up to one minute)
-const MAX_SECONDS = 60;
+// 5: voice notes to remember a melody, recorded with a loop if you like (up to 5 minutes)
 function Voice({ me, notes }) {
-  const [rec, setRec] = useState(null);
-  const [secs, setSecs] = useState(0);
+  const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
-  const chunks = useRef([]);
-  const timer = useRef(null);
-  useEffect(() => () => { clearInterval(timer.current); rec?.stream?.getTracks().forEach((t) => t.stop()); }, [rec]);
-  const start = async () => {
-    setErr('');
+  const add = async (files, title) => {
+    setBusy(true); setErr('');
     try {
-      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-      const mr = new MediaRecorder(stream, { audioBitsPerSecond: 32000 });
-      chunks.current = [];
-      mr.ondataavailable = (e) => e.data.size && chunks.current.push(e.data);
-      mr.onstop = () => {
-        stream.getTracks().forEach((t) => t.stop());
-        const blob = new Blob(chunks.current, { type: mr.mimeType || 'audio/webm' });
-        const r = new FileReader();
-        r.onload = () => insert('my_items', { author: me, kind: 'voice', title: 'Voice note ' + new Date().toLocaleString([], { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }), audio: r.result }).catch((x) => setErr(x.message || String(x)));
-        r.readAsDataURL(blob);
-      };
-      mr.start();
-      setRec(mr); setSecs(0);
-      timer.current = setInterval(() => setSecs((s) => { if (s + 1 >= MAX_SECONDS) stop(mr); return s + 1; }), 1000);
-    } catch { setErr('The phone did not allow the microphone. Allow it in the browser settings and try again.'); }
+      for (const file of files) {
+        const up = await uploadAudio(file);
+        await insert('my_items', { author: me, kind: 'voice', title: title || file.name.replace(/\.[^.]+$/, ''), audio: up.url });
+      }
+    } catch (x) { setErr(x.message || String(x)); }
+    setBusy(false);
   };
-  const stop = (mr = rec) => { clearInterval(timer.current); if (mr && mr.state !== 'inactive') mr.stop(); setRec(null); };
   return (
     <section className="card my-sec">
       <h2>Voice notes</h2>
-      <p className="muted small">Hum or sing a tune so you don’t forget it. Up to one minute each.</p>
-      {!rec
-        ? <button className="btn primary" onClick={start} disabled={typeof MediaRecorder === 'undefined'}>● Record</button>
-        : <button className="btn danger my-rec" onClick={() => stop()}>■ Stop · {secs}s</button>}
+      <p className="muted small">Hum or sing a tune so you don’t forget it. Pick a loop to sing along with, if you like. <a href="#/loops">Loop library ›</a></p>
+      <AddMedia name="Voice note" label="Add a voice note" video={false} maxSeconds={300} busy={busy} onFiles={add} />
       {err && <p className="error">{err}</p>}
       <ul className="my-voice">
         {notes.map((n) => (

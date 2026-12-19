@@ -102,6 +102,7 @@ export default function Home({ ctx }) {
               <a href="#/services"><Calendar /><span>Schedule</span></a>
               <a href="#/library"><Music /><span>Song library</span></a>
               <a href="#/audio"><Audio /><span>My audio &amp; videos</span></a>
+              <a href="#/loops"><Audio /><span>Loop library</span></a>
               <a href="#/roster"><Users /><span>Roster &amp; attendance</span></a>
               <a href="#/bible"><Cross /><span>Bible</span></a>
               <a href="#/events"><Star /><span>Upcoming events</span></a>
