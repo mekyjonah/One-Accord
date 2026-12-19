@@ -5,7 +5,7 @@ import { useLocal, go, useRows } from '../lib/useData.js';
 import PartAudio from '../components/PartAudio.jsx';
 import { insert, update, remove, saveField } from '../lib/db.js';
 import { LiveInput, SingerInput } from '../components/LiveInput.jsx';
-import { useSunday, isModPart, isPastorPart, isSongPart } from '../lib/sundays.js';
+import { useSunday, isModPart, isPastorPart, isSongPart, isMediaPart, mixerOf } from '../lib/sundays.js';
 import PastorView from './Pastor.jsx';
 import ModeratorView from './Moderator.jsx';
 import { LiveNoteBar, RunningOrderMini } from '../components/LiveBits.jsx';
@@ -52,8 +52,9 @@ export default function SundayPage({ ctx: ctx0, sundayId }) {
   const modPart = allParts.find(isModPart);
   // The planned moderator of this day always gets the Moderator view here, even without the role.
   const pastorPart = allParts.find(isPastorPart);
+  const mediaPart = allParts.find(isMediaPart);
   // The planned moderator / pastor of this day always gets that view here, even without the role.
-  const extra = [['moderator', modPart], ['pastor', pastorPart]].filter(([r, p]) => !ctx0.roles.includes(r) && ctx0.me && isMine(p?.singer, ctx0.me)).map(([r]) => r);
+  const extra = [['moderator', modPart], ['pastor', pastorPart], ['media', mediaPart]].filter(([r, p]) => !ctx0.roles.includes(r) && ctx0.me && isMine(p?.singer, ctx0.me)).map(([r]) => r);
   const ctx = extra.length ? { ...ctx0, roles: [...ctx0.roles, ...extra] } : ctx0;
   const [view, setView] = useView(ctx);
 
@@ -96,6 +97,7 @@ export default function SundayPage({ ctx: ctx0, sundayId }) {
           <div className="muted" style={{ fontSize: 13, marginBottom: 4 }}>{sunday.date >= todayISO() ? 'Upcoming' : 'Past'} {isEv ? (sunday.choir_sings === false ? 'church event' : 'event') : 'service'}{sunday.subtitle ? ' · ' + sunday.subtitle : ''}</div>
           <h1>{isEv ? sunday.title || 'Event' : longLabel(sunday.date)}</h1>
           {(modPart?.singer || pastorPart?.singer) && <div className="muted" style={{ fontSize: 13, marginTop: 4 }}>{modPart?.singer && <>Moderator: <b style={{ color: 'var(--ink2)', fontWeight: 600 }}>{modPart.singer}</b></>}{modPart?.singer && pastorPart?.singer && ' · '}{pastorPart?.singer && <>Pastor: <b style={{ color: 'var(--ink2)', fontWeight: 600 }}>{pastorPart.singer}</b></>}</div>}
+          {mediaPart?.singer && <div className="muted" style={{ fontSize: 13, marginTop: 2 }}>Media: <b style={{ color: 'var(--ink2)', fontWeight: 600 }}>{mediaPart.singer}</b>{mixerOf(mediaPart) && <> · Mixer: <b style={{ color: 'var(--ink2)', fontWeight: 600 }}>{mixerOf(mediaPart)}</b></>}</div>}
         </div>
         {(showProgramme || ctx.roles.includes('moderator') || ctx.roles.includes('pastor')) && <div className="row view-row">
           <ViewTabs ctx={ctx} view={view} setView={setView} />

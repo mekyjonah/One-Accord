@@ -26,6 +26,14 @@ import Splash from './components/Splash.jsx';
 
 seedDemo(demoSeed);
 
+// Every time the app is opened it starts on Home (Bea, Dec 2026). Only the projector/stage screens keep their address.
+try {
+  if (!sessionStorage.getItem('oa-opened')) {
+    sessionStorage.setItem('oa-opened', '1');
+    if (!/^#\/(stage|prompter|present)\b/.test(window.location.hash) && window.location.hash.replace(/^#\/?/, '')) window.history.replaceState(null, '', window.location.pathname + window.location.search + '#/');
+  }
+} catch { /* private mode: nothing to remember */ }
+
 // Re-draw everything when the language changes (dates and day names follow the language).
 export default function App() {
   const { lang } = usePrefs();

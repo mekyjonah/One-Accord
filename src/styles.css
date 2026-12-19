@@ -789,3 +789,26 @@ pre.band::-webkit-scrollbar { display: none; }
 @keyframes splashUp { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
 @keyframes splashLine { to { width: 160px; } }
 @keyframes splashGlow { from { opacity: 0; transform: scale(.5); } to { opacity: .18; transform: none; } }
+
+/* ===== Top bar: a jewel band with the logo (Dec 2026) ===== */
+.brand-row { position: relative; isolation: isolate; overflow: hidden; border-radius: 18px; padding: 12px 12px; margin-bottom: 6px;
+  background: radial-gradient(120% 160% at 92% -30%, rgba(142,58,142,.95) 0%, rgba(142,58,142,0) 55%), radial-gradient(80% 140% at -10% 130%, rgba(44,93,168,.75) 0%, rgba(44,93,168,0) 55%), linear-gradient(135deg, #4A1F4F 0%, #2A1430 100%);
+  box-shadow: 0 12px 28px -16px rgba(42,20,48,.8), inset 0 0 0 1px rgba(226,184,103,.35); }
+.brand-row::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 2px; background: linear-gradient(90deg, transparent, #E2B867 30%, #F3D9A0 50%, #E2B867 70%, transparent); z-index: -1; }
+.brand-row::before { content: ""; position: absolute; inset: 0; z-index: -1; pointer-events: none; background: linear-gradient(110deg, transparent 35%, rgba(255,240,210,.18) 50%, transparent 65%); transform: translateX(-120%); }
+@media (prefers-reduced-motion: no-preference) { html:not([data-motion="off"]) .brand-row::before { animation: brandShine 7s ease-in-out 1.2s infinite; } }
+@keyframes brandShine { 0% { transform: translateX(-120%); } 35%, 100% { transform: translateX(120%); } }
+.brand-row .brand { padding: 0; color: #FFF7EA; gap: 12px; }
+.brand-row .brand img { width: 38px; height: 38px; border-radius: 11px !important; box-shadow: 0 0 0 2px rgba(226,184,103,.7), 0 0 18px rgba(226,184,103,.35); }
+.brand-row .brand > span { font-family: var(--serif); font-weight: 600; font-size: 22px; letter-spacing: .2px; line-height: 1.05; background: linear-gradient(180deg, #FFF7EA 20%, #F3D9A0 70%, #D9AE5C 100%); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.brand-row .brand-sub { font-family: Inter, system-ui, sans-serif; font-size: 10px; font-weight: 700; letter-spacing: .18em; text-transform: uppercase; color: #E2B867; -webkit-text-fill-color: #E2B867; margin-top: 3px; }
+.brand-row .undo-bar { background: rgba(255,255,255,.1); border-color: rgba(226,184,103,.35); box-shadow: none; }
+.brand-row .undo-bar button { color: #FFF7EA; }
+.brand-row .undo-bar button:disabled { color: rgba(255,247,234,.45); }
+.brand-row .undo-bar button:not(:disabled):hover { background: rgba(255,255,255,.14); color: #F3D9A0; }
+.brand-row .menu-toggle { background: rgba(255,255,255,.12); border-color: rgba(226,184,103,.5); color: #FFF7EA; }
+.brand-row .menu-toggle:hover { background: rgba(255,255,255,.2); }
+@media (max-width: 900px) {
+  .months { padding-top: 0; }
+  .brand-row { margin: 0 -12px; width: calc(100% + 24px); border-radius: 0 0 22px 22px; padding: calc(10px + env(safe-area-inset-top, 0px)) 14px 12px; }
+}

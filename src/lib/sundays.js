@@ -1,7 +1,8 @@
 import { todayISO } from './dates.js';
 export function defaultSunday(sundays) {
   if (!sundays || !sundays.length) return null;
-  const services = sundays.filter((s) => s.kind !== 'event');
+  // Services, and events where the choir sings (e.g. Crossover, First Sunday Service)
+  const services = sundays.filter((s) => s.kind !== 'event' || s.choir_sings !== false);
   const sorted = [...(services.length ? services : sundays)].sort((a, b) => a.date.localeCompare(b.date));
   return sorted.find((s) => s.date >= todayISO()) || sorted[sorted.length - 1];
 }
@@ -30,10 +31,13 @@ import { insert, select } from './db.js';
 export const partFromTemplate = (t, sundayId) => ({ sunday_id: sundayId, name: t.name, color: t.color, position: t.position, singer: '', band_key: '', notes: '', ...(t.kind ? { kind: t.kind } : null) });
 export const isModPart = (p) => p?.kind === 'moderator';
 export const isPastorPart = (p) => p?.kind === 'pastor';
+export const isMediaPart = (p) => p?.kind === 'media';
+// "Mixer: Name" kept in the notes of the Media team row
+export const mixerOf = (p) => ((p?.notes || '').replace(/<[^>]+>/g, ' ').match(/Mixer:\s*([^\n<]+?)\s*$/im) || [])[1] || '';
 // Rows with songs (choir parts). Moderator and Pastor rows are roster rows without songs.
 export const isSongPart = (p) => !p?.kind || p.kind === 'choir';
 // Which roster rows belong to which role.
-export const KIND_OF_ROLE = { choir: 'choir', moderator: 'moderator', pastor: 'pastor' };
+export const KIND_OF_ROLE = { choir: 'choir', moderator: 'moderator', pastor: 'pastor', media: 'media' };
 // Creates a service day (any weekday) with the service parts from the template.
 export async function createService(date, subtitle = '') {
   // Thanksgiving is only on the first Sunday of the month (Bea, Dec 2026).
