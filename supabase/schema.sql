@@ -884,3 +884,35 @@ drop policy if exists "read audio" on storage.objects;
 create policy "read audio" on storage.objects for select to authenticated using (bucket_id = 'audio');
 drop policy if exists "delete audio" on storage.objects;
 create policy "delete audio" on storage.objects for delete to authenticated using (bucket_id = 'audio');
+-- Song of the week (Dec 2026): members suggest, the admin and leaders approve. Also: videos allowed in the audio bucket.
+create or replace function public.is_leader() returns boolean
+language sql stable security definer set search_path = public as $$
+  select public.is_admin() or exists (
+    select 1 from public.leader_sessions ls join public.members m on m.id = ls.member_id
+    where ls.session_id = coalesce(auth.jwt() ->> 'session_id', '') and cardinality(m.permissions) > 0 and m.active)
+$$;
+create table if not exists public.song_week (
+  id uuid primary key default gen_random_uuid(),
+  week date not null,
+  song_id uuid not null references public.songs(id) on delete cascade,
+  note text not null default '',
+  status text not null default 'pending' check (status in ('pending','approved','declined','replaced')),
+  author text not null default '',
+  author_name text not null default '',
+  created_at timestamptz not null default now()
+);
+create index if not exists song_week_week on public.song_week (week);
+alter table public.song_week enable row level security;
+drop policy if exists "read song week" on public.song_week;
+create policy "read song week" on public.song_week for select to authenticated using (true);
+drop policy if exists "suggest song week" on public.song_week;
+create policy "suggest song week" on public.song_week for insert to authenticated with check (author = public.my_author() and (status = 'pending' or public.is_leader()));
+drop policy if exists "approve song week" on public.song_week;
+create policy "approve song week" on public.song_week for update to authenticated using (public.is_leader()) with check (public.is_leader());
+drop policy if exists "remove song week" on public.song_week;
+create policy "remove song week" on public.song_week for delete to authenticated using (public.is_leader() or author = public.my_author());
+grant select, insert, update, delete on public.song_week to authenticated;
+do $$ begin
+  begin alter publication supabase_realtime add table public.song_week; exception when others then null; end;
+end $$;
+update storage.buckets set file_size_limit = 52428800, allowed_mime_types = array['audio/*','video/*'] where id = 'audio';

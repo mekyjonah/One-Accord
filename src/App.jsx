@@ -22,13 +22,14 @@ import { ALL_PERMS, isStaffPerm, ALL_ROLES, rolesOf } from './lib/perms.js';
 import Teleprompter from './pages/Teleprompter.jsx';
 import { usePrefs } from './lib/prefs.js';
 import { clearHistory } from './lib/db.js';
+import Splash from './components/Splash.jsx';
 
 seedDemo(demoSeed);
 
 // Re-draw everything when the language changes (dates and day names follow the language).
 export default function App() {
   const { lang } = usePrefs();
-  return <AppInner key={lang} />;
+  return <><Splash /><AppInner key={lang} /></>;
 }
 
 function AppInner() {

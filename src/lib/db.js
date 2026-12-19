@@ -13,7 +13,7 @@ export const ADMIN_EMAIL = 'admin@newlife-choir.app';
 export const CHOIR_EMAIL = 'choir@newlife-choir.app';
 export const DEMO = !URL || !KEY;
 
-const TABLES = ['songs', 'template_parts', 'sundays', 'sunday_parts', 'sunday_songs', 'members', 'rehearsals', 'attendance', 'swap_requests', 'absences', 'settings', 'programme_items', 'programme_scripts', 'moderator_notes', 'announcements', 'live_notes', 'service_live', 'sermons', 'bible_marks', 'my_items', 'part_audio'];
+const TABLES = ['songs', 'template_parts', 'sundays', 'sunday_parts', 'sunday_songs', 'members', 'rehearsals', 'attendance', 'swap_requests', 'absences', 'settings', 'programme_items', 'programme_scripts', 'moderator_notes', 'announcements', 'live_notes', 'service_live', 'sermons', 'bible_marks', 'my_items', 'part_audio', 'song_week'];
 const listeners = new Set();
 // Changes are announced in small batches, so adding a whole year doesn't reload the lists hundreds of times.
 const pendingTables = new Set(); let emitTimer = null;
@@ -63,6 +63,7 @@ const DEFAULTS = {
   live_notes: { from_name: '' },
   sermons: { title: '', main_text: '', readings: [], outline: '' },
   bible_marks: { version: '', style: 'yellow', note: '' },
+  song_week: { note: '', status: 'pending', author: '', author_name: '' },
   part_audio: { title: '', url: '', path: '', size: 0, mime: '', author: '', author_name: '' },
   my_items: { title: '', note: '', song_key: '', link: '', song_id: null, part_id: null, song_ids: [], audio: '', status: '' },
   service_live: { timers: {} },
@@ -417,10 +418,10 @@ export async function uploadFlyer(file) {
   return await new Promise((ok) => { const r = new FileReader(); r.onload = () => ok(r.result); r.readAsDataURL(blob); });
 }
 // Audio for a song list (rehearsal takes, how a song goes). Hosted: Supabase storage bucket 'audio'.
-export const AUDIO_MAX_MB = 25;
+export const AUDIO_MAX_MB = 50;
 export async function uploadAudio(file) {
-  if (!/^audio\//.test(file.type) && !/\.(mp3|m4a|aac|wav|ogg|opus|amr|3gp|webm)$/i.test(file.name)) throw new Error('Please choose an audio file (MP3, M4A, WAV…).');
-  if (file.size > AUDIO_MAX_MB * 1024 * 1024) throw new Error(`This file is ${(file.size / 1048576).toFixed(0)} MB. The limit is ${AUDIO_MAX_MB} MB per file.`);
+  if (!/^(audio|video)\//.test(file.type) && !/\.(mp3|m4a|aac|wav|ogg|opus|amr|3gp|webm|mp4|mov)$/i.test(file.name)) throw new Error('Please choose an audio or video file (MP3, M4A, MP4…).');
+  if (file.size > AUDIO_MAX_MB * 1024 * 1024) throw new Error(`This file is ${(file.size / 1048576).toFixed(0)} MB. The limit is ${AUDIO_MAX_MB} MB per file. For longer videos, share a YouTube link in the notes instead.`);
   const ext = (file.name.match(/\.([a-z0-9]{2,5})$/i) || [, 'mp3'])[1].toLowerCase();
   const mime = file.type || 'audio/mpeg';
   if (supa) {

@@ -1,25 +1,19 @@
 import { useMemo, useState } from 'react';
-import { useRows, go } from '../lib/useData.js';
+import { useRows, useLocal, go } from '../lib/useData.js';
 import { store } from '../lib/store.js';
 import { defaultSunday } from '../lib/sundays.js';
 import { useAlerts, isMine, statusOf } from '../lib/alerts.js';
 import { dayLabel, longLabel, todayISO } from '../lib/dates.js';
 import { fold } from '../lib/sheet.js';
 import { useBibleIndex, parseRef, formatRef, defaultVersion } from '../lib/bible.js';
-import { Search, Music, Calendar, Cross, Star, Users, Screen, Away, Audio } from '../components/Icons.jsx';
+import { Search, Music, Calendar, Cross, Star, Users, Away, Audio } from '../components/Icons.jsx';
+import HomeHero from '../components/HomeHero.jsx';
+import SongOfWeek from '../components/SongOfWeek.jsx';
 
 // Home: what this person needs next, in plain words. One search box finds everything.
 const hour = new Date().getHours();
 const greeting = hour < 12 ? 'Good morning' : hour < 18 ? 'Good afternoon' : 'Good evening';
 
-// Quick start: the same four boxes for everyone, then one box for each of the person's jobs.
-const ROLE_BUTTONS = {
-  choir: { label: 'Sunday songs', sub: 'The song lists of the next service', icon: Music, view: 'choir' },
-  band: { label: 'Band sheets', sub: 'Songs with chords and keys', icon: Music, view: 'band' },
-  media: { label: 'Service plan', sub: 'The whole service in order', icon: Screen, view: 'media' },
-  moderator: { label: 'Service plan', sub: 'In order, with Start and timers', icon: Calendar, view: 'moderator' },
-  pastor: { label: 'My sermon', sub: 'Title, readings, outline', icon: Cross, view: 'pastor' },
-};
 
 export default function Home({ ctx }) {
   const { rows: sundays } = useRows('sundays');
@@ -35,7 +29,6 @@ export default function Home({ ctx }) {
   const [q, setQ] = useState('');
   const today = todayISO();
 
-  const openSunday = (view) => { if (view) store.set('choir-view', JSON.stringify(view)); if (next) go('sunday/' + next.id); };
 
   // My next turn (any role) from today on
   const myNext = useMemo(() => {
@@ -57,7 +50,9 @@ export default function Home({ ctx }) {
   if (ctx.staff && alerts?.doubles?.length) todo.push({ key: 'dbl', color: 'var(--danger)', text: `${alerts.doubles.length} ${alerts.doubles.length === 1 ? 'person is' : 'people are'} planned twice in one service`, href: '#/admin' });
 
   const results = useSearch(q, { songs, members: ctx.members, sundays, idx });
-  const roleKeys = ctx.roles.length ? ctx.roles : ['choir'];
+  const nextEvent = (sundays || []).filter((x) => x.kind === 'event' && x.date >= today).sort((a, b) => a.date.localeCompare(b.date))[0];
+  const [done, setDone] = useLocal('choir-todo-done', {});
+  const openTodo = todo.filter((t) => !done[t.key]);
   const myAway = ctx.me ? (abs || []).filter((a) => a.member_id === ctx.me.id && a.end_date >= today).sort((a, b) => a.start_date.localeCompare(b.start_date))[0] : null;
   const isSunday = next && next.date === today;
 
@@ -75,24 +70,20 @@ export default function Home({ ctx }) {
 
       {q.trim() ? <Results results={results} q={q} /> : (
         <>
-          {next && (
-            <a className="home-next" href={'#/sunday/' + next.id}>
-              <div className="eyebrow" style={{ padding: 0 }}>{isSunday ? 'Today' : 'Next service'}</div>
-              <div className="home-next-title">{longLabel(next.date)}</div>
-              <div className="muted small">{summary(nextParts)}</div>
-              {myNext && myNext.s.id === next.id && <div className="home-mine">You: {myNext.part.name}{myNext.part.band_key ? ' · Key ' + myNext.part.band_key : ''}</div>}
-              <span className="home-open">Open the service ›</span>
-            </a>
-          )}
+          <HomeHero next={next} parts={nextParts} myNext={myNext} isSunday={isSunday} />
 
-          {!!todo.length && (
-            <section>
-              <h2 className="home-h">To do</h2>
-              <div className="home-todo">
-                {todo.map((t) => <a key={t.key} href={t.href}><i style={{ background: t.color }} /><span>{t.text}</span><b>›</b></a>)}
+          <section className="todo-card">
+            <div className="todo-head"><span className="todo-eyebrow">TO DO</span><span className="todo-count">{openTodo.length ? `${openTodo.length} open` : 'All done'}</span></div>
+            {!openTodo.length && <p className="todo-done">Nothing waiting for you. Enjoy your day ✓</p>}
+            {todo.map((t) => { const isDone = !!done[t.key]; return (
+              <div key={t.key} className={'todo-item' + (isDone ? ' done' : '')}>
+                <button className="todo-check" aria-pressed={isDone} aria-label={isDone ? 'Mark as not done' : 'Mark as done'} onClick={() => setDone({ ...done, [t.key]: !isDone })} style={{ borderColor: t.color }}>{isDone ? '✓' : ''}</button>
+                <a href={t.href}><span>{t.text}</span><b>›</b></a>
               </div>
-            </section>
-          )}
+            ); })}
+          </section>
+
+          <SongOfWeek ctx={ctx} songs={songs} refDate={next?.date || today} />
 
           <section>
             <h2 className="home-h">Quick start</h2>
@@ -101,9 +92,7 @@ export default function Home({ ctx }) {
               <a className="home-role role-roster" href="#/roster/mine"><Calendar width={22} height={22} /><b>When do I serve?</b><small>{myNext ? `Next: ${dayLabel(myNext.s.date)}, ${myNext.part.name}` : 'My roster'}</small></a>
               <a className="home-role role-bible" href="#/bible"><Cross width={22} height={22} /><b>Bible</b><small>Read, search and mark verses</small></a>
               <a className="home-role role-away" href="#/roster/attend/away"><Away width={22} height={22} /><b>My absence</b><small>{myAway ? `Away ${shortRange(myAway)}` : 'Tell the choir when you’re away'}</small></a>
-              {roleKeys.filter((r) => !(r === 'media' && roleKeys.includes('moderator'))).map((r) => { const b = ROLE_BUTTONS[r]; if (!b) return null; const I = b.icon; return (
-                <button key={r} className={'home-role role-' + r} onClick={() => openSunday(b.view)}><I width={22} height={22} /><b>{b.label}</b><small>{b.sub}</small></button>
-              ); })}
+              <a className="home-role role-events" href="#/events"><Star width={22} height={22} /><b>Upcoming events</b><small>{nextEvent ? `${nextEvent.title || 'Event'} · ${dayLabel(nextEvent.date)}` : 'Nothing planned yet'}</small></a>
             </div>
           </section>
 
@@ -112,7 +101,7 @@ export default function Home({ ctx }) {
             <div className="home-links">
               <a href="#/services"><Calendar /><span>Schedule</span></a>
               <a href="#/library"><Music /><span>Song library</span></a>
-              <a href="#/audio"><Audio /><span>Audio</span></a>
+              <a href="#/audio"><Audio /><span>My audio &amp; videos</span></a>
               <a href="#/roster"><Users /><span>Roster &amp; attendance</span></a>
               <a href="#/bible"><Cross /><span>Bible</span></a>
               <a href="#/events"><Star /><span>Upcoming events</span></a>

@@ -37,7 +37,7 @@ export default function AudioPage({ ctx }) {
   };
   return (
     <>
-      <header className="topbar"><div><div className="muted" style={{ fontSize: 13, marginBottom: 4 }}>All audio from the song lists</div><h1>Audio</h1></div></header>
+      <header className="topbar"><div><div className="muted" style={{ fontSize: 13, marginBottom: 4 }}>All recordings and videos from the song lists</div><h1>My audio &amp; videos</h1></div></header>
       <div className="content audio-page" style={{ display: 'flex', flexDirection: 'column', gap: 12, maxWidth: 860 }}>
         <div className="card" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
           <div className="aud-total"><b>{audio.length}</b> {audio.length === 1 ? 'file' : 'files'} · <b>{mb(total)}</b> used of about {FREE_MB / 1024} GB free storage</div>
@@ -49,7 +49,7 @@ export default function AudioPage({ ctx }) {
           </div>
           {msg && <div className="my-msg" role="status">{msg}</div>}
         </div>
-        {!audio.length && <div className="card muted">No audio yet. Add audio under any song list of a service (Chargeup, Opening, Worship…).</div>}
+        {!audio.length && <div className="card muted">Nothing here yet. Add or record audio, or add a video, under any song list of a service (Chargeup, Opening, Worship…).</div>}
         {groups.map(({ s, items }) => (
           <section key={s?.id || 'x'} className="card aud-group">
             <div className="row" style={{ justifyContent: 'space-between' }}><b>{s ? dayLabel(s.date) + (s.kind === 'event' && s.title ? ' · ' + s.title : '') : 'Service removed'}</b>{s && <a className="small" href={'#/sunday/' + s.id}>Open the service ›</a>}</div>
@@ -57,7 +57,7 @@ export default function AudioPage({ ctx }) {
               <div key={a.id} className="aud-item">
                 {canDelete(a) ? <input type="checkbox" checked={sel.has(a.id)} onChange={() => toggle(a.id)} aria-label={'Select ' + a.title} /> : <span />}
                 <div><b>{a.title || 'Audio'}</b><div className="aud-meta">{pById[a.part_id]?.name || 'Song list'} · {a.author_name} · {mb(a.size || 0)}</div></div>
-                <audio controls preload="none" src={a.url} />
+                {/^video\//.test(a.mime) ? <video controls preload="metadata" playsInline src={a.url} /> : <audio controls preload="none" src={a.url} />}
               </div>
             ))}
           </section>
