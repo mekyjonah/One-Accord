@@ -2,6 +2,8 @@
 // words on screen (buttons, menus, help texts) using the list below. Song words, names and
 // anything inside data-no-translate are never changed.
 const WORDS = {
+  "Yes, record now": ["Oui, enregistrer", "Ja, jetzt aufnehmen"],
+  "jobs this day": ["tâches ce jour", "Aufgaben an diesem Tag"],
   "SONG OF THE WEEK": ["CHANT DE LA SEMAINE", "LIED DER WOCHE"],
   "Suggest a song": ["Proposer un chant", "Lied vorschlagen"],
   "Choose a song": ["Choisir un chant", "Lied auswählen"],

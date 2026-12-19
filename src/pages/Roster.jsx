@@ -295,6 +295,13 @@ function ByPerson({ ctx, services, partsOf, swaps }) {
 const FULL_MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 
 // Everything one person sings in the chosen year, in a box per month.
+// One entry per day; a day with two jobs (e.g. Opening songs and Moderator) shows both together, marked.
+function groupByDay(turns) {
+  const out = [];
+  turns.forEach(({ s, p }) => { const last = out[out.length - 1]; if (last && last.s.id === s.id) last.ps.push(p); else out.push({ s, ps: [p] }); });
+  return out;
+}
+
 function MyRoster({ ctx, tabs }) {
   const today = todayISO();
   const [year, setYear] = useYear();
@@ -308,7 +315,7 @@ function MyRoster({ ctx, tabs }) {
   const [detail, setDetail] = useState(null);
   const header = (
     <header className="topbar">
-      <div><div className="muted" style={{ fontSize: 13, marginBottom: 4 }}>{person ? `When ${person.id === ctx.me?.id ? 'you are' : person.name + ' is'} planned (songs or moderating)` : 'Who leads which songs'}</div><h1>Roster</h1></div>
+      <div><div className="muted" style={{ fontSize: 13, marginBottom: 4 }}>{person ? `When ${person.id === ctx.me?.id ? 'you are' : person.name + ' is'} planned (songs, moderating, preaching, media)` : 'Who serves when'}</div><h1>Roster</h1></div>
       <div className="row" style={{ gap: 6 }}>
         {tabs}
         <span className="row" style={{ gap: 6, flexWrap: 'nowrap' }}>
@@ -350,9 +357,15 @@ function MyRoster({ ctx, tabs }) {
               <div style={{ position: 'relative' }}>
               <div className="row" style={{ justifyContent: 'space-between', marginBottom: 8 }}>
                 <b style={{ display: 'flex', alignItems: 'center', gap: 8 }}><span className="pip" style={{ background: MONTH_COLORS[g.i], width: 10, height: 10 }} />{g.name}</b>
-                <span className="muted" style={{ fontSize: 13 }}>{g.t.length} {g.t.length === 1 ? 'time' : 'times'}</span>
+                <span className="muted" style={{ fontSize: 13 }}>{groupByDay(g.t).length} {groupByDay(g.t).length === 1 ? 'Sunday' : 'Sundays'}</span>
               </div>
-              {g.t.map(({ s, p }, i) => {
+              {groupByDay(g.t).map(({ s, ps }, i) => (
+                <div key={s.id} className={'my-day' + (ps.length > 1 ? ' two' : '')} style={{ borderRadius: 6, background: i % 2 ? 'var(--zebra)' : 'transparent', opacity: s.date < today ? 0.6 : 1 }}>
+                  <div className="row" style={{ justifyContent: 'space-between', padding: '6px 8px 0', fontSize: 14, flexWrap: 'nowrap' }}>
+                    <a href={'#/sunday/' + s.id} style={{ textDecoration: 'none', color: 'var(--ink)' }}>{dayLabel(s.date)}{s.kind === 'event' && <span style={{ color: 'var(--accent)' }}> · ★ {s.title}</span>}{s.subtitle && <span className="muted"> · {s.subtitle}</span>}</a>
+                    {ps.length > 1 && <span className="badge two-jobs" title="More than one job on this day">{ps.length} jobs this day</span>}
+                  </div>
+              {ps.map((p) => {
                 const mine = isMine(p.singer, ctx.me);
                 const pend = s.date >= today ? swaps.filter((w) => w.part_id === p.id) : [];
                 const canCancel = pend.some((w) => (ctx.me && fold(w.from_name) === fold(ctx.me.name)) || ctx.can('roster'));
@@ -360,9 +373,8 @@ function MyRoster({ ctx, tabs }) {
                 const showing = detail === p.id;
                 const pendTo = pend.map((w) => ctx.members.find((m) => m.id === w.to_member_id)?.name || '?');
                 return (
-                  <div key={p.id} style={{ borderRadius: 6, background: i % 2 ? 'var(--zebra)' : 'transparent', opacity: s.date < today ? 0.6 : 1 }}>
-                    <div className="row" style={{ justifyContent: 'space-between', padding: '6px 8px', fontSize: 14, flexWrap: 'nowrap', cursor: actionable ? 'pointer' : 'default' }} onClick={() => actionable && setDetail(showing ? null : p.id)} role={actionable ? 'button' : undefined} aria-expanded={actionable ? showing : undefined}>
-                      <a href={'#/sunday/' + s.id} onClick={(e) => e.stopPropagation()} style={{ textDecoration: 'none', color: 'var(--ink)' }}>{dayLabel(s.date)}{s.kind === 'event' && <span style={{ color: 'var(--accent)' }}> · ★ {s.title}</span>}{s.subtitle && <span className="muted"> · {s.subtitle}</span>}</a>
+                  <div key={p.id}>
+                    <div className="row" style={{ justifyContent: 'flex-end', padding: '2px 8px 6px', fontSize: 14, flexWrap: 'nowrap', cursor: actionable ? 'pointer' : 'default' }} onClick={() => actionable && setDetail(showing ? null : p.id)} role={actionable ? 'button' : undefined} aria-expanded={actionable ? showing : undefined}>
                       <span style={{ display: 'flex', alignItems: 'center', gap: 6, whiteSpace: 'nowrap' }}>
                         {pend.length ? <span style={{ color: 'var(--danger)', fontWeight: 600 }}>{short(p.name)} → {pendTo.join(', ')} <span style={{ fontSize: 12, fontWeight: 500 }}>(pending)</span></span> : <span className="roster-part" style={{ color: p.color, fontWeight: 600 }}>{short(p.name)}</span>}
                         {actionable && (showing ? <Up width={14} /> : <Down width={14} />)}
@@ -387,6 +399,8 @@ function MyRoster({ ctx, tabs }) {
                   </div>
                 );
               })}
+                </div>
+              ))}
               </div>
             </section>
           ))}

@@ -33,7 +33,7 @@ export default function Shell({ ctx, route, children }) {
     <div className="shell">
       <nav className={'months' + (menuOpen ? ' open' : '')} aria-label="Main menu">
         <div className="brand-row">
-          <a className="brand" href="#/"><img src="./icon.svg" alt="" width={30} height={30} style={{ borderRadius: 8 }} /><span>One Accord{choirName && <small className="brand-sub">{choirName}</small>}</span></a>
+          <a className="brand" href="#/"><img src="./icon.svg" alt="" width={30} height={30} style={{ borderRadius: 8 }} /><span><span className="brand-title">One Accord</span>{choirName && <small className="brand-sub">{choirName}</small>}</span></a>
           {phone && <UndoBar />}
           <button className="btn small menu-toggle" aria-expanded={menuOpen} onClick={() => setMenuOpen(!menuOpen)}>{menuOpen ? 'Close' : 'Menu'}</button>
         </div>

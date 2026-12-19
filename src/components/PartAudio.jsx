@@ -25,6 +25,7 @@ export default function PartAudio({ ctx, part, rows }) {
   };
   // Record with the microphone (up to 15 minutes), then upload like a chosen file.
   const [rec, setRec] = useState(null); // { mr, stream, t0 }
+  const [ask, setAsk] = useState(false); // first tap asks, so nobody records by mistake
   const [secs, setSecs] = useState(0);
   const chunks = useRef([]);
   useEffect(() => { if (!rec) return; const t = setInterval(() => { const s = Math.round((Date.now() - rec.t0) / 1000); setSecs(s); if (s >= 900) rec.mr.stop(); }, 500); return () => clearInterval(t); }, [rec]);
@@ -74,9 +75,18 @@ export default function PartAudio({ ctx, part, rows }) {
           ? <button className="btn small rec-on" onClick={() => rec.mr.stop()}><span className="rec-dot" />Stop recording · {mmss(secs)}</button>
           : <>
             <button className="btn small add-audio" disabled={busy} onClick={() => fileRef.current?.click()}><Plus width={16} />{busy ? 'Uploading…' : 'Add audio or video'}</button>
-            <button className="btn small" disabled={busy || typeof MediaRecorder === 'undefined'} onClick={startRec}><span className="rec-dot" />Record</button>
+            {!ask && <button className="btn small" disabled={busy || typeof MediaRecorder === 'undefined'} onClick={() => setAsk(true)}><span className="rec-dot" />Record</button>}
           </>}
       </div>
+      {ask && !rec && (
+        <div className="rec-ask" role="alertdialog" aria-label="Start recording?">
+          <span>Start recording for <b>{part.name}</b>? The microphone will record until you press Stop.</span>
+          <span className="row" style={{ gap: 6 }}>
+            <button className="btn small rec-on" onClick={() => { setAsk(false); startRec(); }}><span className="rec-dot" />Yes, record now</button>
+            <button className="btn small ghost" onClick={() => setAsk(false)}>Cancel</button>
+          </span>
+        </div>
+      )}
       {err && <div className="small" style={{ color: 'var(--danger)' }} role="alert">{err}</div>}
     </div>
   );

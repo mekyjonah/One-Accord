@@ -25,6 +25,8 @@ import { clearHistory } from './lib/db.js';
 import Splash from './components/Splash.jsx';
 
 seedDemo(demoSeed);
+// Look of the top bar: 'crest' (centred logo on ivory), 'ivory' (logo left on ivory) or 'night' (dark jewel band)
+document.documentElement.dataset.topbar = 'crest';
 
 // Every time the app is opened it starts on Home (Bea, Dec 2026). Only the projector/stage screens keep their address.
 try {
