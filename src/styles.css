@@ -790,53 +790,8 @@ pre.band::-webkit-scrollbar { display: none; }
 @keyframes splashLine { to { width: 160px; } }
 @keyframes splashGlow { from { opacity: 0; transform: scale(.5); } to { opacity: .18; transform: none; } }
 
-/* ===== Top bar: a jewel band with the logo (Dec 2026) ===== */
-html[data-topbar="night"] .brand-row { position: relative; isolation: isolate; overflow: hidden; border-radius: 18px; padding: 12px 12px; margin-bottom: 6px;
-  background: radial-gradient(120% 160% at 92% -30%, rgba(142,58,142,.95) 0%, rgba(142,58,142,0) 55%), radial-gradient(80% 140% at -10% 130%, rgba(44,93,168,.75) 0%, rgba(44,93,168,0) 55%), linear-gradient(135deg, #4A1F4F 0%, #2A1430 100%);
-  box-shadow: 0 12px 28px -16px rgba(42,20,48,.8), inset 0 0 0 1px rgba(226,184,103,.35); }
-html[data-topbar="night"] .brand-row::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 2px; background: linear-gradient(90deg, transparent, #E2B867 30%, #F3D9A0 50%, #E2B867 70%, transparent); z-index: -1; }
-html[data-topbar="night"] .brand-row::before { content: ""; position: absolute; inset: 0; z-index: -1; pointer-events: none; background: linear-gradient(110deg, transparent 35%, rgba(255,240,210,.18) 50%, transparent 65%); transform: translateX(-120%); }
-@media (prefers-reduced-motion: no-preference) { html:not([data-motion="off"]) .brand-row::before { animation: brandShine 7s ease-in-out 1.2s infinite; } }
-@keyframes brandShine { 0% { transform: translateX(-120%); } 35%, 100% { transform: translateX(120%); } }
-html[data-topbar="night"] .brand-row .brand { padding: 0; color: #FFF7EA; gap: 12px; }
-html[data-topbar="night"] .brand-row .brand img { width: 38px; height: 38px; border-radius: 11px !important; box-shadow: 0 0 0 2px rgba(226,184,103,.7), 0 0 18px rgba(226,184,103,.35); }
-html[data-topbar="night"] .brand-row .brand > span { font-family: var(--serif); font-weight: 600; font-size: 22px; letter-spacing: .2px; line-height: 1.05; background: linear-gradient(180deg, #FFF7EA 20%, #F3D9A0 70%, #D9AE5C 100%); -webkit-background-clip: text; background-clip: text; color: transparent; }
-html[data-topbar="night"] .brand-row .brand-sub { font-family: Inter, system-ui, sans-serif; font-size: 10px; font-weight: 700; letter-spacing: .18em; text-transform: uppercase; color: #E2B867; -webkit-text-fill-color: #E2B867; margin-top: 3px; }
-html[data-topbar="night"] .brand-row .undo-bar { background: rgba(255,255,255,.1); border-color: rgba(226,184,103,.35); box-shadow: none; }
-html[data-topbar="night"] .brand-row .undo-bar button { color: #FFF7EA; }
-html[data-topbar="night"] .brand-row .undo-bar button:disabled { color: rgba(255,247,234,.45); }
-html[data-topbar="night"] .brand-row .undo-bar button:not(:disabled):hover { background: rgba(255,255,255,.14); color: #F3D9A0; }
-html[data-topbar="night"] .brand-row .menu-toggle { background: rgba(255,255,255,.12); border-color: rgba(226,184,103,.5); color: #FFF7EA; }
-html[data-topbar="night"] .brand-row .menu-toggle:hover { background: rgba(255,255,255,.2); }
-@media (max-width: 900px) {
-  html[data-topbar="night"] .months { padding-top: 0; }
-  html[data-topbar="night"] .brand-row { margin: 0 -12px; width: calc(100% + 24px); border-radius: 0 0 22px 22px; padding: calc(10px + env(safe-area-inset-top, 0px)) 14px 12px; }
-}
 .my-day.two { box-shadow: inset 3px 0 0 var(--warn-ink, #A86A00); }
 .badge.two-jobs { background: var(--warn-soft, #FFF1D6); color: var(--warn-ink, #8A5A00); font-weight: 700; }
-
-/* Top bar, "crest" (default): ivory paper, logo and name centred like a hymnal title page, gold double rule */
-html[data-topbar="crest"] .brand-row, html[data-topbar="ivory"] .brand-row { position: relative; }
-html[data-topbar="crest"] .brand-row::after, html[data-topbar="ivory"] .brand-row::after { content: ""; position: absolute; left: 8%; right: 8%; bottom: -1px; height: 4px; border-top: 1px solid var(--gold); border-bottom: 1px solid var(--gold); opacity: .7; }
-html[data-topbar="crest"] .brand .brand-title, html[data-topbar="ivory"] .brand .brand-title { font-family: var(--serif); font-weight: 600; color: var(--accent-ink, var(--accent)); letter-spacing: .3px; }
-html[data-topbar="crest"] .brand-sub, html[data-topbar="ivory"] .brand-sub { color: var(--gold-ink); font-size: 10px; font-weight: 700; letter-spacing: .2em; text-transform: uppercase; }
-html[data-topbar="crest"] .brand img, html[data-topbar="ivory"] .brand img { box-shadow: 0 0 0 1.5px var(--gold), 0 4px 10px -4px rgba(90,42,90,.5); }
-@media (max-width: 900px) {
-  html[data-topbar="crest"] .brand-row { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; padding: 10px 0 14px; }
-  html[data-topbar="crest"] .brand-row .undo-bar { grid-column: 1; grid-row: 1; justify-self: start; }
-  html[data-topbar="crest"] .brand-row .brand { grid-column: 2; grid-row: 1; flex-direction: column; gap: 4px; padding: 0; margin: 0 !important; text-align: center; }
-  html[data-topbar="crest"] .brand-row .brand > span { align-items: center; font-size: 21px; }
-  html[data-topbar="crest"] .brand-row .menu-toggle { grid-column: 3; grid-row: 1; justify-self: end; }
-  html[data-topbar="crest"] .brand-row .brand img { width: 34px; height: 34px; }
-  html[data-topbar="ivory"] .brand-row { padding: 8px 0 14px; }
-  html[data-topbar="ivory"] .brand-row .brand > span { font-size: 22px; }
-}
-@media (min-width: 901px) {
-  html[data-topbar="crest"] .brand-row .brand { flex-direction: column; align-items: center; width: 100%; padding: 4px 0 18px; text-align: center; }
-  html[data-topbar="crest"] .brand-row .brand > span { align-items: center; font-size: 22px; }
-  html[data-topbar="crest"] .brand-row .brand img { width: 44px; height: 44px; }
-  html[data-topbar="crest"] .brand-row::after, html[data-topbar="ivory"] .brand-row::after { bottom: 8px; }
-}
 
 /* "Add audio or video": a sheet like the phone's photo picker */
 .add-media { position: relative; }
@@ -873,3 +828,78 @@ html[data-topbar="crest"] .brand img, html[data-topbar="ivory"] .brand img { box
 .loop-card small { color: var(--muted); }
 .loop-card.on { border-color: var(--gold); box-shadow: 0 0 0 2px var(--gold) inset; }
 .loops-page .rec-big { margin-top: 12px; width: 100%; }
+
+/* ===== Top bar (phone): three looks, chosen by html[data-topbar] ===== */
+.brand-orn, .mt-label { display: none; }
+.brand-medal { display: inline-grid; place-items: center; flex: none; }
+.menu-toggle .mt-ic { display: inline-flex; }
+@media (max-width: 900px) {
+  html[data-topbar] .months { padding-top: 0; }
+  html[data-topbar] .brand-row { position: relative; isolation: isolate; display: grid; grid-template-columns: 1fr auto 1fr; align-items: center;
+    margin: 0 -12px 14px; width: calc(100% + 24px); padding: calc(12px + env(safe-area-inset-top, 0px)) 14px 18px; border-radius: 0 0 26px 26px; }
+  html[data-topbar] .brand-row .undo-bar { grid-column: 1; grid-row: 1; justify-self: start; gap: 6px; padding: 0; background: none; border: 0; box-shadow: none; }
+  html[data-topbar] .brand-row .undo-bar button { width: 36px; height: 36px; border-radius: 50%; font-size: 17px; }
+  html[data-topbar] .brand-row .brand { grid-column: 2; grid-row: 1; flex-direction: column; gap: 6px; padding: 0; margin: 0 !important; text-align: center; }
+  html[data-topbar] .brand-row .brand > span { align-items: center; }
+  html[data-topbar] .brand-row .brand img { width: 30px; height: 30px; border-radius: 9px !important; }
+  html[data-topbar] .brand-medal { width: 46px; height: 46px; border-radius: 50%; }
+  html[data-topbar] .brand-row .brand-title { font-family: var(--serif); font-weight: 600; font-size: 17px; letter-spacing: .26em; text-transform: uppercase; padding-left: .26em; line-height: 1.1; }
+  html[data-topbar] .brand-row .brand-sub { display: block !important; font-family: var(--serif); font-style: italic; font-weight: 400; font-size: 13px; letter-spacing: .02em; text-transform: none; margin-top: 2px; }
+  html[data-topbar] .brand-row .menu-toggle { grid-column: 3; grid-row: 1; justify-self: end; flex-direction: column; align-items: center; gap: 3px; padding: 0; border: 0; background: none; box-shadow: none; min-height: 0; }
+  html[data-topbar] .menu-toggle .mt-ic { width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; }
+  html[data-topbar] .mt-label { display: block; font-size: 9px; font-weight: 700; letter-spacing: .18em; text-transform: uppercase; }
+  html[data-topbar] .brand-orn { display: block; position: absolute; left: 50%; bottom: -7px; width: 13px; height: 13px; transform: translateX(-50%) rotate(45deg); z-index: 2; pointer-events: none; }
+  html[data-topbar] .months.open .brand-row { border-radius: 0; }
+
+  /* A · Velvet: deep plum velvet, gold-foil lettering, medallion logo */
+  html[data-topbar="velvet"] .brand-row { color: #F7EBD3;
+    background:
+      radial-gradient(circle at 50% 120%, rgba(226,184,103,.22), transparent 55%),
+      radial-gradient(14px 14px at 25% 30%, rgba(226,184,103,.08) 40%, transparent 42%) 0 0 / 28px 28px,
+      radial-gradient(14px 14px at 75% 80%, rgba(226,184,103,.06) 40%, transparent 42%) 0 0 / 28px 28px,
+      linear-gradient(165deg, #3A1640 0%, #2A0F30 45%, #1C0A21 100%);
+    box-shadow: 0 16px 30px -18px rgba(28,10,33,.9), inset 0 -1px 0 rgba(226,184,103,.9), inset 0 -5px 0 #24102A, inset 0 -6px 0 rgba(226,184,103,.45); }
+  html[data-topbar="velvet"] .brand-medal { background: radial-gradient(circle at 35% 30%, #5B2560, #2A0F30 70%); box-shadow: 0 0 0 1.5px #E2B867, 0 0 0 4px rgba(226,184,103,.18), 0 0 22px rgba(226,184,103,.35); }
+  html[data-topbar="velvet"] .brand-title { background: linear-gradient(180deg, #FFF3D6 0%, #F1CF86 45%, #C9973F 60%, #F6DE9E 100%); -webkit-background-clip: text; background-clip: text; color: transparent; }
+  html[data-topbar="velvet"] .brand-sub { color: #D9C2A0; -webkit-text-fill-color: #D9C2A0; }
+  html[data-topbar="velvet"] .undo-bar button { background: rgba(255,255,255,.07); color: #F1CF86; box-shadow: inset 0 0 0 1px rgba(226,184,103,.45); }
+  html[data-topbar="velvet"] .undo-bar button:disabled { color: rgba(241,207,134,.35); box-shadow: inset 0 0 0 1px rgba(226,184,103,.2); }
+  html[data-topbar="velvet"] .mt-ic { background: linear-gradient(160deg, #F6DE9E, #C9973F); color: #2A0F30; box-shadow: 0 4px 12px -4px rgba(0,0,0,.6); }
+  html[data-topbar="velvet"] .mt-label { color: #E2B867; }
+  html[data-topbar="velvet"] .brand-orn { background: linear-gradient(135deg, #FFF3D6, #C9973F); box-shadow: 0 0 0 3px #1C0A21; }
+
+  /* B · Gilded ivory: thick cream paper, embossed foil lettering, gold frame */
+  html[data-topbar="foil"] .brand-row { color: var(--accent-ink, #3D1A42);
+    background:
+      repeating-linear-gradient(0deg, rgba(120,90,40,.025) 0 1px, transparent 1px 3px),
+      repeating-linear-gradient(90deg, rgba(120,90,40,.02) 0 1px, transparent 1px 4px),
+      linear-gradient(180deg, #FFFCF4, #F6EBD3);
+    box-shadow: 0 14px 26px -20px rgba(90,60,20,.7), inset 0 -1px 0 #C9A75F, inset 0 -4px 0 #FBF4E4, inset 0 -5px 0 rgba(201,167,95,.7); }
+  html[data-topbar="foil"] .brand-medal { background: #FFFDF7; box-shadow: 0 0 0 1px #C9A75F, 0 0 0 4px #FBF4E4, 0 0 0 5px rgba(201,167,95,.6), 0 6px 14px -6px rgba(90,60,20,.6); }
+  html[data-topbar="foil"] .brand-title { background: linear-gradient(180deg, #A47A2C 0%, #E3C07A 40%, #8C6420 55%, #C9A75F 100%); -webkit-background-clip: text; background-clip: text; color: transparent; filter: drop-shadow(0 1px 0 rgba(255,255,255,.9)); font-weight: 700 !important; }
+  html[data-topbar="foil"] .brand-sub { color: #6E3A72; -webkit-text-fill-color: #6E3A72; }
+  html[data-topbar="foil"] .undo-bar button { background: #FFFDF7; color: #6E3A72; box-shadow: inset 0 0 0 1px rgba(201,167,95,.8), 0 2px 6px -3px rgba(90,60,20,.5); }
+  html[data-topbar="foil"] .undo-bar button:disabled { color: rgba(110,58,114,.35); }
+  html[data-topbar="foil"] .mt-ic { background: #4A1D4F; color: #F1CF86; box-shadow: 0 0 0 1.5px #C9A75F, 0 4px 10px -4px rgba(74,29,79,.7); }
+  html[data-topbar="foil"] .mt-label { color: #8C6420; }
+  html[data-topbar="foil"] .brand-orn { background: linear-gradient(135deg, #E3C07A, #8C6420); box-shadow: 0 0 0 3px #F6EBD3; }
+
+  /* C · Cathedral: night sky with an arched window and a stained-glass ribbon */
+  html[data-topbar="cathedral"] .brand-row { color: #FFF7EA; padding-bottom: 22px;
+    background: radial-gradient(90% 120% at 50% -20%, #3B2A6B 0%, transparent 60%), linear-gradient(180deg, #1B1630, #120E22); box-shadow: 0 16px 30px -18px rgba(18,14,34,.9); }
+  html[data-topbar="cathedral"] .brand-row::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 7px; border-radius: 0 0 26px 26px; z-index: -1;
+    background: linear-gradient(90deg, #7A2E7A 0 14%, #E2B867 14% 15%, #2C5DA8 15% 29%, #E2B867 29% 30%, #1F8A6B 30% 44%, #E2B867 44% 45%, #B8364A 45% 55%, #E2B867 55% 56%, #1F8A6B 56% 70%, #E2B867 70% 71%, #2C5DA8 71% 85%, #E2B867 85% 86%, #7A2E7A 86%); }
+  html[data-topbar="cathedral"] .months.open .brand-row::after { border-radius: 0; }
+  html[data-topbar="cathedral"] .brand-medal { width: 44px; height: 52px; border-radius: 22px 22px 8px 8px; background: conic-gradient(from 200deg, #7A2E7A, #2C5DA8, #1F8A6B, #E2B867, #B8364A, #7A2E7A); box-shadow: 0 0 0 1.5px #E2B867, 0 0 24px rgba(122,46,122,.6); }
+  html[data-topbar="cathedral"] .brand-medal img { box-shadow: 0 0 0 2px #120E22; }
+  html[data-topbar="cathedral"] .brand-title { color: #FFF7EA; text-shadow: 0 0 18px rgba(226,184,103,.35); }
+  html[data-topbar="cathedral"] .brand-sub { color: #E2B867; -webkit-text-fill-color: #E2B867; }
+  html[data-topbar="cathedral"] .undo-bar button { background: rgba(255,255,255,.08); color: #FFF7EA; box-shadow: inset 0 0 0 1px rgba(255,255,255,.18); }
+  html[data-topbar="cathedral"] .undo-bar button:disabled { color: rgba(255,247,234,.35); }
+  html[data-topbar="cathedral"] .mt-ic { background: rgba(255,255,255,.1); color: #E2B867; box-shadow: inset 0 0 0 1.5px #E2B867; }
+  html[data-topbar="cathedral"] .mt-label { color: #E2B867; }
+}
+@media (min-width: 901px) {
+  html[data-topbar] .brand-row .brand-title { font-family: var(--serif); letter-spacing: .14em; text-transform: uppercase; font-size: 16px; }
+  html[data-topbar] .brand-row .brand img { box-shadow: 0 0 0 1.5px var(--gold); }
+}
