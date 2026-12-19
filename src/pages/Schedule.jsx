@@ -21,7 +21,8 @@ export default function Schedule({ ctx, tabs }) {
   const [tab, setTab] = useState('up');
   const [year] = useYear();
   const past = tab === 'past';
-  const [cal, setCal] = useState(null);
+  // #/roster/attend/away (Home › My absence) opens the calendar straight away.
+  const [cal, setCal] = useState(() => (/\/away$/.test(window.location.hash) ? todayISO().slice(0, 7) : null));
   const [open, setOpen] = useState(null);
   const [warn, setWarn] = useState(null);
   if (!rehearsals || !sundays || !att || !parts || !abs) return <div className="content muted">Loading…</div>;

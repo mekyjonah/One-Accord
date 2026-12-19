@@ -849,3 +849,38 @@ alter table public.my_items enable row level security;
 drop policy if exists "own items" on public.my_items;
 create policy "own items" on public.my_items for all to authenticated using (author = public.my_author()) with check (author = public.my_author());
 grant select, insert, update, delete on public.my_items to authenticated;
+-- Audio on song lists (Dec 2026): files under each part of a service, plus one page that lists them all.
+create table if not exists public.part_audio (
+  id uuid primary key default gen_random_uuid(),
+  part_id uuid not null references public.sunday_parts(id) on delete cascade,
+  sunday_id uuid not null references public.sundays(id) on delete cascade,
+  title text not null default '',
+  url text not null default '',
+  path text not null default '',
+  size bigint not null default 0,
+  mime text not null default '',
+  author text not null default '',
+  author_name text not null default '',
+  created_at timestamptz not null default now()
+);
+create index if not exists part_audio_sunday on public.part_audio (sunday_id);
+alter table public.part_audio enable row level security;
+drop policy if exists "read audio rows" on public.part_audio;
+create policy "read audio rows" on public.part_audio for select to authenticated using (true);
+drop policy if exists "add audio rows" on public.part_audio;
+create policy "add audio rows" on public.part_audio for insert to authenticated with check (author = public.my_author());
+drop policy if exists "delete audio rows" on public.part_audio;
+create policy "delete audio rows" on public.part_audio for delete to authenticated using (author = public.my_author() or public.is_admin() or public.has_perm('services'));
+grant select, insert, delete on public.part_audio to authenticated;
+do $$ begin
+  begin alter publication supabase_realtime add table public.part_audio; exception when others then null; end;
+end $$;
+insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+values ('audio', 'audio', true, 26214400, array['audio/*'])
+on conflict (id) do update set public = true, file_size_limit = excluded.file_size_limit, allowed_mime_types = excluded.allowed_mime_types;
+drop policy if exists "upload audio" on storage.objects;
+create policy "upload audio" on storage.objects for insert to authenticated with check (bucket_id = 'audio');
+drop policy if exists "read audio" on storage.objects;
+create policy "read audio" on storage.objects for select to authenticated using (bucket_id = 'audio');
+drop policy if exists "delete audio" on storage.objects;
+create policy "delete audio" on storage.objects for delete to authenticated using (bucket_id = 'audio');

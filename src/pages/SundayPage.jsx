@@ -1,7 +1,8 @@
 import { singers } from '../lib/alerts.js';
 import { useState } from 'react';
 import SongSheet from '../components/SongSheet.jsx';
-import { useLocal, go } from '../lib/useData.js';
+import { useLocal, go, useRows } from '../lib/useData.js';
+import PartAudio from '../components/PartAudio.jsx';
 import { insert, update, remove, saveField } from '../lib/db.js';
 import { LiveInput, SingerInput } from '../components/LiveInput.jsx';
 import { useSunday, isModPart, isPastorPart, isSongPart } from '../lib/sundays.js';
@@ -45,6 +46,8 @@ export function useView(ctx) {
 export default function SundayPage({ ctx: ctx0, sundayId }) {
   const [openPart, setOpenPart] = useState(null);
   const { sunday, parts: allParts, byPart, songs, songById, order, loading, sundays } = useSunday(sundayId);
+  const { rows: audio } = useRows('part_audio', { sunday_id: sunday?.id || '__none__' });
+  const audioOf = (pid) => (audio || []).filter((a) => a.part_id === pid).sort((a, b) => a.created_at.localeCompare(b.created_at));
   const parts = allParts.filter(isSongPart); // Moderator and Pastor rows have no songs
   const modPart = allParts.find(isModPart);
   // The planned moderator of this day always gets the Moderator view here, even without the role.
@@ -136,6 +139,7 @@ export default function SundayPage({ ctx: ctx0, sundayId }) {
                   {open && <>
                   {p.notes && <div className="band-notes"><RichView html={p.notes} /></div>}
                   {!list.length && <div className="empty">No songs yet.</div>}
+                  <PartAudio ctx={ctx} part={p} rows={audioOf(p.id)} />
                   {list.map((e, i) => {
                     const s = songById[e.song_id];
                     if (!s) return null;
@@ -205,6 +209,7 @@ export default function SundayPage({ ctx: ctx0, sundayId }) {
                 </ol>
                 {!list.length && <div className="empty">No songs yet.</div>}
                 {view === 'choir' && <SongPicker songs={songs} onPick={(s) => addSong(p, s)} onCreate={(t) => createAndAdd(p, t)} />}
+                <PartAudio ctx={ctx} part={p} rows={audioOf(p.id)} />
               </section>
             );
           })}

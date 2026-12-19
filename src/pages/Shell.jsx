@@ -3,7 +3,7 @@ import { useRows, go, useCanGoBack, goBack, useYear, setDefaultYear, useChoirNam
 import { monthKey, monthName, dayLabel, MONTH_COLORS, todayISO } from '../lib/dates.js';
 import { defaultSunday } from '../lib/sundays.js';
 import UndoBar from '../components/UndoBar.jsx';
-import { Cross, Book, Gear, Out, Users, Back, Star, Calendar, Up, Down, Home, More } from '../components/Icons.jsx';
+import { Cross, Book, Gear, Out, Users, Back, Star, Calendar, Up, Down, Home, More, Audio } from '../components/Icons.jsx';
 
 export default function Shell({ ctx, route, children }) {
   const { rows: sundays } = useRows('sundays');
@@ -51,7 +51,8 @@ export default function Shell({ ctx, route, children }) {
           <a className={'nav area-home' + (section === '' ? ' on' : '')} href="#/"><Home />Home</a>
           <a className={'nav area-sched' + (section === 'services' ? ' on' : '')} href="#/services"><Calendar />Schedule</a>
           <a className={'nav area-roster' + (section === 'roster' || section === 'schedule' ? ' on' : '')} href="#/roster"><Calendar />Roster &amp; attendance</a>
-          <a className={'nav area-songs' + (section === 'mysongs' ? ' on' : '')} href="#/mysongs"><Star />My songs</a>
+          <a className={'nav area-songs' + (section === 'mysongs' ? ' on' : '')} href="#/mysongs"><Star />My notes</a>
+          <a className={'nav area-songs' + (section === 'audio' ? ' on' : '')} href="#/audio"><Audio />Audio</a>
           <a className={'nav area-songs' + (section === 'library' ? ' on' : '')} href="#/library"><Book />Song library</a>
           <a className={'nav area-bible' + (section === 'bible' ? ' on' : '')} href="#/bible"><Cross />Bible</a>
           <a className={'nav area-events' + (section === 'events' ? ' on' : '')} href="#/events"><Star />Upcoming events</a>

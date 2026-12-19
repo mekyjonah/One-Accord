@@ -8,7 +8,7 @@ import SongSheet from '../components/SongSheet.jsx';
 import SongPicker from '../components/SongPicker.jsx';
 import { Star, X, Up, Down, Plus } from '../components/Icons.jsx';
 
-// My songs: a private space for each person. Only they can see what is here.
+// My notes: a private space for each person. Only they can see what is here.
 export default function MySongs({ ctx }) {
   const me = authorKey(ctx);
   const { rows: items } = useRows('my_items', { author: me || '__none__' });
@@ -19,7 +19,7 @@ export default function MySongs({ ctx }) {
   return (
     <>
       <header className="topbar">
-        <div><div className="muted" style={{ fontSize: 13, marginBottom: 4 }}>Only you can see this page</div><h1>My songs</h1></div>
+        <div><div className="muted" style={{ fontSize: 13, marginBottom: 4 }}>Only you can see this page</div><h1>My notes</h1></div>
       </header>
       <div className="content mysongs">
         <NextTurn ctx={ctx} songById={songById} plan={of('plan')[0]} me={me} songs={songs || []} />
@@ -108,6 +108,8 @@ function Ideas({ ctx, me, ideas }) {
   const [f, setF] = useState(empty);
   const [editing, setEditing] = useState(null);
   const [msg, setMsg] = useState('');
+  const [openId, setOpenId] = useState(null);
+  const opened = ideas.find((x) => x.id === openId);
   const save = async (e) => {
     e.preventDefault();
     if (!f.title.trim()) return;
@@ -131,15 +133,28 @@ function Ideas({ ctx, me, ideas }) {
           <input className="input" placeholder="Key" value={f.song_key} onChange={(e) => setF({ ...f, song_key: e.target.value })} aria-label="Key" style={{ maxWidth: 100 }} />
           <input className="input" placeholder="Link (YouTube…)" value={f.link} onChange={(e) => setF({ ...f, link: e.target.value })} aria-label="Link" inputMode="url" />
         </div>
-        <textarea className="textarea" style={{ minHeight: 80 }} placeholder="Notes: words, who sings it, why you like it…" value={f.note} onChange={(e) => setF({ ...f, note: e.target.value })} aria-label="Notes" />
+        <textarea className="textarea" style={{ minHeight: 120 }} placeholder="Paste the whole song words here, or notes: who sings it, why you like it…" value={f.note} onChange={(e) => setF({ ...f, note: e.target.value })} aria-label="Notes" />
         <div className="row"><button className="btn primary" disabled={!f.title.trim()}><Plus width={16} />{editing ? 'Save changes' : 'Save idea'}</button>{editing && <button type="button" className="btn ghost" onClick={() => { setEditing(null); setF(empty); }}>Cancel</button>}</div>
       </form>
       {msg && <p className="my-msg" role="status">{msg}</p>}
+      {opened && (
+        <div className="my-idea-full" role="dialog" aria-modal="true" aria-label={opened.title}>
+          <div className="my-idea-bar">
+            <button className="btn small" onClick={() => setOpenId(null)}>‹ Back to My notes</button>
+            <button className="btn small" onClick={() => { setOpenId(null); setEditing(opened.id); setF({ title: opened.title, note: opened.note, song_key: opened.song_key, link: opened.link }); window.scrollTo({ top: 0 }); }}>Edit</button>
+          </div>
+          <div className="my-idea-page">
+            <h1>{opened.title}</h1>
+            <div className="row" style={{ gap: 6 }}>{opened.song_key && <span className="badge">Key {opened.song_key}</span>}{opened.link && <a href={link(opened.link)} target="_blank" rel="noopener noreferrer">Open link ›</a>}</div>
+            {opened.note ? <div className="my-lyrics">{opened.note}</div> : <p className="muted">No words yet. Tap Edit to paste the lyrics.</p>}
+          </div>
+        </div>
+      )}
       <ul className="my-ideas">
         {ideas.map((x) => (
           <li key={x.id}>
-            <div className="my-idea-head"><b>{x.title}</b>{x.song_key && <span className="badge">Key {x.song_key}</span>}{x.status === 'suggested' && <span className="badge" style={{ background: 'var(--ok-soft)', color: 'var(--ok-ink)' }}>Sent to library</span>}</div>
-            {x.note && <div className="my-note">{x.note}</div>}
+            <div className="my-idea-head"><button className="my-idea-title" onClick={() => setOpenId(x.id)}>{x.title} <span aria-hidden="true">›</span></button>{x.song_key && <span className="badge">Key {x.song_key}</span>}{x.status === 'suggested' && <span className="badge" style={{ background: 'var(--ok-soft)', color: 'var(--ok-ink)' }}>Sent to library</span>}</div>
+            {x.note && <div className="my-note my-note-short">{x.note}</div>}
             {x.link && <a href={link(x.link)} target="_blank" rel="noopener noreferrer" className="small">Open link ›</a>}
             <div className="row" style={{ gap: 6, marginTop: 6 }}>
               <button className="btn small" onClick={() => { setEditing(x.id); setF({ title: x.title, note: x.note, song_key: x.song_key, link: x.link }); window.scrollTo({ top: 0 }); }}>Edit</button>
@@ -229,7 +244,7 @@ export function FavStar({ ctx, songId }) {
   if (!me) return null;
   const f = (rows || []).find((x) => x.song_id === songId);
   return (
-    <button className={'btn icon-btn fav-star' + (f ? ' on' : '')} aria-pressed={!!f} aria-label={f ? 'Remove from my favourites' : 'Add to my favourites'} title={f ? 'In My songs' : 'Add to My songs'}
+    <button className={'btn icon-btn fav-star' + (f ? ' on' : '')} aria-pressed={!!f} aria-label={f ? 'Remove from my favourites' : 'Add to my favourites'} title={f ? 'In My notes' : 'Add to My notes'}
       onClick={() => (f ? remove('my_items', f.id) : insert('my_items', { author: me, kind: 'fav', song_id: songId }))}>
       <Star width={20} height={20} />
     </button>

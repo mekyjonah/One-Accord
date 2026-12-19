@@ -6,14 +6,15 @@ import { useAlerts, isMine, statusOf } from '../lib/alerts.js';
 import { dayLabel, longLabel, todayISO } from '../lib/dates.js';
 import { fold } from '../lib/sheet.js';
 import { useBibleIndex, parseRef, formatRef, defaultVersion } from '../lib/bible.js';
-import { Search, Music, Calendar, Cross, Star, Users, Screen } from '../components/Icons.jsx';
+import { Search, Music, Calendar, Cross, Star, Users, Screen, Away, Audio } from '../components/Icons.jsx';
 
 // Home: what this person needs next, in plain words. One search box finds everything.
 const hour = new Date().getHours();
 const greeting = hour < 12 ? 'Good morning' : hour < 18 ? 'Good afternoon' : 'Good evening';
 
+// Quick start: the same four boxes for everyone, then one box for each of the person's jobs.
 const ROLE_BUTTONS = {
-  choir: { label: 'My songs', sub: 'Ideas, favourites, my next turn', icon: Music, href: '#/mysongs' },
+  choir: { label: 'Sunday songs', sub: 'The song lists of the next service', icon: Music, view: 'choir' },
   band: { label: 'Band sheets', sub: 'Songs with chords and keys', icon: Music, view: 'band' },
   media: { label: 'Service plan', sub: 'The whole service in order', icon: Screen, view: 'media' },
   moderator: { label: 'Service plan', sub: 'In order, with Start and timers', icon: Calendar, view: 'moderator' },
@@ -57,6 +58,7 @@ export default function Home({ ctx }) {
 
   const results = useSearch(q, { songs, members: ctx.members, sundays, idx });
   const roleKeys = ctx.roles.length ? ctx.roles : ['choir'];
+  const myAway = ctx.me ? (abs || []).filter((a) => a.member_id === ctx.me.id && a.end_date >= today).sort((a, b) => a.start_date.localeCompare(b.start_date))[0] : null;
   const isSunday = next && next.date === today;
 
   return (
@@ -95,10 +97,13 @@ export default function Home({ ctx }) {
           <section>
             <h2 className="home-h">Quick start</h2>
             <div className="home-roles">
-              {roleKeys.filter((r) => !(r === 'media' && roleKeys.includes('moderator'))).map((r) => { const b = ROLE_BUTTONS[r]; if (!b) return null; const I = b.icon; return (
-                <button key={r} className={'home-role role-' + r} onClick={() => (b.href ? (window.location.hash = b.href) : openSunday(b.view))}><I width={22} height={22} /><b>{b.label}</b><small>{b.sub}</small></button>
-              ); })}
+              <a className="home-role role-notes" href="#/mysongs"><Star width={22} height={22} /><b>My notes</b><small>Song ideas, favourites, voice notes</small></a>
               <a className="home-role role-roster" href="#/roster/mine"><Calendar width={22} height={22} /><b>When do I serve?</b><small>{myNext ? `Next: ${dayLabel(myNext.s.date)}, ${myNext.part.name}` : 'My roster'}</small></a>
+              <a className="home-role role-bible" href="#/bible"><Cross width={22} height={22} /><b>Bible</b><small>Read, search and mark verses</small></a>
+              <a className="home-role role-away" href="#/roster/attend/away"><Away width={22} height={22} /><b>My absence</b><small>{myAway ? `Away ${shortRange(myAway)}` : 'Tell the choir when you’re away'}</small></a>
+              {roleKeys.filter((r) => !(r === 'media' && roleKeys.includes('moderator'))).map((r) => { const b = ROLE_BUTTONS[r]; if (!b) return null; const I = b.icon; return (
+                <button key={r} className={'home-role role-' + r} onClick={() => openSunday(b.view)}><I width={22} height={22} /><b>{b.label}</b><small>{b.sub}</small></button>
+              ); })}
             </div>
           </section>
 
@@ -107,6 +112,7 @@ export default function Home({ ctx }) {
             <div className="home-links">
               <a href="#/services"><Calendar /><span>Schedule</span></a>
               <a href="#/library"><Music /><span>Song library</span></a>
+              <a href="#/audio"><Audio /><span>Audio</span></a>
               <a href="#/roster"><Users /><span>Roster &amp; attendance</span></a>
               <a href="#/bible"><Cross /><span>Bible</span></a>
               <a href="#/events"><Star /><span>Upcoming events</span></a>
@@ -152,4 +158,9 @@ function Results({ results, q }) {
       {!!days.length && <><h3 className="res-h res-roster">Sundays &amp; events</h3>{days.map((s) => <a key={s.id} className="res" href={'#/sunday/' + s.id}><span className="res-ic res-roster-bg"><Calendar width={16} /></span><span>{s.kind === 'event' ? s.title || 'Event' : longLabel(s.date)}<small>{s.kind === 'event' ? dayLabel(s.date) : 'Service'}</small></span></a>)}</>}
     </div>
   );
+}
+
+function shortRange(a) {
+  const f = (d) => new Date(d + 'T12:00:00').toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
+  return a.start_date === a.end_date ? f(a.start_date) : `${f(a.start_date)} – ${f(a.end_date)}`;
 }

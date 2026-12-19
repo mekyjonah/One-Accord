@@ -13,7 +13,7 @@ export const ADMIN_EMAIL = 'admin@newlife-choir.app';
 export const CHOIR_EMAIL = 'choir@newlife-choir.app';
 export const DEMO = !URL || !KEY;
 
-const TABLES = ['songs', 'template_parts', 'sundays', 'sunday_parts', 'sunday_songs', 'members', 'rehearsals', 'attendance', 'swap_requests', 'absences', 'settings', 'programme_items', 'programme_scripts', 'moderator_notes', 'announcements', 'live_notes', 'service_live', 'sermons', 'bible_marks', 'my_items'];
+const TABLES = ['songs', 'template_parts', 'sundays', 'sunday_parts', 'sunday_songs', 'members', 'rehearsals', 'attendance', 'swap_requests', 'absences', 'settings', 'programme_items', 'programme_scripts', 'moderator_notes', 'announcements', 'live_notes', 'service_live', 'sermons', 'bible_marks', 'my_items', 'part_audio'];
 const listeners = new Set();
 // Changes are announced in small batches, so adding a whole year doesn't reload the lists hundreds of times.
 const pendingTables = new Set(); let emitTimer = null;
@@ -63,6 +63,7 @@ const DEFAULTS = {
   live_notes: { from_name: '' },
   sermons: { title: '', main_text: '', readings: [], outline: '' },
   bible_marks: { version: '', style: 'yellow', note: '' },
+  part_audio: { title: '', url: '', path: '', size: 0, mime: '', author: '', author_name: '' },
   my_items: { title: '', note: '', song_key: '', link: '', song_id: null, part_id: null, song_ids: [], audio: '', status: '' },
   service_live: { timers: {} },
 };
@@ -171,7 +172,7 @@ async function rawRemove(table, id) {
 // ---------- Undo / redo (this phone, since the app was opened) ----------
 // Every change made through insert/update/remove is remembered with a way to take it back.
 // Changes made within a moment of each other (one tap that saves several rows) undo together.
-const NO_UNDO = new Set(['service_live']);
+const NO_UNDO = new Set(['service_live', 'part_audio']); // audio: the file itself is gone after a delete
 const NO_UNDO_REMOVE = new Set(['sundays', 'members', 'songs']); // big deletes: they ask first and cascade widely
 const CHILDREN = { sunday_parts: [['sunday_songs', 'part_id']], programme_items: [['programme_scripts', 'item_id']], rehearsals: [['attendance', 'event_id']] };
 const NULLED = { sunday_parts: [['programme_items', 'part_id']] };
@@ -414,6 +415,31 @@ export async function uploadFlyer(file) {
     return supa.storage.from('flyers').getPublicUrl(path).data.publicUrl;
   }
   return await new Promise((ok) => { const r = new FileReader(); r.onload = () => ok(r.result); r.readAsDataURL(blob); });
+}
+// Audio for a song list (rehearsal takes, how a song goes). Hosted: Supabase storage bucket 'audio'.
+export const AUDIO_MAX_MB = 25;
+export async function uploadAudio(file) {
+  if (!/^audio\//.test(file.type) && !/\.(mp3|m4a|aac|wav|ogg|opus|amr|3gp|webm)$/i.test(file.name)) throw new Error('Please choose an audio file (MP3, M4A, WAV…).');
+  if (file.size > AUDIO_MAX_MB * 1024 * 1024) throw new Error(`This file is ${(file.size / 1048576).toFixed(0)} MB. The limit is ${AUDIO_MAX_MB} MB per file.`);
+  const ext = (file.name.match(/\.([a-z0-9]{2,5})$/i) || [, 'mp3'])[1].toLowerCase();
+  const mime = file.type || 'audio/mpeg';
+  if (supa) {
+    const path = `${uid()}.${ext}`;
+    const { error } = await supa.storage.from('audio').upload(path, file, { contentType: mime });
+    if (error) throw new Error(error.message);
+    return { path, url: supa.storage.from('audio').getPublicUrl(path).data.publicUrl, size: file.size, mime };
+  }
+  if (file.size > 2 * 1024 * 1024) throw new Error('In the demo only small audio files (up to 2 MB) can be kept.');
+  const url = await new Promise((ok) => { const r = new FileReader(); r.onload = () => ok(r.result); r.readAsDataURL(file); });
+  return { path: '', url, size: file.size, mime };
+}
+// Delete audio rows and their files.
+export async function deleteAudio(rows) {
+  const paths = rows.map((r) => r.path).filter(Boolean);
+  if (supa && paths.length) {
+    for (let i = 0; i < paths.length; i += 100) { const { error } = await supa.storage.from('audio').remove(paths.slice(i, i + 100)); if (error) throw new Error(error.message); }
+  }
+  for (const r of rows) await remove('part_audio', r.id);
 }
 // Remove an old flyer file from storage (hosted version only; in the demo it lives inside the event).
 export async function deleteFlyer(url) {

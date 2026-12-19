@@ -2,6 +2,21 @@
 // words on screen (buttons, menus, help texts) using the list below. Song words, names and
 // anything inside data-no-translate are never changed.
 const WORDS = {
+  "My notes": ["Mes notes", "Meine Notizen"],
+  "My absence": ["Mon absence", "Meine Abwesenheit"],
+  "Sunday songs": ["Chants du dimanche", "Sonntagslieder"],
+  "The song lists of the next service": ["Les listes de chants du prochain culte", "Die Liederlisten des nächsten Gottesdienstes"],
+  "Song ideas, favourites, voice notes": ["Idées de chants, favoris, notes vocales", "Liedideen, Favoriten, Sprachnotizen"],
+  "Read, search and mark verses": ["Lire, chercher et marquer des versets", "Lesen, suchen und Verse markieren"],
+  "Tell the choir when you’re away": ["Dis à la chorale quand tu es absent", "Sag dem Chor, wann du weg bist"],
+  "Audio": ["Audio", "Audio"],
+  "Add audio": ["Ajouter un audio", "Audio hinzufügen"],
+  "Uploading…": ["Envoi…", "Wird hochgeladen…"],
+  "All audio from the song lists": ["Tous les audios des listes de chants", "Alle Audios aus den Liederlisten"],
+  "Clear selection": ["Effacer la sélection", "Auswahl aufheben"],
+  "Open the service ›": ["Ouvrir le culte ›", "Gottesdienst öffnen ›"],
+  "‹ Back to My notes": ["‹ Retour à Mes notes", "‹ Zurück zu Meine Notizen"],
+  "No words yet. Tap Edit to paste the lyrics.": ["Pas encore de paroles. Touche Modifier pour les coller.", "Noch kein Text. Tippe auf Bearbeiten, um ihn einzufügen."],
   "Quick start": ["Accès rapide", "Schnellstart"],
   "Service plan": ["Déroulement du culte", "Gottesdienstablauf"],
   "Band sheets": ["Partitions du groupe", "Band-Blätter"],
