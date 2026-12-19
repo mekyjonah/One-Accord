@@ -1,20 +1,80 @@
 // Loop library: backing loops made by the phone itself (Web Audio), so there are no music files to download
-// and nothing copyrighted. Each loop follows a tempo (BPM) and a key. Used while recording and on the Loops page.
+// and nothing copyrighted. Each rhythm has 5 loops with kick and piano (plus its claps); all follow a key and a tempo.
 
 export const KEYS = ['C', 'C#', 'D', 'Eb', 'E', 'F', 'F#', 'G', 'Ab', 'A', 'Bb', 'B'];
 
-export const LOOPS = [
-  { id: 'metronome', name: 'Metronome', desc: 'A clear click on every beat, louder on beat one', bpm: 80, keyed: false },
-  { id: 'gospel', name: 'Gospel groove', desc: 'Kick, clap on 2 and 4, soft hi-hat', bpm: 92, keyed: false },
-  { id: 'afro', name: 'Afro praise', desc: 'Kick, clap, shaker and conga for joyful praise', bpm: 108, keyed: false },
-  { id: 'sixeight', name: '6/8 worship', desc: 'Slow 6/8 feel with kick and shaker', bpm: 60, keyed: false, steps: 6 },
-  { id: 'pad', name: 'Worship pad', desc: 'Soft sustained chords: 1 – 5 – 6 – 4, one bar each', bpm: 70, keyed: true },
-  { id: 'piano', name: 'Piano chords', desc: 'Simple chord hits: 1 – 5 – 6 – 4', bpm: 76, keyed: true },
-  { id: 'drone', name: 'Drone', desc: 'Root and fifth held, to find the key and stay in tune', bpm: 60, keyed: true },
-];
-export const loopById = (id) => LOOPS.find((l) => l.id === id) || null;
+// Chord progressions by scale degree; each loop uses one (one chord per bar).
+const PROGS = [[1, 4, 5, 1], [1, 5, 6, 4], [1, 6, 4, 5], [1, 4, 1, 5], [6, 4, 1, 5]];
+const PROG_NAME = (p) => p.join(' – ');
+const DEG = { 1: [0, 'M'], 2: [2, 'm'], 3: [4, 'm'], 4: [5, 'M'], 5: [7, 'M'], 6: [9, 'm'] };
+const triad = (root, d) => { const [o, q] = DEG[d]; const r = root + o; return [r, r + (q === 'M' ? 4 : 3), r + 7]; };
 
-const PROG = [[0, 4, 7], [7, 11, 14], [9, 12, 16], [5, 9, 12]]; // 1 – 5 – 6 – 4
+// Piano rhythm entries: [step, length in steps, note?] (no note = whole chord; 0/1/2 = one chord note, for broken chords).
+const R = (s) => s.split(' ').map((x) => { const [a, b, c] = x.split(':').map(Number); return [a, b || 1, Number.isNaN(c) ? undefined : c]; });
+
+export const RHYTHMS = [
+  { id: 'calypso', name: 'Calypso praise (2 clap)', desc: 'Bright island praise, two claps in every bar', bpm: 112, steps: 16, claps: [4, 12], hats: [2, 6, 10, 14],
+    loops: [
+      { kick: [0, 4, 8, 12], piano: R('2:2 6:2 10:2 14:2') },
+      { kick: [0, 4, 8, 12, 14], piano: R('0:2 3:1 6:2 10:2 14:1') },
+      { kick: [0, 6, 8, 12], piano: R('2:1 3:1 6:2 10:1 11:1 14:2') },
+      { kick: [0, 4, 7, 8, 12], piano: R('0:3 3:3 6:2 8:3 11:3 14:2') },
+      { kick: [0, 3, 8, 11], piano: R('2:2 5:1 6:2 10:2 13:1 14:2') },
+    ] },
+  { id: 'highlife', name: 'Highlife (3 clap praise)', desc: 'West African highlife, three claps in every bar', bpm: 116, steps: 16, claps: [4, 10, 14], hats: [0, 2, 4, 6, 8, 10, 12, 14],
+    loops: [
+      { kick: [0, 8], piano: R('0:1:0 3:1:2 6:1:1 8:1:0 10:1:2 12:2') },
+      { kick: [0, 6, 8], piano: R('2:2 5:1 8:2 11:1 14:2') },
+      { kick: [0, 8, 11], piano: R('0:2 3:2 6:2 10:2 12:1:2 13:1:1 14:2') },
+      { kick: [0, 3, 8], piano: R('0:1:0 2:1:1 4:1:2 6:1:1 8:1:0 10:1:1 12:1:2 14:1:1') },
+      { kick: [0, 8, 10, 14], piano: R('3:2 6:2 11:2 14:2') },
+    ] },
+  { id: 'cpraise', name: 'Contemporary praise', desc: 'Modern pop-gospel praise with a steady backbeat', bpm: 122, steps: 16, claps: [4, 12], hats: [0, 2, 4, 6, 8, 10, 12, 14],
+    loops: [
+      { kick: [0, 8], piano: R('0:2 2:2 4:2 6:2 8:2 10:2 12:2 14:2') },
+      { kick: [0, 8, 10], piano: R('0:3 3:3 6:2 8:3 11:3 14:2') },
+      { kick: [0, 6, 8], piano: R('0:4 6:2 8:4 14:2') },
+      { kick: [0, 3, 8, 11], piano: R('0:2 2:2 4:2 6:1 7:1 8:4 12:4') },
+      { kick: [0, 4, 8, 12], piano: R('0:6 6:2 8:6 14:2') },
+    ] },
+  { id: 'cworship', name: 'Contemporary worship', desc: 'Slow and spacious, long piano chords', bpm: 70, steps: 16, claps: [12], soft: true, hats: [],
+    loops: [
+      { kick: [0], piano: R('0:16') },
+      { kick: [0, 10], piano: R('0:8 8:8') },
+      { kick: [0, 8], piano: R('0:6 6:2 8:8') },
+      { kick: [0, 7, 10], piano: R('0:2:0 2:2:1 4:2:2 6:2:1 8:2:0 10:2:1 12:4:2') },
+      { kick: [0, 3, 8], piano: R('0:3 3:3 6:10') },
+    ] },
+  { id: 'sixeight', name: '6/8 worship', desc: 'Rolling 6/8 feel, counted 1-2-3 4-5-6', bpm: 60, steps: 12, eighths: true, claps: [3, 9], hats: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11],
+    loops: [
+      { kick: [0, 6], piano: R('0:3 3:3 6:3 9:3') },
+      { kick: [0, 6, 10], piano: R('0:1:0 1:1:1 2:1:2 3:1:1 4:1:2 5:1:1 6:1:0 7:1:1 8:1:2 9:1:1 10:1:2 11:1:1') },
+      { kick: [0, 5, 6], piano: R('0:6 6:6') },
+      { kick: [0, 3, 6, 9], piano: R('0:2 2:1 3:3 6:2 8:1 9:3') },
+      { kick: [0, 8], piano: R('0:1:0 2:1:1 3:3 6:1:0 8:1:1 9:3') },
+    ] },
+  { id: 'makossa', name: 'Makossa praise', desc: 'Fast Cameroonian makossa groove', bpm: 128, steps: 16, claps: [4, 12], hats: [2, 6, 10, 14],
+    loops: [
+      { kick: [0, 4, 8, 12], piano: R('1:1 3:1 6:1 9:1 11:1 14:1') },
+      { kick: [0, 4, 8, 12], piano: R('0:1:0 2:1:2 3:1:1 6:1:2 8:1:0 10:1:2 11:1:1 14:1:2') },
+      { kick: [0, 3, 8, 12], piano: R('2:1 3:1 6:2 10:1 11:1 14:2') },
+      { kick: [0, 4, 6, 8, 12], piano: R('0:2 3:1 5:1 8:2 11:1 13:1') },
+      { kick: [0, 4, 8, 11, 12], piano: R('1:1 2:1 5:1 6:1 9:1 10:1 13:1 14:1') },
+    ] },
+  { id: 'metronome', name: 'Metronome', desc: 'A clear click on every beat, louder on beat one', bpm: 80, steps: 16, simple: true },
+  { id: 'pad', name: 'Worship pad', desc: 'Soft held chords: 1 – 5 – 6 – 4', bpm: 70, steps: 16, simple: true },
+  { id: 'drone', name: 'Drone', desc: 'Root and fifth held, to find the key and stay in tune', bpm: 60, steps: 16, simple: true },
+];
+export const rhythmById = (id) => RHYTHMS.find((r) => r.id === id) || null;
+// Every loop as its own entry (for lists): { key: 'calypso-1', rhythm, n, prog }
+export const ALL_LOOPS = RHYTHMS.flatMap((r) => (r.loops
+  ? r.loops.map((_, i) => ({ key: `${r.id}-${i + 1}`, rhythm: r, n: i + 1, prog: PROG_NAME(PROGS[i]) }))
+  : [{ key: r.id, rhythm: r, n: 0, prog: '' }]));
+export const loopKey = (cfg) => { const r = rhythmById(cfg?.id); if (!r) return ''; return r.loops ? `${r.id}-${cfg.n || 1}` : r.id; };
+export const loopLabel = (cfg) => { const r = rhythmById(cfg?.id); if (!r) return ''; return r.loops ? `${r.name} · Loop ${cfg.n || 1}` : r.name; };
+// kept for older code: the rhythm by id
+export const loopById = rhythmById;
+
 const hz = (midi) => 440 * Math.pow(2, (midi - 69) / 12);
 
 function noiseBuffer(ac) {
@@ -24,10 +84,12 @@ function noiseBuffer(ac) {
   return b;
 }
 
+// opts: { id: rhythm id, n: loop 1-5, bpm, key, volume }
 export function createLoop(ac, opts) {
   const out = ac.createGain();
   out.gain.value = opts.volume ?? 0.8;
   let { id, bpm, key } = opts;
+  let n = opts.n || 1;
   const noise = noiseBuffer(ac);
   let timer = null, step = 0, bar = 0, nextT = 0;
   const live = new Set();
@@ -37,33 +99,49 @@ export function createLoop(ac, opts) {
   const click = (t, accent) => { const o = ac.createOscillator(), g = ac.createGain(); o.type = 'square'; o.frequency.value = accent ? 1600 : 1100; env(g, t, accent ? 0.5 : 0.3, 0.002, 0.04); o.connect(g).connect(out); o.start(t); keep(o, t + 0.06); };
   const kick = (t, v = 1) => { const o = ac.createOscillator(), g = ac.createGain(); o.frequency.setValueAtTime(140, t); o.frequency.exponentialRampToValueAtTime(42, t + 0.16); env(g, t, 0.9 * v, 0.003, 0.28); o.connect(g).connect(out); o.start(t); keep(o, t + 0.35); };
   const hiss = (t, f, type, peak, d) => { const s = ac.createBufferSource(), fl = ac.createBiquadFilter(), g = ac.createGain(); s.buffer = noise; fl.type = type; fl.frequency.value = f; env(g, t, peak, 0.002, d); s.connect(fl).connect(g).connect(out); s.start(t, Math.random() * 0.5); keep(s, t + d + 0.05); };
-  const clap = (t) => { hiss(t, 1700, 'bandpass', 0.55, 0.13); hiss(t + 0.012, 1500, 'bandpass', 0.35, 0.1); };
-  const hat = (t, v = 1) => hiss(t, 8000, 'highpass', 0.16 * v, 0.035);
-  const shaker = (t, v = 1) => hiss(t, 6000, 'bandpass', 0.12 * v, 0.06);
-  const conga = (t, high) => { const o = ac.createOscillator(), g = ac.createGain(); o.frequency.setValueAtTime(high ? 330 : 220, t); o.frequency.exponentialRampToValueAtTime(high ? 260 : 170, t + 0.12); env(g, t, 0.35, 0.003, 0.18); o.connect(g).connect(out); o.start(t); keep(o, t + 0.25); };
-  const tone = (t, f, dur, peak, type = 'triangle') => { const o = ac.createOscillator(), g = ac.createGain(); o.type = type; o.frequency.value = f; env(g, t, peak, 0.008, dur); o.connect(g).connect(out); o.start(t); keep(o, t + dur + 0.05); };
+  const clap = (t, v = 1) => { hiss(t, 1700, 'bandpass', 0.55 * v, 0.13); hiss(t + 0.012, 1500, 'bandpass', 0.35 * v, 0.1); hiss(t + 0.024, 1300, 'bandpass', 0.25 * v, 0.12); };
+  const hat = (t, v = 1) => hiss(t, 8000, 'highpass', 0.12 * v, 0.035);
+  // Piano-like note: a bright triangle with a soft sine an octave up, quick attack, natural fade.
+  const piano = (t, midi, dur, v = 1) => {
+    const g = ac.createGain(); const fl = ac.createBiquadFilter(); fl.type = 'lowpass'; fl.frequency.setValueAtTime(3200, t); fl.frequency.exponentialRampToValueAtTime(900, t + Math.max(0.3, dur));
+    g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.11 * v, t + 0.006); g.gain.exponentialRampToValueAtTime(0.05 * v, t + 0.25); g.gain.exponentialRampToValueAtTime(0.0001, t + dur + 0.35);
+    fl.connect(g).connect(out);
+    [['triangle', 1, 1], ['sine', 2, 0.35]].forEach(([type, mult, lv]) => { const o = ac.createOscillator(), og = ac.createGain(); o.type = type; o.frequency.value = hz(midi) * mult; og.gain.value = lv; o.connect(og).connect(fl); o.start(t); keep(o, t + dur + 0.4); });
+  };
   const padChord = (t, notes, dur) => {
     const fl = ac.createBiquadFilter(); fl.type = 'lowpass'; fl.frequency.value = 900; const g = ac.createGain();
     g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(0.16, t + Math.min(1.2, dur * 0.4)); g.gain.setValueAtTime(0.16, t + dur * 0.8); g.gain.linearRampToValueAtTime(0.0001, t + dur + 0.6);
     fl.connect(g).connect(out);
-    notes.forEach((n) => [-6, 6].forEach((det) => { const o = ac.createOscillator(); o.type = 'sawtooth'; o.frequency.value = hz(n); o.detune.value = det; o.connect(fl); o.start(t); keep(o, t + dur + 0.7); }));
+    notes.forEach((nn) => [-6, 6].forEach((det) => { const o = ac.createOscillator(); o.type = 'sawtooth'; o.frequency.value = hz(nn); o.detune.value = det; o.connect(fl); o.start(t); keep(o, t + dur + 0.7); }));
   };
   const root = () => 48 + KEYS.indexOf(key || 'C');
-
-  const steps = () => loopById(id)?.steps || 16;
-  const stepDur = () => (steps() === 6 ? 60 / bpm / 3 : 60 / bpm / 4);
+  const rh = () => rhythmById(id);
+  const steps = () => rh()?.steps || 16;
+  const stepDur = () => (rh()?.eighths ? 60 / bpm / 3 : 60 / bpm / 4);
 
   function play(t, s, b) {
-    const chord = PROG[b % 4].map((x) => root() + 12 + x);
-    switch (id) {
-      case 'metronome': if (s % 4 === 0) click(t, s === 0); break;
-      case 'gospel': if (s === 0 || s === 7 || s === 8 || s === 10) kick(t, s === 0 ? 1 : 0.8); if (s === 4 || s === 12) clap(t); if (s % 2 === 0) hat(t, s % 4 === 0 ? 1 : 0.6); break;
-      case 'afro': if (s === 0 || s === 6 || s === 10) kick(t); if (s === 4 || s === 12) clap(t); shaker(t, s % 4 === 2 ? 1.2 : 0.6); if (s === 3 || s === 7 || s === 11) conga(t, false); if (s === 14 || s === 15) conga(t, true); break;
-      case 'sixeight': if (s === 0) kick(t); if (s === 3) { kick(t, 0.6); clap(t); } shaker(t, s === 0 || s === 3 ? 1.1 : 0.6); break;
-      case 'pad': if (s === 0) padChord(t, chord, stepDur() * 16); break;
-      case 'piano': if (s === 0 || s === 8) { chord.forEach((n) => tone(t, hz(n), 1.4, 0.12)); tone(t, hz(root() + PROG[b % 4][0] - 12 + 12), 1.6, 0.16, 'sine'); } break;
-      case 'drone': if (s === 0 && b % 2 === 0) padChord(t, [root(), root() + 7, root() + 12], stepDur() * 32); break;
-      default: break;
+    const r = rh(); if (!r) return;
+    const sd = stepDur();
+    if (r.simple) {
+      const chord = triad(root() + 12, PROGS[1][b % 4]);
+      if (id === 'metronome' && s % 4 === 0) click(t, s === 0);
+      if (id === 'pad' && s === 0) padChord(t, chord, sd * 16);
+      if (id === 'drone' && s === 0 && b % 2 === 0) padChord(t, [root(), root() + 7, root() + 12], sd * 32);
+      return;
+    }
+    const L = r.loops[(n - 1) % r.loops.length];
+    const prog = PROGS[(n - 1) % PROGS.length];
+    const deg = prog[b % 4];
+    const chord = triad(root() + 12, deg);
+    if (L.kick.includes(s)) kick(t, s === 0 ? 1 : 0.8);
+    if (r.claps.includes(s)) clap(t, r.soft ? 0.5 : 1);
+    if (r.hats.includes(s)) hat(t, s % 4 === 0 ? 1 : 0.7);
+    // left hand: the chord's root, low
+    if (s === 0 || (!r.eighths && s === 8 && r.id !== 'cworship')) piano(t, triad(root() - 12, deg)[0], sd * (r.eighths ? 6 : 8), 1.3);
+    if (r.eighths && s === 6) piano(t, triad(root() - 12, deg)[0], sd * 6, 1.1);
+    for (const [at, len, note] of L.piano) if (at === s) {
+      if (note === undefined) chord.forEach((m) => piano(t, m, sd * len, 0.8));
+      else piano(t, chord[note], sd * len, 1);
     }
   }
 
@@ -82,9 +160,14 @@ export function createLoop(ac, opts) {
       clearInterval(timer); timer = null;
       const t = ac.currentTime;
       out.gain.cancelScheduledValues(t); out.gain.setValueAtTime(out.gain.value, t); out.gain.linearRampToValueAtTime(0.0001, t + 0.15);
-      setTimeout(() => { live.forEach((n) => { try { n.stop(); } catch { /* ended */ } }); live.clear(); out.gain.value = opts.volume ?? 0.8; }, 200);
+      setTimeout(() => { live.forEach((x) => { try { x.stop(); } catch { /* ended */ } }); live.clear(); out.gain.value = opts.volume ?? 0.8; }, 200);
     },
-    set(p) { if (p.bpm) bpm = p.bpm; if (p.key) key = p.key; if (p.id) { id = p.id; step = 0; } if (p.volume != null) { opts.volume = p.volume; out.gain.value = p.volume; } },
+    set(p) {
+      if (p.bpm) bpm = p.bpm; if (p.key) key = p.key;
+      if (p.id && p.id !== id) { id = p.id; step = 0; }
+      if (p.n) n = p.n;
+      if (p.volume != null) { opts.volume = p.volume; out.gain.value = p.volume; }
+    },
     get playing() { return !!timer; },
   };
 }

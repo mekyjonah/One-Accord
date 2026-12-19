@@ -1,6 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
-import { LOOPS, KEYS, loopById, createLoop } from '../lib/loops.js';
-import { useLocal } from '../lib/useData.js';
+import { RHYTHMS, KEYS, rhythmById, createLoop, loopLabel, ALL_LOOPS } from '../lib/loops.js';
+import { useLocal, useRows } from '../lib/useData.js';
+import { insert, update, select } from '../lib/db.js';
+
+export const LOOP_DEFAULT = { id: '', n: 1, bpm: 80, key: 'C', volume: 0.7, mix: true };
 
 // One audio engine for the whole app (phones allow only a few).
 let shared = null;
@@ -10,29 +13,72 @@ export function audioCtx() {
   return shared;
 }
 
-// Choose a loop (or none), its tempo and key, and try it. Used by the recorder and the Loops page.
-export function LoopPicker({ value, onChange, playing, onPlay, compact }) {
-  const loop = loopById(value.id);
+// Loops the admin removed from the library (kept in settings 'hidden_loops' as "calypso-2,drone").
+export function useHiddenLoops() {
+  const { rows } = useRows('settings');
+  const v = rows?.find((r) => r.id === 'hidden_loops')?.value || '';
+  return v ? v.split(',') : [];
+}
+export async function setHiddenLoops(list) {
+  const value = [...new Set(list)].filter(Boolean).join(',');
+  const [row] = await select('settings', { id: 'hidden_loops' });
+  if (row) await update('settings', 'hidden_loops', { value });
+  else await insert('settings', { id: 'hidden_loops', value });
+}
+
+// Plays one loop at a time (for lists of loops). toggle(cfg) starts it, or stops it when it is already playing.
+export function useLoopPlayer() {
+  const ref = useRef(null);
+  const [playingKey, setPlayingKey] = useState('');
+  useEffect(() => () => ref.current?.stop(), []);
+  const stop = () => { ref.current?.stop(); setPlayingKey(''); };
+  const toggle = (cfg, key) => {
+    if (playingKey === key) { stop(); return; }
+    const ac = audioCtx();
+    if (!ref.current) { ref.current = createLoop(ac, cfg); ref.current.out.connect(ac.destination); }
+    ref.current.stop();
+    setTimeout(() => { ref.current.set(cfg); ref.current.start(); }, 220);
+    setPlayingKey(key);
+  };
+  return { playingKey, toggle, stop, set: (cfg) => ref.current?.set(cfg) };
+}
+
+// Choose a rhythm, one of its 5 loops, a key, the tempo and volume. Used by every recorder and the Loop library.
+export function LoopPicker({ value, onChange, playing, onPlay }) {
+  const hidden = useHiddenLoops();
+  const r = rhythmById(value.id);
+  const visibleNums = (x) => (x.loops ? x.loops.map((_, i) => i + 1).filter((i) => !hidden.includes(`${x.id}-${i}`)) : []);
+  const rhythms = RHYTHMS.filter((x) => (x.loops ? visibleNums(x).length > 0 : !hidden.includes(x.id)));
+  const nums = r ? visibleNums(r) : [];
+  const progOf = (i) => ALL_LOOPS.find((l) => l.key === `${r.id}-${i}`)?.prog;
+  const pickRhythm = (id) => { const nr = rhythmById(id); onChange({ ...value, id, n: nr?.loops ? visibleNums(nr)[0] || 1 : 1, bpm: nr ? nr.bpm : value.bpm }); };
   return (
-    <div className={'loop-pick' + (compact ? ' compact' : '')}>
-      <div className="loop-chips" role="radiogroup" aria-label="Loop">
-        <button role="radio" aria-checked={!value.id} className={'loop-chip' + (!value.id ? ' on' : '')} onClick={() => onChange({ ...value, id: '' })}>No loop</button>
-        {LOOPS.map((l) => (
-          <button key={l.id} role="radio" aria-checked={value.id === l.id} className={'loop-chip' + (value.id === l.id ? ' on' : '')} onClick={() => onChange({ ...value, id: l.id, bpm: value.id === l.id ? value.bpm : l.bpm })}>{l.name}</button>
-        ))}
+    <div className="loop-pick">
+      <div className="loop-selects">
+        <label><span>Rhythm</span>
+          <select className="input" value={r ? value.id : ''} onChange={(e) => pickRhythm(e.target.value)} aria-label="Rhythm">
+            <option value="">No loop</option>
+            {rhythms.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}
+          </select>
+        </label>
+        {r?.loops && (
+          <label><span>Loop</span>
+            <select className="input" value={value.n || 1} onChange={(e) => onChange({ ...value, n: Number(e.target.value) })} aria-label="Loop number">
+              {nums.map((i) => <option key={i} value={i}>Loop {i} ({progOf(i)})</option>)}
+            </select>
+          </label>
+        )}
+        <label><span>Pick a key</span>
+          <select className="input" value={value.key} disabled={value.id === 'metronome'} onChange={(e) => onChange({ ...value, key: e.target.value })} aria-label="Pick a key">{KEYS.map((k) => <option key={k}>{k}</option>)}</select>
+        </label>
       </div>
-      {loop && (
+      {r && (
         <div className="loop-ctl">
-          <div className="muted small">{loop.desc}</div>
+          <div className="muted small">{r.desc}{r.loops ? ' · kick, piano and claps' : ''}</div>
           <label className="loop-row"><span>Tempo</span>
-            <input type="range" min="50" max="150" value={value.bpm} onChange={(e) => onChange({ ...value, bpm: Number(e.target.value) })} aria-label="Tempo in beats per minute" />
+            <input type="range" min="50" max="160" value={value.bpm} onChange={(e) => onChange({ ...value, bpm: Number(e.target.value) })} aria-label="Tempo in beats per minute" />
             <b>{value.bpm} BPM</b>
           </label>
-          {loop.keyed && (
-            <label className="loop-row"><span>Key</span>
-              <select className="input" value={value.key} onChange={(e) => onChange({ ...value, key: e.target.value })} aria-label="Key">{KEYS.map((k) => <option key={k}>{k}</option>)}</select>
-            </label>
-          )}
           <label className="loop-row"><span>Volume</span>
             <input type="range" min="0" max="100" value={Math.round(value.volume * 100)} onChange={(e) => onChange({ ...value, volume: Number(e.target.value) / 100 })} aria-label="Loop volume" />
           </label>
@@ -46,7 +92,7 @@ export function LoopPicker({ value, onChange, playing, onPlay, compact }) {
 // Recorder: pick a loop if you like, then record. The loop plays while you sing and can go into the recording.
 // onDone(file, seconds) receives the finished recording.
 export default function Recorder({ onDone, onClose, maxSeconds = 900, name = 'Recording' }) {
-  const [loopCfg, setLoopCfg] = useLocal('choir-loop', { id: '', bpm: 80, key: 'C', volume: 0.7, mix: true });
+  const [loopCfg, setLoopCfg] = useLocal('choir-loop', LOOP_DEFAULT);
   const [rec, setRec] = useState(null);
   const [secs, setSecs] = useState(0);
   const [err, setErr] = useState('');
@@ -60,12 +106,12 @@ export default function Recorder({ onDone, onClose, maxSeconds = 900, name = 'Re
     return loopRef.current;
   };
   // Settings follow at once, also while recording.
-  useEffect(() => { if (loopRef.current) { loopRef.current.set(loopCfg); if (!loopCfg.id && loopRef.current.playing) { loopRef.current.stop(); setTrying(false); } } }, [loopCfg]);
+  useEffect(() => { if (loopRef.current) { loopRef.current.set(loopCfg); if (!rhythmById(loopCfg.id) && loopRef.current.playing) { loopRef.current.stop(); setTrying(false); } } }, [loopCfg]);
   useEffect(() => () => { loopRef.current?.stop(); if (rec) { try { rec.mr.stop(); } catch { /* done */ } rec.stream.getTracks().forEach((t) => t.stop()); } }, []); // eslint-disable-line
   useEffect(() => { if (!rec) return; const t = setInterval(() => { const s = Math.round((Date.now() - rec.t0) / 1000); setSecs(s); if (s >= maxSeconds) stop(); }, 300); return () => clearInterval(t); }, [rec]); // eslint-disable-line
 
   const tryLoop = () => {
-    if (!loopCfg.id) return;
+    if (!rhythmById(loopCfg.id)) return;
     const l = ensureLoop();
     if (l.playing) { l.stop(); setTrying(false); } else { l.set(loopCfg); l.start(); setTrying(true); }
   };
@@ -79,7 +125,7 @@ export default function Recorder({ onDone, onClose, maxSeconds = 900, name = 'Re
       const dest = ac.createMediaStreamDestination();
       mic.connect(dest);
       let l = null;
-      if (loopCfg.id) {
+      if (rhythmById(loopCfg.id)) {
         l = ensureLoop(); l.set(loopCfg);
         if (loopCfg.mix) l.out.connect(dest);
         if (!l.playing) l.start();
@@ -98,7 +144,7 @@ export default function Recorder({ onDone, onClose, maxSeconds = 900, name = 'Re
         const when = new Date().toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
         const file = new File(chunks.current, `${name} ${when}.${ext}`.replace(/[/:]/g, '-'), { type });
         setRec(null); setSecs(0);
-        onDone(file, Math.round((Date.now() - t0) / 1000), `${name} · ${when}${loopCfg.id ? ' · ' + loopById(loopCfg.id).name : ''}`);
+        onDone(file, Math.round((Date.now() - t0) / 1000), `${name} · ${when}${rhythmById(loopCfg.id) ? ' · ' + loopLabel(loopCfg) : ''}`);
       };
       mr.start(1000);
       setRec({ mr, stream, t0 });
@@ -111,13 +157,13 @@ export default function Recorder({ onDone, onClose, maxSeconds = 900, name = 'Re
     <div className="recorder">
       <div className="recorder-head"><b>Record audio</b>{onClose && !rec && <button className="tiny" aria-label="Close" onClick={() => { loopRef.current?.stop(); setTrying(false); onClose(); }}>✕</button>}</div>
       <div className="small muted">Loop to sing along (optional)</div>
-      <LoopPicker value={loopCfg} onChange={setLoopCfg} playing={trying} onPlay={rec ? null : tryLoop} compact />
-      {loopCfg.id && (
+      <LoopPicker value={loopCfg} onChange={setLoopCfg} playing={trying} onPlay={rec ? null : tryLoop} />
+      {rhythmById(loopCfg.id) && (
         <label className="loop-mix"><input type="checkbox" checked={loopCfg.mix} disabled={!!rec} onChange={(e) => setLoopCfg({ ...loopCfg, mix: e.target.checked })} /> <span>Put the loop in the recording <span className="muted">(headphones give the cleanest sound)</span></span></label>
       )}
       {rec
         ? <button className="btn rec-big on" onClick={stop}><span className="rec-dot" />Stop · {mmss(secs)}</button>
-        : <button className="btn rec-big" onClick={start} disabled={typeof MediaRecorder === 'undefined'}><span className="rec-dot" />Start recording</button>}
+        : <button className="btn rec-big ready" onClick={start} disabled={typeof MediaRecorder === 'undefined'}><span className="rec-dot" />Start recording</button>}
       {err && <div className="small" style={{ color: 'var(--danger)' }} role="alert">{err}</div>}
     </div>
   );

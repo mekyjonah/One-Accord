@@ -811,19 +811,31 @@ pre.band::-webkit-scrollbar { display: none; }
 /* Recorder with a loop */
 .recorder { display: flex; flex-direction: column; gap: 10px; padding: 14px; border-radius: 16px; border: 1px solid var(--line); background: var(--card); box-shadow: 0 4px 18px rgba(60, 30, 60, .08); }
 .recorder-head { display: flex; justify-content: space-between; align-items: center; font-family: var(--serif); font-size: 18px; }
-.loop-chips { display: flex; flex-wrap: wrap; gap: 6px; }
-.loop-chip { padding: 7px 12px; border-radius: 999px; border: 1px solid var(--line); background: var(--soft); color: var(--ink); font: inherit; font-size: 14px; cursor: pointer; }
-.loop-chip.on { background: var(--accent); border-color: var(--accent); color: #fff; }
+.loop-selects { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.loop-selects label:first-child { grid-column: 1 / -1; }
+.loop-selects label:first-child:nth-last-child(2) { grid-column: auto; }
+.loop-selects label, .loop-key { display: flex; flex-direction: column; gap: 4px; font-size: 13px; font-weight: 600; color: var(--muted); }
+.loop-selects select, .loop-key select { width: 100%; }
 .loop-ctl { display: flex; flex-direction: column; gap: 8px; margin-top: 8px; }
 .loop-row { display: grid; grid-template-columns: 64px 1fr auto; align-items: center; gap: 10px; font-size: 14px; }
 .loop-row input[type=range] { width: 100%; accent-color: var(--accent); }
 .loop-row select { max-width: 90px; }
 .loop-mix { display: flex; gap: 8px; align-items: flex-start; font-size: 14px; }
 .rec-big { justify-content: center; padding: 14px; font-size: 17px; font-weight: 600; border-radius: 14px; border: 2px solid #C62828; color: #C62828; background: var(--card); }
+.rec-big.ready { border-color: var(--accent); color: #fff; background: linear-gradient(160deg, var(--accent), color-mix(in srgb, var(--accent) 70%, #000)); box-shadow: 0 0 0 1.5px var(--gold) inset, 0 6px 16px -8px color-mix(in srgb, var(--accent) 80%, #000); }
+.rec-big.ready .rec-dot { background: var(--gold); }
 .rec-big.on { background: #C62828; color: #fff; }
 .rec-big.on .rec-dot { background: #fff; }
 @media (prefers-reduced-motion: no-preference) { .rec-big.on .rec-dot { animation: pulseDot 1s ease-in-out infinite; } }
 .loop-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; margin: 14px 0; }
+.loop-shelf { display: flex; flex-direction: column; gap: 14px; }
+.aud-loops summary { cursor: pointer; padding: 2px 0 10px; }
+.loop-group h3 { margin: 0 0 2px; font-family: var(--serif); font-size: 17px; }
+.loop-items { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+.loop-item { display: inline-flex; align-items: center; gap: 2px; padding: 3px; border-radius: 999px; border: 1px solid var(--line); background: var(--soft); }
+.loop-item.on { border-color: var(--gold); box-shadow: 0 0 0 1.5px var(--gold) inset; }
+.loop-play { width: 34px; height: 34px; border-radius: 50%; border: 0; background: var(--accent); color: #fff; font-size: 13px; cursor: pointer; }
+.loop-use { border: 0; background: none; padding: 6px 10px; font: inherit; font-size: 14px; font-weight: 600; color: var(--ink); cursor: pointer; }
 .loop-card { display: flex; flex-direction: column; gap: 4px; text-align: left; padding: 14px; border-radius: 14px; border: 1px solid var(--line); background: var(--card); color: var(--ink); font: inherit; cursor: pointer; }
 .loop-card small { color: var(--muted); }
 .loop-card.on { border-color: var(--gold); box-shadow: 0 0 0 2px var(--gold) inset; }
