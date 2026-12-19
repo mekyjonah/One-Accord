@@ -373,7 +373,7 @@ export async function saveField(table, id, field, orig, value) {
 
 // Load a backup file back in. Everything in the file comes back as it was then;
 // things added after the backup are kept.
-const RESTORE_ORDER = ['settings', 'members', 'songs', 'template_parts', 'sundays', 'sunday_parts', 'sunday_songs', 'rehearsals', 'attendance', 'absences', 'swap_requests', 'programme_items', 'programme_scripts', 'announcements', 'sermons'];
+const RESTORE_ORDER = ['settings', 'members', 'songs', 'template_parts', 'sundays', 'sunday_parts', 'sunday_songs', 'rehearsals', 'attendance', 'absences', 'swap_requests', 'programme_items', 'programme_scripts', 'announcements', 'sermons', 'moderator_notes', 'song_week', 'part_audio'];
 export async function restoreBackup(data) {
   let n = 0;
   for (const t of RESTORE_ORDER) {

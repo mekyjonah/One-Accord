@@ -39,7 +39,7 @@ export default function RosterTable({ ctx, tabs }) {
   return (
     <>
       <header className="topbar">
-        <div><div className="muted" style={{ fontSize: 13, marginBottom: 4 }}>Who leads which songs</div><h1>Roster</h1></div>
+        <div><div className="muted" style={{ fontSize: 13, marginBottom: 4 }}>Who serves when</div><h1>Roster</h1></div>
         <div className="row" style={{ gap: 6 }}>
           {tabs}
           <span className="row" style={{ gap: 6, flexWrap: 'nowrap' }}>
