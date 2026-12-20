@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { RHYTHMS, KEYS, rhythmById, createLoop, loopLabel, ALL_LOOPS, playKey, loopNums } from '../lib/loops.js';
+import { RHYTHMS, KEYS, rhythmById, createLoop, loopLabel, ALL_LOOPS, playKey, loopNums, KEY_PREVIEW_SECONDS } from '../lib/loops.js';
 import { useLocal, useRows } from '../lib/useData.js';
 import { insert, update, select } from '../lib/db.js';
 
@@ -55,7 +55,7 @@ export function LoopPicker({ value, onChange, playing, onPlay }) {
     if (keyOn && toggle) { setKeyOn(false); return; }
     keyStop.current = playKey(audioCtx(), k, value.volume ?? 0.8);
     setKeyOn(true);
-    const t = setTimeout(() => setKeyOn(false), 8400);
+    const t = setTimeout(() => setKeyOn(false), KEY_PREVIEW_SECONDS * 1000);
     const stop = keyStop.current; keyStop.current = () => { clearTimeout(t); stop(); };
   };
   const r = rhythmById(value.id);

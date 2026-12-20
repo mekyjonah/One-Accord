@@ -132,22 +132,51 @@ export async function stretchLoop(ac, buf, start, len, speed, url) {
 }
 
 // Listen to the key: the key's chord on piano, struck twice in the middle octave and twice in the high octave, slowly, then held. Returns a stop function.
+// "Listen to the key": the key's chord on a grand piano, slowly, 4 times in the middle octave and
+// 4 times in the high octave, over a soft worship pad that holds the same chord underneath.
+export const KEY_PREVIEW_SECONDS = 20;
 export function playKey(ac, key, volume = 0.8) {
   const out = ac.createGain(); out.gain.value = volume; out.connect(ac.destination);
+  // small hall: generated reverb tail
+  const rev = ac.createConvolver(); const len = Math.floor(ac.sampleRate * 2.4); const ir = ac.createBuffer(2, len, ac.sampleRate);
+  for (let c = 0; c < 2; c++) { const d = ir.getChannelData(c); for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 3); }
+  rev.buffer = ir; const wet = ac.createGain(); wet.gain.value = 0.22; rev.connect(wet).connect(out);
+  const bus = ac.createGain(); bus.connect(out); bus.connect(rev);
   const r = 48 + KEYS.indexOf(key || 'C');
-  const t0 = ac.currentTime + 0.05;
-  const note = (t, midi, dur, v) => {
-    const g = ac.createGain(); const fl = ac.createBiquadFilter(); fl.type = 'lowpass'; fl.frequency.setValueAtTime(3200, t); fl.frequency.exponentialRampToValueAtTime(900, t + dur);
-    g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.14 * v, t + 0.006); g.gain.exponentialRampToValueAtTime(0.06 * v, t + 0.3); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-    fl.connect(g).connect(out);
-    [['triangle', 1, 1], ['sine', 2, 0.35]].forEach(([type, m, lv]) => { const o = ac.createOscillator(), og = ac.createGain(); o.type = type; o.frequency.value = hz(midi) * m; og.gain.value = lv; o.connect(og).connect(fl); o.start(t); o.stop(t + dur + 0.05); });
+  const t0 = ac.currentTime + 0.08;
+  const STRIKE = 2.0; // seconds between strikes
+  // Grand piano note: slightly stretched partials, the high ones fade first, a soft hammer knock.
+  const piano = (t, midi, v) => {
+    const f = hz(midi); const g = ac.createGain(); g.connect(bus);
+    const fl = ac.createBiquadFilter(); fl.type = 'lowpass'; fl.frequency.setValueAtTime(Math.min(9000, f * 9), t); fl.frequency.exponentialRampToValueAtTime(Math.min(4000, f * 4), t + 1.5); fl.connect(g);
+    const end = t + STRIKE + 0.9;
+    g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(v, t + 0.004);
+    g.gain.setValueAtTime(v, t + STRIKE - 0.05); g.gain.exponentialRampToValueAtTime(0.0001, end); // damper when the next strike comes
+    for (let n = 1; n <= 8; n++) {
+      const fn = f * n * Math.sqrt(1 + 0.0004 * n * n); if (fn > 12000) break;
+      const amp = 0.09 / Math.pow(n, 1.15); const T = 3.2 / (1 + 0.7 * (n - 1)) * (220 / Math.max(110, f)) ** 0.3;
+      [-1.5, 1.5].forEach((det) => {
+        const o = ac.createOscillator(), og = ac.createGain(); o.frequency.value = fn; o.detune.value = det;
+        og.gain.setValueAtTime(amp, t); og.gain.exponentialRampToValueAtTime(amp * 0.25, t + 0.35); og.gain.exponentialRampToValueAtTime(Math.max(1e-5, amp * Math.exp(-STRIKE / T) * 0.25), t + STRIKE);
+        o.connect(og).connect(fl); o.start(t); o.stop(end + 0.05);
+      });
+    }
+    const nb = ac.createBuffer(1, Math.floor(ac.sampleRate * 0.03), ac.sampleRate); const nd = nb.getChannelData(0); for (let i = 0; i < nd.length; i++) nd[i] = (Math.random() * 2 - 1) * (1 - i / nd.length);
+    const ns = ac.createBufferSource(), nf = ac.createBiquadFilter(), ng = ac.createGain(); ns.buffer = nb; nf.type = 'bandpass'; nf.frequency.value = Math.min(5000, f * 6); ng.gain.value = v * 0.15;
+    ns.connect(nf).connect(ng).connect(bus); ns.start(t);
   };
-  // the same chord, slowly: struck twice in the middle octave, twice in the high octave, then held in both
-  const chord = (t, base, dur, v) => [0, 4, 7].forEach((x) => note(t, base + x, dur, v));
-  chord(t0, r, 1.6, 1); chord(t0 + 1.3, r, 1.6, 1);
-  chord(t0 + 2.6, r + 12, 1.6, 0.9); chord(t0 + 3.9, r + 12, 1.6, 0.9);
-  chord(t0 + 5.2, r, 3, 0.9); chord(t0 + 5.2, r + 12, 3, 0.75);
-  return () => { out.gain.cancelScheduledValues(ac.currentTime); out.gain.setValueAtTime(0.0001, ac.currentTime + 0.05); setTimeout(() => out.disconnect(), 120); };
+  const chord = (t, base, v) => [0, 4, 7].forEach((x, i) => piano(t + i * 0.012, base + x, v));
+  for (let i = 0; i < 4; i++) chord(t0 + i * STRIKE, r, 0.9);
+  for (let i = 0; i < 4; i++) chord(t0 + (4 + i) * STRIKE, r + 12, 0.75);
+  // Worship pad underneath, quieter, holding the same chord the whole time
+  const padEnd = t0 + 8 * STRIKE + 2.5;
+  const pf = ac.createBiquadFilter(); pf.type = 'lowpass'; pf.frequency.value = 1100; pf.Q.value = 0.3;
+  const pg = ac.createGain(); pg.gain.setValueAtTime(0.0001, t0); pg.gain.linearRampToValueAtTime(0.045, t0 + 1.5); pg.gain.setValueAtTime(0.045, padEnd - 2.5); pg.gain.linearRampToValueAtTime(0.0001, padEnd);
+  pf.connect(pg); pg.connect(out); pg.connect(rev);
+  [r - 12, r - 5, r, r + 4, r + 7].forEach((m) => [-7, 0, 7].forEach((det) => {
+    const o = ac.createOscillator(); o.type = 'sawtooth'; o.frequency.value = hz(m); o.detune.value = det; o.connect(pf); o.start(t0); o.stop(padEnd + 0.1);
+  }));
+  return () => { out.gain.cancelScheduledValues(ac.currentTime); out.gain.setValueAtTime(out.gain.value, ac.currentTime); out.gain.linearRampToValueAtTime(0.0001, ac.currentTime + 0.15); setTimeout(() => out.disconnect(), 250); };
 }
 
 // opts: { id: rhythm id, n: loop 1-5, bpm, key, volume }
