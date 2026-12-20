@@ -1023,3 +1023,11 @@ pre.band::-webkit-scrollbar { display: none; }
 @keyframes halo-pulse { 50% { box-shadow: 0 0 0 6px rgba(91,224,168,0); } }
 @media (prefers-reduced-motion: reduce) { html[data-topbar="halo"] .brand-row::before, html[data-topbar="halo"] .brand-row::after, html[data-topbar="halo"] .brand-title, html[data-topbar="halo"] .brand-medal::after, html[data-topbar="halo"] .brand-live i { animation: none !important; } }
 html[data-motion="off"][data-topbar="halo"] .brand-row::before, html[data-motion="off"][data-topbar="halo"] .brand-row::after, html[data-motion="off"][data-topbar="halo"] .brand-title, html[data-motion="off"][data-topbar="halo"] .brand-medal::after, html[data-motion="off"][data-topbar="halo"] .brand-live i { animation: none !important; }
+
+/* My roster: date on the left, every job of that day stacked on the right, all lined up */
+.my-day { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 12px; align-items: start; padding: 7px 8px; }
+.my-day-date { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; font-size: 14px; line-height: 1.35; padding-top: 1px; }
+.my-day-jobs { display: flex; flex-direction: column; align-items: stretch; gap: 4px; min-width: 0; }
+.my-job-line { justify-content: flex-end; flex-wrap: nowrap; font-size: 14px; line-height: 1.35; padding: 1px 0; }
+.my-job > div:not(.my-job-line) { padding: 4px 0 6px !important; min-width: 220px; }
+.my-day .badge.two-jobs { font-size: 11px; padding: 1px 8px; }
