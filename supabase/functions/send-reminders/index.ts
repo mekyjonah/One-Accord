@@ -277,9 +277,9 @@ async function run() {
     const s = p && svc[p.sunday_id];
     if (!p || !s || s.date < today) continue;
     const day = dayLabel(s.date);
-    if (R.swap_asked.on && w.to_member_id && await seenOnce('swap_asked', w.id))
+    if (w.status === 'pending' && w.to_member_id && await seenOnce('swap_asked', w.id) && R.swap_asked.on)
       await send('swap_asked', w.to_member_id, w.id, fill(R.swap_asked.text, { from: w.from_name, part: p.name, day }), '#/');
-    if (R.swap_answer.on && w.status !== 'pending' && await seenOnce('swap_answer', w.id + w.status)) {
+    if (w.status !== 'pending' && await seenOnce('swap_answer', w.id + w.status) && R.swap_answer.on) {
       const asker = byName(fold(w.from_name));
       const to = members.find((m) => m.id === w.to_member_id);
       if (asker) await send('swap_answer', asker.id, w.id + w.status, fill(R.swap_answer.text, { to: to?.name || 'Someone', answer: w.status, part: p.name, day }), `#/sunday/${s.id}`);

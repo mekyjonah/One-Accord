@@ -76,4 +76,7 @@ drop policy if exists "untick learned" on public.song_week_learned;
 create policy "untick learned" on public.song_week_learned for delete using (member_key = public.my_author());
 grant select, insert, delete on public.song_week_learned to anon, authenticated;
 grant select on public.push_subs to authenticated;
-select 'learned ticks ready' as result2;
+do $$ begin
+  begin alter publication supabase_realtime add table public.song_week_learned; exception when others then null; end;
+end $$;
+select 'learned ticks ready, cron jobs: ' || (select count(*) from cron.job where jobname = 'send-reminders') as result;
