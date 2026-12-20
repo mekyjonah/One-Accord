@@ -6,15 +6,6 @@ import UndoBar from '../components/UndoBar.jsx';
 import { Cross, Book, Gear, Out, Users, Back, Star, Calendar, Up, Down, Home, More, Audio } from '../components/Icons.jsx';
 
 const initials = (n = '') => n.trim().split(/\s+/).slice(0, 2).map((w) => w[0]).join('').toUpperCase() || '•';
-// "Sunday service · in 3 days" under the name
-function liveLine(s, today) {
-  const days = Math.round((new Date(s.date + 'T12:00:00') - new Date(today + 'T12:00:00')) / 864e5);
-  const what = s.kind === 'event' ? (s.title || 'Event') : 'Service';
-  if (days <= 0) return `${what} today${s.time ? ' · ' + s.time : ''}`;
-  if (days === 1) return `${what} tomorrow${s.time ? ' · ' + s.time : ''}`;
-  return `${what} in ${days} days · ${dayLabel(s.date)}`;
-}
-
 export default function Shell({ ctx, route, children }) {
   const { rows: sundays } = useRows('sundays');
   const current = route[0] === 'sunday' ? (route[1] ? sundays?.find((s) => s.id === route[1]) : defaultSunday(sundays)) : null;
@@ -43,7 +34,7 @@ export default function Shell({ ctx, route, children }) {
     <div className="shell">
       <nav className={'months' + (menuOpen ? ' open' : '')} aria-label="Main menu">
         <div className="brand-row">
-          <a className="brand" href="#/"><span className="brand-medal"><img src="./icon.svg" alt="" width={30} height={30} style={{ borderRadius: 8 }} /></span><span><span className="brand-title">One Accord</span>{choirName && <small className="brand-sub">{choirName}</small>}{next && <small className="brand-live"><i aria-hidden="true" />{liveLine(next, today)}</small>}</span></a>
+          <a className="brand" href="#/"><span className="brand-medal"><img src="./icon.svg" alt="" width={30} height={30} style={{ borderRadius: 8 }} /></span><span><span className="brand-title">One Accord</span>{choirName && <small className="brand-sub">{choirName}</small>}</span></a>
           {phone && <UndoBar />}
           <button className="btn small menu-toggle" aria-expanded={menuOpen} onClick={() => setMenuOpen(!menuOpen)}>
             <span className="mt-ic" aria-hidden="true">{menuOpen
@@ -53,6 +44,8 @@ export default function Shell({ ctx, route, children }) {
             <span className="mt-label">{menuOpen ? 'Close' : 'Menu'}</span>
           </button>
           <span className="brand-orn" aria-hidden="true" />
+          <span className="brand-sparkles" aria-hidden="true" />
+          <span className="brand-sheen" aria-hidden="true" />
         </div>
         <div className="menu-main">
           <button className="nav" aria-expanded={meOpen} onClick={() => setMeOpen(!meOpen)} style={{ fontWeight: 700 }}>

@@ -1031,3 +1031,46 @@ html[data-motion="off"][data-topbar="halo"] .brand-row::before, html[data-motion
 .my-job-line { justify-content: flex-end; flex-wrap: nowrap; font-size: 14px; line-height: 1.35; padding: 1px 0; }
 .my-job > div:not(.my-job-line) { padding: 4px 0 6px !important; min-width: 220px; }
 .my-day .badge.two-jobs { font-size: 11px; padding: 1px 8px; }
+
+/* Halo, second edition: deeper glass, gold rim, light sweep, twinkling stars, engraved name line, one pill for undo/redo, crowned avatar */
+.brand-sparkles, .brand-sheen { display: none; }
+@media (max-width: 900px) {
+  html[data-topbar="halo"] .brand-row { padding: 14px 14px 14px 14px; border-radius: 28px;
+    background: linear-gradient(135deg, rgba(48,14,66,.96) 0%, rgba(30,18,72,.96) 55%, rgba(14,24,62,.96) 100%);
+    box-shadow: 0 28px 50px -26px rgba(20,10,50,.95), 0 0 0 1px rgba(0,0,0,.25), inset 0 1px 0 rgba(255,255,255,.22), inset 0 -10px 24px -14px rgba(0,0,0,.6); }
+  html[data-topbar="halo"] .months.open .brand-row { border-radius: 28px; }
+  html[data-topbar="halo"] .brand-row::after { padding: 1.5px; background: linear-gradient(110deg, #F6DE9E, #C9973F 20%, #FFF3D6 35%, #D6528C 55%, #6E9BFF 75%, #F6DE9E); background-size: 300% 100%; }
+  html[data-topbar="halo"] .brand-sparkles { display: block; position: absolute; inset: 0; z-index: -1; pointer-events: none; border-radius: inherit;
+    background:
+      radial-gradient(1.4px 1.4px at 12% 22%, #FFF3D6 60%, transparent 70%), radial-gradient(1px 1px at 31% 78%, #fff 60%, transparent 70%),
+      radial-gradient(1.6px 1.6px at 47% 18%, #F6DE9E 60%, transparent 70%), radial-gradient(1px 1px at 58% 70%, #fff 60%, transparent 70%),
+      radial-gradient(1.3px 1.3px at 66% 30%, #FFF3D6 60%, transparent 70%), radial-gradient(1px 1px at 78% 82%, #fff 60%, transparent 70%),
+      radial-gradient(1.5px 1.5px at 88% 40%, #F6DE9E 60%, transparent 70%), radial-gradient(1px 1px at 22% 55%, #fff 60%, transparent 70%);
+    animation: halo-twinkle 4.5s ease-in-out infinite alternate; }
+  html[data-topbar="halo"] .brand-sheen { display: block; position: absolute; top: 0; bottom: 0; left: -40%; width: 35%; z-index: 0; pointer-events: none;
+    background: linear-gradient(100deg, transparent, rgba(255,255,255,.16) 45%, rgba(255,255,255,.04) 60%, transparent); transform: skewX(-18deg);
+    animation: halo-sheen 9s ease-in-out infinite; }
+  html[data-topbar="halo"] .brand-row .brand { position: relative; z-index: 1; gap: 13px; }
+  html[data-topbar="halo"] .brand-medal::after { inset: -5px; border-radius: 18px; opacity: .85; }
+  html[data-topbar="halo"] .brand-row .brand img { width: 46px; height: 46px; border-radius: 15px !important; box-shadow: 0 0 0 2px rgba(255,243,214,.9), 0 10px 20px -8px rgba(0,0,0,.85); }
+  html[data-topbar="halo"] .brand-row .brand-title { font-size: 27px; letter-spacing: .01em; filter: drop-shadow(0 2px 6px rgba(242,196,110,.35)); }
+  html[data-topbar="halo"] .brand-row .brand-sub { display: flex !important; align-items: center; gap: 7px; margin-top: 5px; font-family: Inter, system-ui, sans-serif; font-style: normal; font-size: 9.5px; font-weight: 700; letter-spacing: .28em; text-transform: uppercase;
+    color: rgba(255,243,214,.82); -webkit-text-fill-color: rgba(255,243,214,.82); }
+  html[data-topbar="halo"] .brand-row .brand-sub::before { content: ""; width: 16px; height: 1px; background: linear-gradient(90deg, transparent, #F2C46E); }
+  html[data-topbar="halo"] .brand-row .brand-sub::after { content: "✦"; font-size: 8px; color: #F2C46E; -webkit-text-fill-color: #F2C46E; letter-spacing: 0; }
+  html[data-topbar="halo"] .brand-row .undo-bar { position: relative; z-index: 1; gap: 0; padding: 3px; border-radius: 999px; background: rgba(255,255,255,.08); box-shadow: inset 0 0 0 1px rgba(255,255,255,.16); }
+  html[data-topbar="halo"] .undo-bar button { width: 32px; height: 32px; background: transparent; box-shadow: none; }
+  html[data-topbar="halo"] .undo-bar button + button { box-shadow: -1px 0 0 rgba(255,255,255,.14); border-radius: 0 999px 999px 0; }
+  html[data-topbar="halo"] .undo-bar button:first-child { border-radius: 999px 0 0 999px; }
+  html[data-topbar="halo"] .brand-row .menu-toggle { z-index: 1; }
+  html[data-topbar="halo"] .mt-avatar { position: relative; width: 44px; height: 44px; font-size: 14.5px; }
+  html[data-topbar="halo"] .mt-avatar::before { content: ""; position: absolute; inset: -4px; border-radius: 50%; z-index: -1;
+    background: conic-gradient(from 0deg, #F6DE9E, #D6528C, #6E9BFF, #5BE0A8, #F6DE9E); animation: halo-spin 6s linear infinite;
+    -webkit-mask: radial-gradient(circle, transparent 58%, #000 60%); mask: radial-gradient(circle, transparent 58%, #000 60%); }
+  html[data-topbar="halo"] .menu-toggle .mt-ic { top: 29px; right: -4px; z-index: 2; }
+}
+@keyframes halo-twinkle { 0% { opacity: .35; } 50% { opacity: 1; } 100% { opacity: .55; } }
+@keyframes halo-sheen { 0%, 55% { left: -40%; } 100% { left: 130%; } }
+@media (prefers-reduced-motion: reduce) { html[data-topbar="halo"] .brand-sparkles, html[data-topbar="halo"] .brand-sheen, html[data-topbar="halo"] .mt-avatar::before { animation: none !important; } html[data-topbar="halo"] .brand-sheen { display: none; } }
+html[data-motion="off"][data-topbar="halo"] .brand-sparkles, html[data-motion="off"][data-topbar="halo"] .mt-avatar::before { animation: none !important; }
+html[data-motion="off"][data-topbar="halo"] .brand-sheen { display: none !important; }
