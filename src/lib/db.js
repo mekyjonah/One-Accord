@@ -63,7 +63,7 @@ const DEFAULTS = {
   live_notes: { from_name: '' },
   sermons: { title: '', main_text: '', readings: [], outline: '' },
   bible_marks: { version: '', style: 'yellow', note: '' },
-  song_week: { note: '', status: 'pending', author: '', author_name: '' },
+  song_week: { note: '', link: '', status: 'pending', author: '', author_name: '' },
   part_audio: { title: '', url: '', path: '', size: 0, mime: '', author: '', author_name: '' },
   my_items: { title: '', note: '', song_key: '', link: '', song_id: null, part_id: null, song_ids: [], audio: '', status: '' },
   service_live: { timers: {} },

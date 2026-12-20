@@ -84,6 +84,23 @@ function noiseBuffer(ac) {
   return b;
 }
 
+// Listen to the key: the key note, then the 1-chord broken and held, on piano. Returns a stop function.
+export function playKey(ac, key, volume = 0.8) {
+  const out = ac.createGain(); out.gain.value = volume; out.connect(ac.destination);
+  const r = 48 + KEYS.indexOf(key || 'C');
+  const t0 = ac.currentTime + 0.05;
+  const note = (t, midi, dur, v) => {
+    const g = ac.createGain(); const fl = ac.createBiquadFilter(); fl.type = 'lowpass'; fl.frequency.setValueAtTime(3200, t); fl.frequency.exponentialRampToValueAtTime(900, t + dur);
+    g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.14 * v, t + 0.006); g.gain.exponentialRampToValueAtTime(0.06 * v, t + 0.3); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    fl.connect(g).connect(out);
+    [['triangle', 1, 1], ['sine', 2, 0.35]].forEach(([type, m, lv]) => { const o = ac.createOscillator(), og = ac.createGain(); o.type = type; o.frequency.value = hz(midi) * m; og.gain.value = lv; o.connect(og).connect(fl); o.start(t); o.stop(t + dur + 0.05); });
+  };
+  note(t0, r, 1.2, 1.3); note(t0, r + 12, 1.2, 1);
+  [0, 4, 7, 12].forEach((x, i) => note(t0 + 0.9 + i * 0.28, r + 12 + x, 1.4, 1));
+  [0, 4, 7].forEach((x) => note(t0 + 2.2, r + 12 + x, 2.6, 0.9)); note(t0 + 2.2, r, 2.6, 1.2);
+  return () => { out.gain.cancelScheduledValues(ac.currentTime); out.gain.setValueAtTime(0.0001, ac.currentTime + 0.05); setTimeout(() => out.disconnect(), 120); };
+}
+
 // opts: { id: rhythm id, n: loop 1-5, bpm, key, volume }
 export function createLoop(ac, opts) {
   const out = ac.createGain();

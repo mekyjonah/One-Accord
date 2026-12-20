@@ -916,3 +916,6 @@ do $$ begin
   begin alter publication supabase_realtime add table public.song_week; exception when others then null; end;
 end $$;
 update storage.buckets set file_size_limit = 52428800, allowed_mime_types = array['audio/*','video/*'] where id = 'audio';
+
+-- Song of the week link (2026-12-20)
+alter table public.song_week add column if not exists link text not null default '';

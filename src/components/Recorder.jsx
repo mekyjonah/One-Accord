@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { RHYTHMS, KEYS, rhythmById, createLoop, loopLabel, ALL_LOOPS } from '../lib/loops.js';
+import { RHYTHMS, KEYS, rhythmById, createLoop, loopLabel, ALL_LOOPS, playKey } from '../lib/loops.js';
 import { useLocal, useRows } from '../lib/useData.js';
 import { insert, update, select } from '../lib/db.js';
 
@@ -44,8 +44,20 @@ export function useLoopPlayer() {
 }
 
 // Choose a rhythm, one of its 5 loops, a key, the tempo and volume. Used by every recorder and the Loop library.
+// Two listen buttons: one for the loop (beside Rhythm) and one for the key (beside Pick a key).
 export function LoopPicker({ value, onChange, playing, onPlay }) {
   const hidden = useHiddenLoops();
+  const [keyOn, setKeyOn] = useState(false);
+  const keyStop = useRef(null);
+  useEffect(() => () => keyStop.current?.(), []);
+  const listenKey = () => {
+    keyStop.current?.();
+    if (keyOn) { setKeyOn(false); return; }
+    keyStop.current = playKey(audioCtx(), value.key, value.volume ?? 0.8);
+    setKeyOn(true);
+    const t = setTimeout(() => setKeyOn(false), 5200);
+    const stop = keyStop.current; keyStop.current = () => { clearTimeout(t); stop(); };
+  };
   const r = rhythmById(value.id);
   const visibleNums = (x) => (x.loops ? x.loops.map((_, i) => i + 1).filter((i) => !hidden.includes(`${x.id}-${i}`)) : []);
   const rhythms = RHYTHMS.filter((x) => (x.loops ? visibleNums(x).length > 0 : !hidden.includes(x.id)));
@@ -54,23 +66,25 @@ export function LoopPicker({ value, onChange, playing, onPlay }) {
   const pickRhythm = (id) => { const nr = rhythmById(id); onChange({ ...value, id, n: nr?.loops ? visibleNums(nr)[0] || 1 : 1, bpm: nr ? nr.bpm : value.bpm }); };
   return (
     <div className="loop-pick">
-      <div className="loop-selects">
-        <label><span>Rhythm</span>
+      <div className="loop-field"><span>Rhythm</span>
+        <div className="loop-line">
           <select className="input" value={r ? value.id : ''} onChange={(e) => pickRhythm(e.target.value)} aria-label="Rhythm">
             <option value="">No loop</option>
             {rhythms.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}
           </select>
-        </label>
-        {r?.loops && (
-          <label><span>Loop</span>
-            <select className="input" value={value.n || 1} onChange={(e) => onChange({ ...value, n: Number(e.target.value) })} aria-label="Loop number">
+          {r?.loops && (
+            <select className="input loop-n" value={value.n || 1} onChange={(e) => onChange({ ...value, n: Number(e.target.value) })} aria-label="Loop number">
               {nums.map((i) => <option key={i} value={i}>Loop {i} ({progOf(i)})</option>)}
             </select>
-          </label>
-        )}
-        <label><span>Pick a key</span>
-          <select className="input" value={value.key} disabled={value.id === 'metronome'} onChange={(e) => onChange({ ...value, key: e.target.value })} aria-label="Pick a key">{KEYS.map((k) => <option key={k}>{k}</option>)}</select>
-        </label>
+          )}
+        </div>
+        {onPlay && <button className={'btn small listen' + (playing ? ' on' : '')} disabled={!r} onClick={onPlay}>{playing ? '■ Stop the loop' : '▶ Listen to the loop'}</button>}
+      </div>
+      <div className="loop-field"><span>Pick a key</span>
+        <div className="loop-line">
+          <select className="input" value={value.key} onChange={(e) => onChange({ ...value, key: e.target.value })} aria-label="Pick a key">{KEYS.map((k) => <option key={k}>{k}</option>)}</select>
+          <button className={'btn small listen' + (keyOn ? ' on' : '')} onClick={listenKey}>{keyOn ? '■ Stop' : '▶ Listen to the key'}</button>
+        </div>
       </div>
       {r && (
         <div className="loop-ctl">
@@ -82,7 +96,6 @@ export function LoopPicker({ value, onChange, playing, onPlay }) {
           <label className="loop-row"><span>Volume</span>
             <input type="range" min="0" max="100" value={Math.round(value.volume * 100)} onChange={(e) => onChange({ ...value, volume: Number(e.target.value) / 100 })} aria-label="Loop volume" />
           </label>
-          {onPlay && <button className="btn small" onClick={onPlay}>{playing ? '■ Stop the loop' : '▶ Listen to the loop'}</button>}
         </div>
       )}
     </div>

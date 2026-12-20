@@ -2,13 +2,13 @@ import { useMemo, useState } from 'react';
 import { useRows } from '../lib/useData.js';
 import { deleteAudio, authorKey } from '../lib/db.js';
 import { dayLabel, todayISO } from '../lib/dates.js';
-import LoopShelf from '../components/LoopShelf.jsx';
+import { LoopPanel } from '../components/LoopShelf.jsx';
 
 // Every audio file of every song list in one place, so storage can be freed without opening each Sunday.
 const mb = (n) => (n / 1048576).toFixed(n < 10485760 ? 1 : 0) + ' MB';
 const FREE_MB = 1024; // Supabase free plan: 1 GB of file storage in all (flyers included)
 
-export default function AudioPage({ ctx }) {
+export default function AudioPage({ ctx, openLoops }) {
   const { rows: audio } = useRows('part_audio');
   const { rows: sundays } = useRows('sundays');
   const ids = useMemo(() => [...new Set((audio || []).map((a) => a.part_id))], [audio]);
@@ -50,9 +50,9 @@ export default function AudioPage({ ctx }) {
           </div>
           {msg && <div className="my-msg" role="status">{msg}</div>}
         </div>
-        <details className="card aud-loops">
+        <details className="card aud-loops" open={openLoops || undefined}>
           <summary><b>Loop library</b> <span className="muted small">· rhythms with kick and piano{ctx.admin ? '' : ' (only the admin can remove loops)'}</span></summary>
-          <LoopShelf ctx={ctx} />
+          <LoopPanel ctx={ctx} />
         </details>
         {!audio.length && <div className="card muted">Nothing here yet. Add or record audio, or add a video, under any song list of a service (Chargeup, Opening, Worship…).</div>}
         {groups.map(({ s, items }) => (

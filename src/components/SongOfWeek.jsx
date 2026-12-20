@@ -12,11 +12,17 @@ export function weekOf(dateISO) {
   return d.toISOString().slice(0, 10);
 }
 
+// A YouTube or Spotify link (or any web link) to listen to the song.
+const cleanLink = (v) => { const t = (v || '').trim(); if (!t) return ''; const u = /^https?:\/\//i.test(t) ? t : 'https://' + t; try { return new URL(u).protocol.startsWith('http') ? u : ''; } catch { return ''; } };
+const linkKind = (u) => (/youtu\.?be/i.test(u) ? 'YouTube' : /spotify/i.test(u) ? 'Spotify' : 'the web');
+
 export default function SongOfWeek({ ctx, songs, refDate }) {
   const week = weekOf(refDate);
   const { rows } = useRows('song_week', { week });
   const [open, setOpen] = useState(false);
   const [note, setNote] = useState('');
+  const [link, setLink] = useState('');
+  const [editLink, setEditLink] = useState(null);
   const [msg, setMsg] = useState('');
   const me = authorKey(ctx);
   const approver = ctx.admin || ctx.staff;
@@ -28,9 +34,9 @@ export default function SongOfWeek({ ctx, songs, refDate }) {
   const song = current && byId[current.song_id];
 
   const suggest = async (s) => {
-    await insert('song_week', { week, song_id: s.id, note: note.trim(), status: approver ? 'approved' : 'pending', author: me, author_name: ctx.me?.name || 'Admin' });
+    await insert('song_week', { week, song_id: s.id, note: note.trim(), link: cleanLink(link), status: approver ? 'approved' : 'pending', author: me, author_name: ctx.me?.name || 'Admin' });
     if (approver) for (const r of list.filter((x) => x.status === 'approved')) await update('song_week', r.id, { status: 'replaced' });
-    setOpen(false); setNote('');
+    setOpen(false); setNote(''); setLink('');
     setMsg(approver ? `“${s.title}” is now the song of the week.` : `Thank you! “${s.title}” was sent to the leaders for approval.`);
   };
   const approve = async (r) => {
@@ -47,10 +53,21 @@ export default function SongOfWeek({ ctx, songs, refDate }) {
           {current.note && <em>“{current.note}”</em>}
           <span className="sow-by">Suggested by {current.author_name}</span>
         </a>
-      ) : <p className="sow-empty">No song of the week yet. {approver ? 'Choose one for the choir.' : 'Suggest one, and a leader will pick it.'}</p>}
+      ) : null}
+      {song && current.link && <a className={'sow-listen ' + linkKind(current.link).toLowerCase()} href={current.link} target="_blank" rel="noopener noreferrer">▶ Listen on {linkKind(current.link)}</a>}
+      {song && approver && editLink === null && <button className="sow-link small" onClick={() => setEditLink(current.link || '')}>{current.link ? 'Change the YouTube / Spotify link' : '+ Add a YouTube or Spotify link'}</button>}
+      {song && approver && editLink !== null && (
+        <div className="sow-form row" style={{ gap: 6 }}>
+          <input className="input" style={{ flex: 1, minWidth: 180 }} placeholder="Paste a YouTube or Spotify link" value={editLink} onChange={(e) => setEditLink(e.target.value)} aria-label="YouTube or Spotify link" />
+          <button className="btn small primary" onClick={async () => { await update('song_week', current.id, { link: cleanLink(editLink) }); setEditLink(null); }}>Save</button>
+          <button className="btn small ghost" onClick={() => setEditLink(null)}>Cancel</button>
+        </div>
+      )}
+      {!song ? <p className="sow-empty">No song of the week yet. {approver ? 'Choose one for the choir.' : 'Suggest one, and a leader will pick it.'}</p> : null}
       {open && (
         <div className="sow-form">
           <input className="input" placeholder="Why this song? (optional)" value={note} onChange={(e) => setNote(e.target.value)} aria-label="Why this song" />
+          <input className="input" placeholder="YouTube or Spotify link (optional)" value={link} onChange={(e) => setLink(e.target.value)} aria-label="YouTube or Spotify link" inputMode="url" />
           <SongPicker songs={songs || []} onPick={suggest} />
           <button className="btn small ghost" onClick={() => setOpen(false)}>Cancel</button>
         </div>
@@ -62,7 +79,7 @@ export default function SongOfWeek({ ctx, songs, refDate }) {
           <div className="sow-eyebrow">SUGGESTIONS TO APPROVE</div>
           {pending.map((r) => (
             <div key={r.id} className="sow-sug">
-              <span><b>{byId[r.song_id].title}</b><small> · {r.author_name}{r.note ? ` · “${r.note}”` : ''}</small></span>
+              <span><b>{byId[r.song_id].title}</b><small> · {r.author_name}{r.note ? ` · “${r.note}”` : ''}</small>{r.link && <> · <a href={r.link} target="_blank" rel="noopener noreferrer" className="small">{linkKind(r.link)}</a></>}</span>
               <span className="row" style={{ gap: 6 }}>
                 <button className="btn small primary" onClick={() => approve(r)}>Approve</button>
                 <button className="btn small" onClick={() => update('song_week', r.id, { status: 'declined' })}>Decline</button>

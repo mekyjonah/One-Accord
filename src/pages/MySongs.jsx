@@ -205,7 +205,7 @@ function Voice({ me, notes }) {
   return (
     <section className="card my-sec">
       <h2>Voice notes</h2>
-      <p className="muted small">Hum or sing a tune so you don’t forget it. Pick a loop to sing along with, if you like. <a href="#/loops">Loop library ›</a></p>
+      <p className="muted small">Hum or sing a tune so you don’t forget it. Pick a loop to sing along with, if you like. <a href="#/loops">Loop library (in My audio &amp; videos) ›</a></p>
       <AddMedia name="Voice note" label="Add a voice note" video={false} maxSeconds={300} busy={busy} onFiles={add} />
       {err && <p className="error">{err}</p>}
       <ul className="my-voice">

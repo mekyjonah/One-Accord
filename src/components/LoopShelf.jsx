@@ -1,6 +1,6 @@
-import { useState } from 'react';
-import { RHYTHMS, KEYS } from '../lib/loops.js';
-import { LOOP_DEFAULT, useHiddenLoops, setHiddenLoops, useLoopPlayer } from './Recorder.jsx';
+import { useEffect, useRef, useState } from 'react';
+import { RHYTHMS, createLoop, rhythmById } from '../lib/loops.js';
+import { LOOP_DEFAULT, useHiddenLoops, setHiddenLoops, useLoopPlayer, LoopPicker, audioCtx } from './Recorder.jsx';
 import { useLocal } from '../lib/useData.js';
 
 // All loops, grouped by rhythm: play any of them, choose one for recording.
@@ -21,12 +21,6 @@ export default function LoopShelf({ ctx }) {
   const use = (r, n) => setCfg({ ...cfg, id: r.id, n, bpm: cfg.id === r.id ? cfg.bpm : r.bpm });
   return (
     <div className="loop-shelf">
-      <div className="row" style={{ gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
-        <label className="loop-key"><span>Pick a key</span>
-          <select className="input" value={cfg.key} onChange={(e) => { setCfg({ ...cfg, key: e.target.value }); player.set({ key: e.target.value }); }} aria-label="Pick a key">{KEYS.map((k) => <option key={k}>{k}</option>)}</select>
-        </label>
-        <span className="muted small">The loop marked ✓ is ready when you press Record.</span>
-      </div>
       {err && <p className="error">{err}</p>}
       {RHYTHMS.map((r) => {
         const items = (r.loops ? r.loops.map((_, i) => ({ n: i + 1, key: `${r.id}-${i + 1}`, label: `Loop ${i + 1}` })) : [{ n: 1, key: r.id, label: r.name }])
@@ -53,6 +47,28 @@ export default function LoopShelf({ ctx }) {
         );
       })}
       {admin && hidden.length > 0 && <button className="btn small" onClick={restore}>Bring back removed loops ({hidden.length})</button>}
+    </div>
+  );
+}
+
+// The whole loop library: the picker on top (listen to the loop, listen to the key), then every loop to play or choose.
+export function LoopPanel({ ctx }) {
+  const [cfg, setCfg] = useLocal('choir-loop', LOOP_DEFAULT);
+  const [playing, setPlaying] = useState(false);
+  const ref = useRef(null);
+  useEffect(() => { if (ref.current) { ref.current.set(cfg); if (!rhythmById(cfg.id) && ref.current.playing) { ref.current.stop(); setPlaying(false); } } }, [cfg]);
+  useEffect(() => () => ref.current?.stop(), []);
+  const toggle = () => {
+    if (!rhythmById(cfg.id)) return;
+    const ac = audioCtx();
+    if (!ref.current) { ref.current = createLoop(ac, cfg); ref.current.out.connect(ac.destination); }
+    if (ref.current.playing) { ref.current.stop(); setPlaying(false); } else { ref.current.set(cfg); ref.current.start(); setPlaying(true); }
+  };
+  return (
+    <div className="loop-panel">
+      <LoopPicker value={cfg} onChange={setCfg} playing={playing} onPlay={toggle} />
+      <hr className="loop-sep" />
+      <LoopShelf ctx={ctx} />
     </div>
   );
 }
