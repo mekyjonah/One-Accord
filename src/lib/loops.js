@@ -131,17 +131,46 @@ export async function stretchLoop(ac, buf, start, len, speed, url) {
   return res;
 }
 
-// Listen to the key: the worship pad plays that key's chord (root, third, fifth, with the low root). Returns a stop function.
-export function playKey(ac, key, volume = 0.8, seconds = 5) {
-  const out = ac.createGain(); out.gain.value = volume; out.connect(ac.destination);
-  const r = 48 + KEYS.indexOf(key || 'C');
+// Listen to the key: a grand-piano chord (root, third, fifth) struck in the low, middle and high octave together.
+// Piano sound is built from strings: slightly stretched overtones, two detuned strings per note, a soft hammer knock.
+let noiseBuf = null;
+export function playKey(ac, key, volume = 0.8, seconds = 4.5) {
+  const out = ac.createGain(); out.gain.value = volume * 0.9; out.connect(ac.destination);
+  const comp = ac.createDynamicsCompressor(); comp.threshold.value = -14; comp.ratio.value = 3; comp.connect(out);
+  const r = 48 + KEYS.indexOf(key || 'C'); // C3 … B3
   const t = ac.currentTime + 0.03;
-  const fl = ac.createBiquadFilter(); fl.type = 'lowpass'; fl.frequency.value = 1100; const g = ac.createGain();
-  g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(0.2, t + 0.6); g.gain.setValueAtTime(0.2, t + seconds - 1.2); g.gain.linearRampToValueAtTime(0.0001, t + seconds);
-  fl.connect(g).connect(out);
-  const oscs = [];
-  [r - 12, r, r + 4, r + 7, r + 12].forEach((nn) => [-7, 7].forEach((det) => { const o = ac.createOscillator(); o.type = 'sawtooth'; o.frequency.value = hz(nn); o.detune.value = det; o.connect(fl); o.start(t); o.stop(t + seconds + 0.1); oscs.push(o); }));
-  return () => { const now = ac.currentTime; g.gain.cancelScheduledValues(now); g.gain.setValueAtTime(g.gain.value, now); g.gain.linearRampToValueAtTime(0.0001, now + 0.15); oscs.forEach((o) => { try { o.stop(now + 0.2); } catch { /* done */ } }); setTimeout(() => out.disconnect(), 400); };
+  const notes = [r - 12, r - 12 + 7, r, r + 4, r + 7, r + 12, r + 16, r + 19, r + 24]; // low root+fifth, middle chord, high chord
+  const nodes = [];
+  if (!noiseBuf) { noiseBuf = ac.createBuffer(1, ac.sampleRate * 0.05, ac.sampleRate); const d = noiseBuf.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / d.length); }
+  notes.forEach((m, ni) => {
+    const f0 = hz(m);
+    const vel = m < r ? 0.9 : m > r + 11 ? 0.55 : 0.75;
+    const sustain = Math.max(1.2, 9 - (m - 36) * 0.09); // low notes ring longer
+    const pan = ac.createStereoPanner ? ac.createStereoPanner() : null;
+    const bus = ac.createGain(); bus.gain.value = vel * 0.07;
+    if (pan) { pan.pan.value = Math.max(-0.6, Math.min(0.6, (m - 60) / 30)); bus.connect(pan).connect(comp); } else bus.connect(comp);
+    const B = 0.00025 + (m - 36) * 0.000004; // string stiffness
+    for (let k = 1; k <= 10; k++) {
+      const fk = f0 * k * Math.sqrt(1 + B * k * k);
+      if (fk > 9000) break;
+      const amp = Math.pow(k, -1.15) * (k === 1 ? 1 : 0.9) * (1 - Math.min(0.6, (m - 48) * 0.012 * (k > 4 ? 1 : 0)));
+      const dec = sustain / (1 + 0.35 * (k - 1));
+      [-0.9, 0.9].forEach((cents) => {
+        const o = ac.createOscillator(); o.type = 'sine'; o.frequency.value = fk; o.detune.value = cents + (ni % 2 ? 0.3 : -0.3);
+        const g = ac.createGain();
+        g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(amp, t + 0.004);
+        g.gain.exponentialRampToValueAtTime(amp * 0.35, t + Math.min(0.5, dec * 0.15)); // quick first drop, then a long ring
+        g.gain.exponentialRampToValueAtTime(0.0001, t + Math.min(seconds, dec));
+        o.connect(g).connect(bus); o.start(t); o.stop(t + seconds + 0.1); nodes.push(o, g);
+      });
+    }
+    // hammer knock
+    const ns = ac.createBufferSource(); ns.buffer = noiseBuf; const bp = ac.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = Math.min(4000, f0 * 4); bp.Q.value = 1.2;
+    const ng = ac.createGain(); ng.gain.value = 0.25; ns.connect(bp).connect(ng).connect(bus); ns.start(t); nodes.push(ns);
+  });
+  // gentle release at the end
+  out.gain.setValueAtTime(volume * 0.9, t + seconds - 0.6); out.gain.linearRampToValueAtTime(0.0001, t + seconds);
+  return () => { const now = ac.currentTime; out.gain.cancelScheduledValues(now); out.gain.setValueAtTime(out.gain.value, now); out.gain.linearRampToValueAtTime(0.0001, now + 0.12); setTimeout(() => { nodes.forEach((x) => { try { x.stop && x.stop(); } catch { /* done */ } }); out.disconnect(); }, 250); };
 }
 
 // opts: { id: rhythm id, n: loop 1-5, bpm, key, volume }
