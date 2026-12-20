@@ -17,7 +17,7 @@ export default function LoopShelf({ ctx }) {
     try { await setHiddenLoops([...hidden, key]); } catch (e) { setErr(e.message || String(e)); }
   };
   const restore = async () => { try { await setHiddenLoops([]); } catch (e) { setErr(e.message || String(e)); } };
-  const play = (r, n, key) => player.toggle({ id: r.id, n, bpm: cfg.id === r.id ? cfg.bpm : r.bpm, key: cfg.key, volume: cfg.volume }, key);
+  const play = (r, n, key) => player.toggle({ id: r.id, n, bpm: cfg.id === r.id ? cfg.bpm : r.bpm, key: cfg.key, volume: cfg.volume, speed: cfg.speed || 100 }, key);
   const use = (r, n) => setCfg({ ...cfg, id: r.id, n, bpm: cfg.id === r.id ? cfg.bpm : r.bpm });
   return (
     <div className="loop-shelf">

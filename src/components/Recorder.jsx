@@ -3,7 +3,7 @@ import { RHYTHMS, KEYS, rhythmById, createLoop, loopLabel, ALL_LOOPS, playKey, l
 import { useLocal, useRows } from '../lib/useData.js';
 import { insert, update, select } from '../lib/db.js';
 
-export const LOOP_DEFAULT = { id: '', n: 1, bpm: 80, key: 'C', volume: 0.7, mix: true };
+export const LOOP_DEFAULT = { id: '', n: 1, bpm: 80, key: 'C', volume: 0.7, mix: true, speed: 100 };
 
 // One audio engine for the whole app (phones allow only a few).
 let shared = null;
@@ -88,11 +88,16 @@ export function LoopPicker({ value, onChange, playing, onPlay }) {
       </div>
       {r && (
         <div className="loop-ctl">
-          <div className="muted small">{r.desc}{r.recorded ? ' · these play in their own key and speed' : r.loops ? ' · kick, piano and claps' : ''}</div>
-          {!r.recorded && <label className="loop-row"><span>Tempo</span>
-            <input type="range" min="50" max="160" value={value.bpm} onChange={(e) => onChange({ ...value, bpm: Number(e.target.value) })} aria-label="Tempo in beats per minute" />
-            <b>{value.bpm} BPM</b>
-          </label>}
+          <div className="muted small">{r.desc}{r.recorded ? ' · they keep their own key; the tempo can change' : r.loops ? ' · kick, piano and claps' : ''}</div>
+          {r.recorded
+            ? <label className="loop-row"><span>Tempo</span>
+              <input type="range" min="70" max="130" value={value.speed || 100} onChange={(e) => onChange({ ...value, speed: Number(e.target.value) })} aria-label="Tempo in percent" />
+              <b>{(value.speed || 100) === 100 ? 'Normal' : (value.speed > 100 ? '+' : '') + ((value.speed || 100) - 100) + '%'}</b>
+            </label>
+            : <label className="loop-row"><span>Tempo</span>
+              <input type="range" min="50" max="160" value={value.bpm} onChange={(e) => onChange({ ...value, bpm: Number(e.target.value) })} aria-label="Tempo in beats per minute" />
+              <b>{value.bpm} BPM</b>
+            </label>}
           <label className="loop-row"><span>Volume</span>
             <input type="range" min="0" max="100" value={Math.round(value.volume * 100)} onChange={(e) => onChange({ ...value, volume: Number(e.target.value) / 100 })} aria-label="Loop volume" />
           </label>
