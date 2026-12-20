@@ -27,14 +27,8 @@ export const RHYTHMS = [
       { kick: [0, 3, 8, 11], piano: R('0:2 2:2 4:2 6:1 7:1 8:4 12:4') },
       { kick: [0, 4, 8, 12], piano: R('0:6 6:2 8:6 14:2') },
     ] },
-  { id: 'cworship', name: 'Contemporary worship', desc: 'Slow and spacious, long piano chords', bpm: 70, steps: 16, claps: [12], soft: true, hats: [],
-    loops: [
-      { kick: [0], piano: R('0:16') },
-      { kick: [0, 10], piano: R('0:8 8:8') },
-      { kick: [0, 8], piano: R('0:6 6:2 8:8') },
-      { kick: [0, 7, 10], piano: R('0:2:0 2:2:1 4:2:2 6:2:1 8:2:0 10:2:1 12:4:2') },
-      { kick: [0, 3, 8], piano: R('0:3 3:3 6:10') },
-    ] },
+  { id: 'cworship', name: 'Contemporary worship', desc: 'Recorded worship loops, slow and spacious', bpm: 70, steps: 16, recorded: true,
+    loops: [{ n: 1, url: './loops/worship/loop-1.mp3', len: 120.0 }, { n: 2, url: './loops/worship/loop-2.mp3', len: 120.0 }, { n: 3, url: './loops/worship/loop-3.mp3', len: 119.99977 }, { n: 4, url: './loops/worship/loop-4.mp3', len: 116.75676 }, { n: 5, url: './loops/worship/loop-5.mp3', len: 121.6 }, { n: 6, url: './loops/worship/loop-6.mp3', len: 124.8 }, { n: 7, url: './loops/worship/loop-7.mp3', len: 120.0 }, { n: 8, url: './loops/worship/loop-8.mp3', len: 120.0 }, { n: 9, url: './loops/worship/loop-9.mp3', len: 128.0 }, { n: 10, url: './loops/worship/loop-10.mp3', len: 120.0 }, { n: 11, url: './loops/worship/loop-11.mp3', len: 119.99998 }, { n: 12, url: './loops/worship/loop-12.mp3', len: 112.49982 }, { n: 13, url: './loops/worship/loop-13.mp3', len: 120.0 }, { n: 14, url: './loops/worship/loop-14.mp3', len: 117.67741 }, { n: 15, url: './loops/worship/loop-15.mp3', len: 120.0 }, { n: 16, url: './loops/worship/loop-16.mp3', len: 116.47059 }, { n: 17, url: './loops/worship/loop-17.mp3', len: 120.0 }, { n: 18, url: './loops/worship/loop-18.mp3', len: 128.0 }, { n: 19, url: './loops/worship/loop-19.mp3', len: 117.59531 }, { n: 20, url: './loops/worship/loop-20.mp3', len: 123.42857 }] },
   { id: 'sixeight', name: '6/8 worship', desc: 'Rolling 6/8 feel, counted 1-2-3 4-5-6', bpm: 60, steps: 12, eighths: true, claps: [3, 9], hats: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11],
     loops: [
       { kick: [0, 6], piano: R('0:3 3:3 6:3 9:3') },
