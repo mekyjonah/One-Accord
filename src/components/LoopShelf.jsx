@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { RHYTHMS, createLoop, rhythmById } from '../lib/loops.js';
+import { RHYTHMS, createLoop, rhythmById, loopNums } from '../lib/loops.js';
 import { LOOP_DEFAULT, useHiddenLoops, setHiddenLoops, useLoopPlayer, LoopPicker, audioCtx } from './Recorder.jsx';
 import { useLocal } from '../lib/useData.js';
 
@@ -23,16 +23,16 @@ export default function LoopShelf({ ctx }) {
     <div className="loop-shelf">
       {err && <p className="error">{err}</p>}
       {RHYTHMS.map((r) => {
-        const items = (r.loops ? r.loops.map((_, i) => ({ n: i + 1, key: `${r.id}-${i + 1}`, label: `Loop ${i + 1}` })) : [{ n: 1, key: r.id, label: r.name }])
+        const items = (r.loops ? loopNums(r).map((n) => ({ n, key: `${r.id}-${n}`, label: `Loop ${n}` })) : [{ n: 1, key: r.id, label: r.name }])
           .filter((x) => !hidden.includes(x.key));
         if (!items.length) return null;
         return (
           <section key={r.id} className="loop-group">
-            <h3>{r.name} <span className="muted small">· {r.bpm} BPM</span></h3>
+            <h3>{r.name} {!r.recorded && <span className="muted small">· {r.bpm} BPM</span>}</h3>
             <div className="muted small">{r.desc}</div>
             <div className="loop-items">
               {items.map((x) => {
-                const on = cfg.id === r.id && (r.loops ? (cfg.n || 1) === x.n : true);
+                const on = cfg.id === r.id && (r.loops ? (cfg.n || loopNums(r)[0]) === x.n : true);
                 const name = r.loops ? `${r.name} · ${x.label}` : r.name;
                 return (
                   <div key={x.key} className={'loop-item' + (on ? ' on' : '')}>

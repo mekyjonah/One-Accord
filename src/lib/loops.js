@@ -13,14 +13,9 @@ const triad = (root, d) => { const [o, q] = DEG[d]; const r = root + o; return [
 const R = (s) => s.split(' ').map((x) => { const [a, b, c] = x.split(':').map(Number); return [a, b || 1, Number.isNaN(c) ? undefined : c]; });
 
 export const RHYTHMS = [
-  { id: 'calypso', name: 'Calypso praise (2 clap)', desc: 'Bright island praise, two claps in every bar', bpm: 112, steps: 16, claps: [4, 12], hats: [2, 6, 10, 14],
-    loops: [
-      { kick: [0, 4, 8, 12], piano: R('2:2 6:2 10:2 14:2') },
-      { kick: [0, 4, 8, 12, 14], piano: R('0:2 3:1 6:2 10:2 14:1') },
-      { kick: [0, 6, 8, 12], piano: R('2:1 3:1 6:2 10:1 11:1 14:2') },
-      { kick: [0, 4, 7, 8, 12], piano: R('0:3 3:3 6:2 8:3 11:3 14:2') },
-      { kick: [0, 3, 8, 11], piano: R('2:2 5:1 6:2 10:2 13:1 14:2') },
-    ] },
+  // Calypso praise: real recorded loops from Bea (Dec 2026), 2-minute clips in public/loops/calypso/. Fixed key and tempo.
+  { id: 'calypso', name: 'Calypso praise (2 clap)', desc: 'Recorded praise loops, two claps in every bar', bpm: 136, steps: 16, recorded: true,
+    loops: [{ n: 1, url: './loops/calypso/loop-1.mp3', bpm: 140 }, { n: 2, url: './loops/calypso/loop-2.mp3', bpm: 140 }, { n: 3, url: './loops/calypso/loop-3.mp3', bpm: 136 }, { n: 4, url: './loops/calypso/loop-4.mp3', bpm: 126 }, { n: 5, url: './loops/calypso/loop-5.mp3', bpm: 120 }, { n: 6, url: './loops/calypso/loop-6.mp3', bpm: 134 }, { n: 7, url: './loops/calypso/loop-7.mp3', bpm: 96 }, { n: 8, url: './loops/calypso/loop-8.mp3', bpm: 132 }, { n: 9, url: './loops/calypso/loop-9.mp3', bpm: 89 }, { n: 10, url: './loops/calypso/loop-10.mp3', bpm: 136 }, { n: 12, url: './loops/calypso/loop-12.mp3', bpm: 140 }, { n: 13, url: './loops/calypso/loop-13.mp3', bpm: 136 }] },
   { id: 'highlife', name: 'Highlife (3 clap praise)', desc: 'West African highlife, three claps in every bar', bpm: 116, steps: 16, claps: [4, 10, 14], hats: [0, 2, 4, 6, 8, 10, 12, 14],
     loops: [
       { kick: [0, 8], piano: R('0:1:0 3:1:2 6:1:1 8:1:0 10:1:2 12:2') },
@@ -66,12 +61,22 @@ export const RHYTHMS = [
   { id: 'drone', name: 'Drone', desc: 'Root and fifth held, to find the key and stay in tune', bpm: 60, steps: 16, simple: true },
 ];
 export const rhythmById = (id) => RHYTHMS.find((r) => r.id === id) || null;
+// The numbers of a rhythm's loops (recorded loops keep their own numbers, e.g. 1–10, 12, 13).
+export const loopNums = (r) => (r?.loops ? r.loops.map((l, i) => l.n ?? i + 1) : []);
+const loopOf = (r, n) => r.loops.find((l, i) => (l.n ?? i + 1) === n) || r.loops[0];
 // Every loop as its own entry (for lists): { key: 'calypso-1', rhythm, n, prog }
 export const ALL_LOOPS = RHYTHMS.flatMap((r) => (r.loops
-  ? r.loops.map((_, i) => ({ key: `${r.id}-${i + 1}`, rhythm: r, n: i + 1, prog: PROG_NAME(PROGS[i]) }))
+  ? r.loops.map((l, i) => ({ key: `${r.id}-${l.n ?? i + 1}`, rhythm: r, n: l.n ?? i + 1, prog: r.recorded ? '' : PROG_NAME(PROGS[i]) }))
   : [{ key: r.id, rhythm: r, n: 0, prog: '' }]));
-export const loopKey = (cfg) => { const r = rhythmById(cfg?.id); if (!r) return ''; return r.loops ? `${r.id}-${cfg.n || 1}` : r.id; };
-export const loopLabel = (cfg) => { const r = rhythmById(cfg?.id); if (!r) return ''; return r.loops ? `${r.name} · Loop ${cfg.n || 1}` : r.name; };
+export const loopKey = (cfg) => { const r = rhythmById(cfg?.id); if (!r) return ''; return r.loops ? `${r.id}-${cfg.n || loopNums(r)[0]}` : r.id; };
+export const loopLabel = (cfg) => { const r = rhythmById(cfg?.id); if (!r) return ''; return r.loops ? `${r.name} · Loop ${cfg.n || loopNums(r)[0]}` : r.name; };
+
+// Recorded loops are fetched once and kept.
+const buffers = new Map();
+function loadBuffer(ac, url) {
+  if (!buffers.has(url)) buffers.set(url, fetch(url).then((r) => { if (!r.ok) throw new Error('Loop not found'); return r.arrayBuffer(); }).then((b) => new Promise((ok, bad) => ac.decodeAudioData(b, ok, bad))).catch((e) => { buffers.delete(url); throw e; }));
+  return buffers.get(url);
+}
 // kept for older code: the rhythm by id
 export const loopById = rhythmById;
 
@@ -84,21 +89,17 @@ function noiseBuffer(ac) {
   return b;
 }
 
-// Listen to the key: the key note, then the 1-chord broken and held, on piano. Returns a stop function.
-export function playKey(ac, key, volume = 0.8) {
+// Listen to the key: the worship pad plays that key's chord (root, third, fifth, with the low root). Returns a stop function.
+export function playKey(ac, key, volume = 0.8, seconds = 5) {
   const out = ac.createGain(); out.gain.value = volume; out.connect(ac.destination);
   const r = 48 + KEYS.indexOf(key || 'C');
-  const t0 = ac.currentTime + 0.05;
-  const note = (t, midi, dur, v) => {
-    const g = ac.createGain(); const fl = ac.createBiquadFilter(); fl.type = 'lowpass'; fl.frequency.setValueAtTime(3200, t); fl.frequency.exponentialRampToValueAtTime(900, t + dur);
-    g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.14 * v, t + 0.006); g.gain.exponentialRampToValueAtTime(0.06 * v, t + 0.3); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-    fl.connect(g).connect(out);
-    [['triangle', 1, 1], ['sine', 2, 0.35]].forEach(([type, m, lv]) => { const o = ac.createOscillator(), og = ac.createGain(); o.type = type; o.frequency.value = hz(midi) * m; og.gain.value = lv; o.connect(og).connect(fl); o.start(t); o.stop(t + dur + 0.05); });
-  };
-  note(t0, r, 1.2, 1.3); note(t0, r + 12, 1.2, 1);
-  [0, 4, 7, 12].forEach((x, i) => note(t0 + 0.9 + i * 0.28, r + 12 + x, 1.4, 1));
-  [0, 4, 7].forEach((x) => note(t0 + 2.2, r + 12 + x, 2.6, 0.9)); note(t0 + 2.2, r, 2.6, 1.2);
-  return () => { out.gain.cancelScheduledValues(ac.currentTime); out.gain.setValueAtTime(0.0001, ac.currentTime + 0.05); setTimeout(() => out.disconnect(), 120); };
+  const t = ac.currentTime + 0.03;
+  const fl = ac.createBiquadFilter(); fl.type = 'lowpass'; fl.frequency.value = 1100; const g = ac.createGain();
+  g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(0.2, t + 0.6); g.gain.setValueAtTime(0.2, t + seconds - 1.2); g.gain.linearRampToValueAtTime(0.0001, t + seconds);
+  fl.connect(g).connect(out);
+  const oscs = [];
+  [r - 12, r, r + 4, r + 7, r + 12].forEach((nn) => [-7, 7].forEach((det) => { const o = ac.createOscillator(); o.type = 'sawtooth'; o.frequency.value = hz(nn); o.detune.value = det; o.connect(fl); o.start(t); o.stop(t + seconds + 0.1); oscs.push(o); }));
+  return () => { const now = ac.currentTime; g.gain.cancelScheduledValues(now); g.gain.setValueAtTime(g.gain.value, now); g.gain.linearRampToValueAtTime(0.0001, now + 0.15); oscs.forEach((o) => { try { o.stop(now + 0.2); } catch { /* done */ } }); setTimeout(() => out.disconnect(), 400); };
 }
 
 // opts: { id: rhythm id, n: loop 1-5, bpm, key, volume }
@@ -133,11 +134,33 @@ export function createLoop(ac, opts) {
   };
   const root = () => 48 + KEYS.indexOf(key || 'C');
   const rh = () => rhythmById(id);
+  const loopKeyOf = () => `${id}-${n}`;
   const steps = () => rh()?.steps || 16;
   const stepDur = () => (rh()?.eighths ? 60 / bpm / 3 : 60 / bpm / 4);
 
+  // Recorded loops: the 2-minute clip plays again and again, with a soft 1.5 s crossfade at each join.
+  const XF = 1.5;
+  let fileBuf = null, fileNext = 0, fileUrl = '';
+  const fileChunk = (t) => {
+    const src = ac.createBufferSource(), g = ac.createGain(); src.buffer = fileBuf;
+    const d = fileBuf.duration;
+    g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(1, t + XF); g.gain.setValueAtTime(1, t + d - XF); g.gain.linearRampToValueAtTime(0.0001, t + d);
+    src.connect(g).connect(out); src.start(t); keep(src, t + d + 0.05);
+    fileNext = t + d - XF;
+  };
+  async function startFile() {
+    const r = rh(); const L = loopOf(r, n); fileUrl = L.url;
+    try { fileBuf = await loadBuffer(ac, L.url); } catch { fileBuf = null; return; }
+    if (!timer || fileUrl !== L.url) return;
+    const t = ac.currentTime + 0.05;
+    // first chunk starts at full volume
+    const src = ac.createBufferSource(); src.buffer = fileBuf; const g = ac.createGain(); const d = fileBuf.duration;
+    g.gain.setValueAtTime(1, t); g.gain.setValueAtTime(1, t + d - XF); g.gain.linearRampToValueAtTime(0.0001, t + d);
+    src.connect(g).connect(out); src.start(t); keep(src, t + d + 0.05); fileNext = t + d - XF;
+  }
+
   function play(t, s, b) {
-    const r = rh(); if (!r) return;
+    const r = rh(); if (!r || r.recorded) return;
     const sd = stepDur();
     if (r.simple) {
       const chord = triad(root() + 12, PROGS[1][b % 4]);
@@ -146,7 +169,7 @@ export function createLoop(ac, opts) {
       if (id === 'drone' && s === 0 && b % 2 === 0) padChord(t, [root(), root() + 7, root() + 12], sd * 32);
       return;
     }
-    const L = r.loops[(n - 1) % r.loops.length];
+    const L = loopOf(r, n);
     const prog = PROGS[(n - 1) % PROGS.length];
     const deg = prog[b % 4];
     const chord = triad(root() + 12, deg);
@@ -163,6 +186,7 @@ export function createLoop(ac, opts) {
   }
 
   function tick() {
+    if (rh()?.recorded) { if (fileBuf && fileNext && fileNext < ac.currentTime + 0.5) fileChunk(fileNext); return; }
     while (nextT < ac.currentTime + 0.12) {
       play(nextT, step, bar);
       nextT += stepDur();
@@ -172,7 +196,7 @@ export function createLoop(ac, opts) {
   }
   return {
     out,
-    start() { if (timer) return; step = 0; bar = 0; nextT = ac.currentTime + 0.06; tick(); timer = setInterval(tick, 25); },
+    start() { if (timer) return; step = 0; bar = 0; nextT = ac.currentTime + 0.06; fileNext = 0; fileBuf = null; timer = setInterval(tick, 25); if (rh()?.recorded) startFile(); else tick(); },
     stop() {
       clearInterval(timer); timer = null;
       const t = ac.currentTime;
@@ -181,8 +205,11 @@ export function createLoop(ac, opts) {
     },
     set(p) {
       if (p.bpm) bpm = p.bpm; if (p.key) key = p.key;
+      const was = loopKeyOf();
       if (p.id && p.id !== id) { id = p.id; step = 0; }
       if (p.n) n = p.n;
+      // switching to or between recorded loops while playing: start the new clip
+      if (timer && loopKeyOf() !== was && (rhythmById(id)?.recorded || was.startsWith('calypso'))) { live.forEach((x) => { try { x.stop(); } catch { /* ended */ } }); live.clear(); fileBuf = null; fileNext = 0; step = 0; nextT = ac.currentTime + 0.06; if (rh()?.recorded) startFile(); }
       if (p.volume != null) { opts.volume = p.volume; out.gain.value = p.volume; }
     },
     get playing() { return !!timer; },

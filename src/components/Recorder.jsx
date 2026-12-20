@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { RHYTHMS, KEYS, rhythmById, createLoop, loopLabel, ALL_LOOPS, playKey } from '../lib/loops.js';
+import { RHYTHMS, KEYS, rhythmById, createLoop, loopLabel, ALL_LOOPS, playKey, loopNums } from '../lib/loops.js';
 import { useLocal, useRows } from '../lib/useData.js';
 import { insert, update, select } from '../lib/db.js';
 
@@ -50,16 +50,16 @@ export function LoopPicker({ value, onChange, playing, onPlay }) {
   const [keyOn, setKeyOn] = useState(false);
   const keyStop = useRef(null);
   useEffect(() => () => keyStop.current?.(), []);
-  const listenKey = () => {
+  const listenKey = (k = value.key, toggle = true) => {
     keyStop.current?.();
-    if (keyOn) { setKeyOn(false); return; }
-    keyStop.current = playKey(audioCtx(), value.key, value.volume ?? 0.8);
+    if (keyOn && toggle) { setKeyOn(false); return; }
+    keyStop.current = playKey(audioCtx(), k, value.volume ?? 0.8);
     setKeyOn(true);
     const t = setTimeout(() => setKeyOn(false), 5200);
     const stop = keyStop.current; keyStop.current = () => { clearTimeout(t); stop(); };
   };
   const r = rhythmById(value.id);
-  const visibleNums = (x) => (x.loops ? x.loops.map((_, i) => i + 1).filter((i) => !hidden.includes(`${x.id}-${i}`)) : []);
+  const visibleNums = (x) => loopNums(x).filter((i) => !hidden.includes(`${x.id}-${i}`));
   const rhythms = RHYTHMS.filter((x) => (x.loops ? visibleNums(x).length > 0 : !hidden.includes(x.id)));
   const nums = r ? visibleNums(r) : [];
   const progOf = (i) => ALL_LOOPS.find((l) => l.key === `${r.id}-${i}`)?.prog;
@@ -74,7 +74,7 @@ export function LoopPicker({ value, onChange, playing, onPlay }) {
           </select>
           {r?.loops && (
             <select className="input loop-n" value={value.n || 1} onChange={(e) => onChange({ ...value, n: Number(e.target.value) })} aria-label="Loop number">
-              {nums.map((i) => <option key={i} value={i}>Loop {i} ({progOf(i)})</option>)}
+              {nums.map((i) => <option key={i} value={i}>Loop {i}{progOf(i) ? ` (${progOf(i)})` : ''}</option>)}
             </select>
           )}
         </div>
@@ -82,17 +82,17 @@ export function LoopPicker({ value, onChange, playing, onPlay }) {
       </div>
       <div className="loop-field"><span>Pick a key</span>
         <div className="loop-line">
-          <select className="input" value={value.key} onChange={(e) => onChange({ ...value, key: e.target.value })} aria-label="Pick a key">{KEYS.map((k) => <option key={k}>{k}</option>)}</select>
-          <button className={'btn small listen' + (keyOn ? ' on' : '')} onClick={listenKey}>{keyOn ? '■ Stop' : '▶ Listen to the key'}</button>
+          <select className="input" value={value.key} onChange={(e) => { onChange({ ...value, key: e.target.value }); listenKey(e.target.value, false); }} aria-label="Pick a key">{KEYS.map((k) => <option key={k}>{k}</option>)}</select>
+          <button className={'btn small listen' + (keyOn ? ' on' : '')} onClick={() => listenKey()}>{keyOn ? '■ Stop' : '▶ Listen to the key'}</button>
         </div>
       </div>
       {r && (
         <div className="loop-ctl">
-          <div className="muted small">{r.desc}{r.loops ? ' · kick, piano and claps' : ''}</div>
-          <label className="loop-row"><span>Tempo</span>
+          <div className="muted small">{r.desc}{r.recorded ? ' · these play in their own key and speed' : r.loops ? ' · kick, piano and claps' : ''}</div>
+          {!r.recorded && <label className="loop-row"><span>Tempo</span>
             <input type="range" min="50" max="160" value={value.bpm} onChange={(e) => onChange({ ...value, bpm: Number(e.target.value) })} aria-label="Tempo in beats per minute" />
             <b>{value.bpm} BPM</b>
-          </label>
+          </label>}
           <label className="loop-row"><span>Volume</span>
             <input type="range" min="0" max="100" value={Math.round(value.volume * 100)} onChange={(e) => onChange({ ...value, volume: Number(e.target.value) / 100 })} aria-label="Loop volume" />
           </label>
