@@ -131,7 +131,7 @@ export async function stretchLoop(ac, buf, start, len, speed, url) {
   return res;
 }
 
-// Listen to the key: the key's chord on piano, struck in the low, middle and high octave one after another, then held in all three. Returns a stop function.
+// Listen to the key: the key's chord on piano, struck twice in the middle octave and twice in the high octave, slowly, then held. Returns a stop function.
 export function playKey(ac, key, volume = 0.8) {
   const out = ac.createGain(); out.gain.value = volume; out.connect(ac.destination);
   const r = 48 + KEYS.indexOf(key || 'C');
@@ -142,12 +142,11 @@ export function playKey(ac, key, volume = 0.8) {
     fl.connect(g).connect(out);
     [['triangle', 1, 1], ['sine', 2, 0.35]].forEach(([type, m, lv]) => { const o = ac.createOscillator(), og = ac.createGain(); o.type = type; o.frequency.value = hz(midi) * m; og.gain.value = lv; o.connect(og).connect(fl); o.start(t); o.stop(t + dur + 0.05); });
   };
-  // the same chord, struck again and again: low octave, middle octave, high octave, then held in all three
+  // the same chord, slowly: struck twice in the middle octave, twice in the high octave, then held in both
   const chord = (t, base, dur, v) => [0, 4, 7].forEach((x) => note(t, base + x, dur, v));
-  chord(t0, r - 12, 1.3, 1.2);
-  chord(t0 + 0.7, r, 1.3, 1);
-  chord(t0 + 1.4, r + 12, 1.3, 0.9);
-  chord(t0 + 2.2, r - 12, 2.6, 1); chord(t0 + 2.2, r, 2.6, 0.9); chord(t0 + 2.2, r + 12, 2.6, 0.7);
+  chord(t0, r, 1.6, 1); chord(t0 + 1.3, r, 1.6, 1);
+  chord(t0 + 2.6, r + 12, 1.6, 0.9); chord(t0 + 3.9, r + 12, 1.6, 0.9);
+  chord(t0 + 5.2, r, 3, 0.9); chord(t0 + 5.2, r + 12, 3, 0.75);
   return () => { out.gain.cancelScheduledValues(ac.currentTime); out.gain.setValueAtTime(0.0001, ac.currentTime + 0.05); setTimeout(() => out.disconnect(), 120); };
 }
 
