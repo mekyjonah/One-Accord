@@ -12,8 +12,9 @@ const KEY = isDemo ? '' : import.meta.env.VITE_SUPABASE_ANON_KEY || PUBLIC_KEY;
 export const ADMIN_EMAIL = 'admin@newlife-choir.app';
 export const CHOIR_EMAIL = 'choir@newlife-choir.app';
 export const DEMO = !URL || !KEY;
+export const FUNCTIONS_URL = URL ? URL + '/functions/v1' : '';
 
-const TABLES = ['songs', 'template_parts', 'sundays', 'sunday_parts', 'sunday_songs', 'members', 'rehearsals', 'attendance', 'swap_requests', 'absences', 'settings', 'programme_items', 'programme_scripts', 'moderator_notes', 'announcements', 'live_notes', 'service_live', 'sermons', 'bible_marks', 'my_items', 'part_audio', 'song_week'];
+const TABLES = ['songs', 'template_parts', 'sundays', 'sunday_parts', 'sunday_songs', 'members', 'rehearsals', 'attendance', 'swap_requests', 'absences', 'settings', 'programme_items', 'programme_scripts', 'moderator_notes', 'announcements', 'live_notes', 'service_live', 'sermons', 'bible_marks', 'my_items', 'part_audio', 'song_week', 'song_week_learned'];
 const listeners = new Set();
 // Changes are announced in small batches, so adding a whole year doesn't reload the lists hundreds of times.
 const pendingTables = new Set(); let emitTimer = null;
@@ -173,7 +174,7 @@ async function rawRemove(table, id) {
 // ---------- Undo / redo (this phone, since the app was opened) ----------
 // Every change made through insert/update/remove is remembered with a way to take it back.
 // Changes made within a moment of each other (one tap that saves several rows) undo together.
-const NO_UNDO = new Set(['service_live', 'part_audio']); // audio: the file itself is gone after a delete
+const NO_UNDO = new Set(['service_live', 'part_audio', 'song_week_learned']); // audio: the file itself is gone after a delete
 const NO_UNDO_REMOVE = new Set(['sundays', 'members', 'songs']); // big deletes: they ask first and cascade widely
 const CHILDREN = { sunday_parts: [['sunday_songs', 'part_id']], programme_items: [['programme_scripts', 'item_id']], rehearsals: [['attendance', 'event_id']] };
 const NULLED = { sunday_parts: [['programme_items', 'part_id']] };

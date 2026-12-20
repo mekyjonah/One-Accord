@@ -9,6 +9,7 @@ import { useBibleIndex, parseRef, formatRef, defaultVersion } from '../lib/bible
 import { Search, Music, Calendar, Cross, Star, Users, Away, Audio } from '../components/Icons.jsx';
 import HomeHero from '../components/HomeHero.jsx';
 import SongOfWeek from '../components/SongOfWeek.jsx';
+import NotifyCard from '../components/NotifyCard.jsx';
 
 // Home: what this person needs next, in plain words. One search box finds everything.
 const hour = new Date().getHours();
@@ -84,6 +85,8 @@ export default function Home({ ctx }) {
           </section>
 
           <SongOfWeek ctx={ctx} songs={songs} refDate={next?.date || today} />
+
+          <NotifyCard compact />
 
           <section>
             <h2 className="home-h">Quick start</h2>

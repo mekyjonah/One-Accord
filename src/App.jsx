@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { refreshPushOwner } from './lib/push.js';
 import { currentSession, signOut, DEMO, seedDemo, rpc } from './lib/db.js';
 import { useHashRoute, useLocal, go, useRows } from './lib/useData.js';
 import { demoSeed } from './lib/seed.js';
@@ -57,6 +58,7 @@ function AppInner() {
     rpc('my_member').then((id) => { if (id !== me) setMe(null); }).catch(() => {});
   }, [session, me, members]); // eslint-disable-line
   useEffect(() => { document.documentElement.style.setProperty('--fs', fs + 'px'); }, [fs]);
+  useEffect(() => { if (session && (session.admin || me)) refreshPushOwner(); }, [session, me]);
 
   if (session === undefined) return null;
   if (!session) return <Login onDone={() => currentSession().then(setSession)} />;

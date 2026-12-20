@@ -8,8 +8,9 @@ import { Plus, Up, Down } from '../components/Icons.jsx';
 import { useTimersOn, setTimersOn } from '../lib/programme.js';
 import { useAlerts } from '../lib/alerts.js';
 import { dayLabel } from '../lib/dates.js';
+import AdminNotify from './AdminNotify.jsx';
 
-const TABS = [['alerts', 'Attention', 'roster'], ['sundays', 'Services', 'services'], ['members', 'Members', 'members'], ['leaders', 'Leaders', 'admin'], ['template', 'Service parts', 'admin'], ['pending', 'New songs', 'songs'], ['import', 'Import songs', 'songs'], ['settings', 'Name & passwords', 'admin'], ['backup', 'Backup', 'admin']];
+const TABS = [['alerts', 'Attention', 'roster'], ['sundays', 'Services', 'services'], ['members', 'Members', 'members'], ['leaders', 'Leaders', 'admin'], ['template', 'Service parts', 'admin'], ['pending', 'New songs', 'songs'], ['import', 'Import songs', 'songs'], ['notify', 'Notifications', 'admin'], ['settings', 'Name & passwords', 'admin'], ['backup', 'Backup', 'admin']];
 
 export default function Admin({ ctx, tab: wanted }) {
   const tabs = TABS.filter(([, , need]) => (need === 'admin' ? ctx.admin : ctx.can(need)));
@@ -28,6 +29,7 @@ export default function Admin({ ctx, tab: wanted }) {
         {tab === 'template' && <Template />}
         {tab === 'pending' && <Pending />}
         {tab === 'import' && <Import />}
+        {tab === 'notify' && <AdminNotify ctx={ctx} />}
         {tab === 'settings' && <Settings ctx={ctx} />}
         {tab === 'backup' && <Backup />}
       </div>

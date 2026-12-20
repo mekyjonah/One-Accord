@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useRows } from '../lib/useData.js';
-import { insert, update, authorKey } from '../lib/db.js';
+import { insert, update, remove, authorKey } from '../lib/db.js';
 import { firstTwoLines } from '../lib/sheet.js';
 import SongPicker from './SongPicker.jsx';
 import { Music } from './Icons.jsx';
@@ -63,6 +63,7 @@ export default function SongOfWeek({ ctx, songs, refDate }) {
           <button className="btn small ghost" onClick={() => setEditLink(null)}>Cancel</button>
         </div>
       )}
+      {song && <Learned ctx={ctx} pick={current} me={me} showNames={approver} />}
       {!song ? <p className="sow-empty">No song of the week yet. {approver ? 'Choose one for the choir.' : 'Suggest one, and a leader will pick it.'}</p> : null}
       {open && (
         <div className="sow-form">
@@ -89,5 +90,24 @@ export default function SongOfWeek({ ctx, songs, refDate }) {
         </div>
       )}
     </section>
+  );
+}
+
+// "I listened and learned it": people tick it, so the reminders on Wednesday and Friday skip them.
+function Learned({ ctx, pick, me, showNames }) {
+  const { rows } = useRows('song_week_learned', { song_week_id: pick.id });
+  const [busy, setBusy] = useState(false);
+  if (!rows) return null;
+  const mine = rows.find((r) => r.member_key === me);
+  const toggle = async () => {
+    setBusy(true);
+    try { if (mine) await remove('song_week_learned', mine.id); else await insert('song_week_learned', { song_week_id: pick.id, member_key: me, name: ctx.me?.name || 'Admin' }); }
+    finally { setBusy(false); }
+  };
+  return (
+    <div className="sow-learned">
+      {me && <button className={'sow-learn' + (mine ? ' on' : '')} aria-pressed={!!mine} disabled={busy} onClick={toggle}>{mine ? '✓ I listened and learned it' : 'Tap when you have listened and learned it'}</button>}
+      <small className="muted">{rows.length ? `${rows.length} ${rows.length === 1 ? 'person has' : 'people have'} learned it` : 'Nobody has ticked it yet'}{showNames && rows.length ? ': ' + rows.map((r) => r.name).join(', ') : ''}</small>
+    </div>
   );
 }

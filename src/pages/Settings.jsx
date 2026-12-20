@@ -3,6 +3,7 @@ import { usePrefs, setPref, resetPrefs } from '../lib/prefs.js';
 import { LANGS } from '../lib/i18n.js';
 import { ROLE_NAMES } from '../lib/perms.js';
 import { Out } from '../components/Icons.jsx';
+import NotifyCard from '../components/NotifyCard.jsx';
 
 const THEMES = [
   ['light', 'Light', 'Ivory paper with plum ink.', '#FBF7F0', '#3E1C3E'],
@@ -40,6 +41,8 @@ export default function Settings({ ctx }) {
             </>
           )}
         </section>
+
+        <NotifyCard />
 
         <section className="card">
           <h2>Colours</h2>
