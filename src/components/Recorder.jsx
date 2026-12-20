@@ -55,7 +55,7 @@ export function LoopPicker({ value, onChange, playing, onPlay }) {
     if (keyOn && toggle) { setKeyOn(false); return; }
     keyStop.current = playKey(audioCtx(), k, value.volume ?? 0.8);
     setKeyOn(true);
-    const t = setTimeout(() => setKeyOn(false), 4700);
+    const t = setTimeout(() => setKeyOn(false), 5200);
     const stop = keyStop.current; keyStop.current = () => { clearTimeout(t); stop(); };
   };
   const r = rhythmById(value.id);
