@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react';
 import { useRows, useLocal, go } from '../lib/useData.js';
 import { store } from '../lib/store.js';
 import { defaultSunday } from '../lib/sundays.js';
-import { useAlerts, isMine, statusOf } from '../lib/alerts.js';
+import { isMine } from '../lib/alerts.js';
 import { dayLabel, longLabel, todayISO } from '../lib/dates.js';
 import { fold } from '../lib/sheet.js';
 import { useBibleIndex, parseRef, formatRef, defaultVersion } from '../lib/bible.js';
@@ -10,6 +10,7 @@ import { Search, Music, Calendar, Cross, Star, Users, Away, Audio } from '../com
 import HomeHero from '../components/HomeHero.jsx';
 import SongOfWeek from '../components/SongOfWeek.jsx';
 import NotifyCard from '../components/NotifyCard.jsx';
+import { useTodo } from '../lib/todo.js';
 
 // Home: what this person needs next, in plain words. One search box finds everything.
 const hour = new Date().getHours();
@@ -19,13 +20,10 @@ const greeting = hour < 12 ? 'Good morning' : hour < 18 ? 'Good afternoon' : 'Go
 export default function Home({ ctx }) {
   const { rows: sundays } = useRows('sundays');
   const { rows: songs } = useRows('songs');
-  const { rows: rehearsals } = useRows('rehearsals');
-  const { rows: att } = useRows('attendance');
   const { rows: abs } = useRows('absences');
   const next = defaultSunday(sundays);
   const { rows: nextParts } = useRows('sunday_parts', { sunday_id: next?.id || '__none__' });
   const { rows: allParts } = useRows('sunday_parts');
-  const alerts = useAlerts(ctx);
   const idx = useBibleIndex();
   const [q, setQ] = useState('');
   const today = todayISO();
@@ -39,21 +37,13 @@ export default function Home({ ctx }) {
       .map((p) => ({ part: p, s: byId[p.sunday_id] })).sort((a, b) => a.s.date.localeCompare(b.s.date))[0] || null;
   }, [ctx.me, sundays, allParts, today]);
 
-  // To do
-  const todo = [];
-  if (alerts) {
-    alerts.incoming.forEach((x) => todo.push({ key: 'sw' + x.swap.id, color: 'var(--blue)', text: `${x.swap.from_name} asks you to take over ${x.part.name} on ${dayLabel(x.service.date)}`, href: '#/roster' }));
-    alerts.myClashes.forEach((c) => todo.push({ key: 'cl' + c.part.id, color: 'var(--danger)', text: `You're not coming on ${dayLabel(c.service.date)} but you lead ${c.part.name}. Ask someone to swap`, href: '#/roster' }));
-  }
-  const nextReh = (rehearsals || []).filter((r) => r.date >= today).sort((a, b) => a.date.localeCompare(b.date))[0];
-  if (ctx.me && nextReh && att && abs && !statusOf(ctx.me, nextReh, att, abs)) todo.push({ key: 'reh', color: 'var(--blue)', text: `Are you coming to the rehearsal on ${dayLabel(nextReh.date)}${nextReh.time ? ' at ' + nextReh.time : ''}?`, href: '#/roster/attend' });
-  if (myNext && myNext.part.kind !== 'moderator' && myNext.part.kind !== 'pastor' && myNext.s.date <= addWeek(today)) todo.push({ key: 'songs', color: 'var(--gold)', text: `Check the songs for ${myNext.part.name} on ${dayLabel(myNext.s.date)}`, href: '#/sunday/' + myNext.s.id });
-  if (ctx.staff && alerts?.doubles?.length) todo.push({ key: 'dbl', color: 'var(--danger)', text: `${alerts.doubles.length} ${alerts.doubles.length === 1 ? 'person is' : 'people are'} planned twice in one service`, href: '#/admin' });
+  // To do: stays until it is really done
+  const todo = useTodo(ctx) || [];
 
   const results = useSearch(q, { songs, members: ctx.members, sundays, idx });
   const nextEvent = (sundays || []).filter((x) => x.kind === 'event' && x.date >= today).sort((a, b) => a.date.localeCompare(b.date))[0];
   const [done, setDone] = useLocal('choir-todo-done', {});
-  const openTodo = todo.filter((t) => !done[t.key]);
+  const openTodo = todo.filter((t) => t.auto || !done[t.key]);
   const myAway = ctx.me ? (abs || []).filter((a) => a.member_id === ctx.me.id && a.end_date >= today).sort((a, b) => a.start_date.localeCompare(b.start_date))[0] : null;
   const isSunday = next && next.date === today;
 
@@ -76,9 +66,10 @@ export default function Home({ ctx }) {
           <section className="todo-card">
             <div className="todo-head"><span className="todo-eyebrow">TO DO</span><span className="todo-count">{openTodo.length ? `${openTodo.length} open` : 'All done'}</span></div>
             {!openTodo.length && <p className="todo-done">Nothing waiting for you. Enjoy your day ✓</p>}
-            {todo.map((t) => { const isDone = !!done[t.key]; return (
+            {todo.map((t) => { const isDone = !t.auto && !!done[t.key]; return (
               <div key={t.key} className={'todo-item' + (isDone ? ' done' : '')}>
-                <button className="todo-check" aria-pressed={isDone} aria-label={isDone ? 'Mark as not done' : 'Mark as done'} onClick={() => setDone({ ...done, [t.key]: !isDone })} style={{ borderColor: t.color }}>{isDone ? '✓' : ''}</button>
+                {t.auto ? <span className="todo-check must" title="Goes away by itself once it is done" style={{ borderColor: t.color, background: t.color }}>!</span>
+                  : <button className="todo-check" aria-pressed={isDone} aria-label={isDone ? 'Mark as not done' : 'Mark as done'} onClick={() => setDone({ ...done, [t.key]: !isDone })} style={{ borderColor: t.color }}>{isDone ? '✓' : ''}</button>}
                 <a href={t.href}><span>{t.text}</span><b>›</b></a>
               </div>
             ); })}
