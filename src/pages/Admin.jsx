@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { useRows, go, useYear } from '../lib/useData.js';
 import SongImport from '../components/SongImport.jsx';
+import AdminStorage from './AdminStorage.jsx';
 import { insert, update, remove, select, changeOwnPassword, DEMO, rpc, restoreBackup } from '../lib/db.js';
 import { PERMS, isStaffPerm, ROLE_NAMES, ALL_ROLES, rolesOf } from '../lib/perms.js';
 import { longLabel, nextSundayISO, addDays, todayISO } from '../lib/dates.js';
@@ -11,7 +12,7 @@ import { useAlerts } from '../lib/alerts.js';
 import { dayLabel } from '../lib/dates.js';
 import AdminNotify from './AdminNotify.jsx';
 
-const TABS = [['alerts', 'Attention', 'roster'], ['sundays', 'Services', 'services'], ['members', 'Members', 'members'], ['leaders', 'Leaders', 'admin'], ['template', 'Service parts', 'admin'], ['pending', 'New songs', 'songs'], ['import', 'Import songs', 'songs'], ['notify', 'Notifications', 'admin'], ['settings', 'Name & passwords', 'admin'], ['backup', 'Backup', 'admin']];
+const TABS = [['alerts', 'Attention', 'roster'], ['sundays', 'Services', 'services'], ['members', 'Members', 'members'], ['leaders', 'Leaders', 'admin'], ['template', 'Service parts', 'admin'], ['pending', 'New songs', 'songs'], ['import', 'Import songs', 'songs'], ['notify', 'Notifications', 'admin'], ['storage', 'Free space', 'admin'], ['settings', 'Name & passwords', 'admin'], ['backup', 'Backup', 'admin']];
 
 export default function Admin({ ctx, tab: wanted }) {
   const tabs = TABS.filter(([, , need]) => (need === 'admin' ? ctx.admin : ctx.can(need)));
@@ -30,6 +31,7 @@ export default function Admin({ ctx, tab: wanted }) {
         {tab === 'template' && <Template />}
         {tab === 'pending' && <Pending />}
         {tab === 'import' && <Import ctx={ctx} />}
+        {tab === 'storage' && <AdminStorage ctx={ctx} />}
         {tab === 'notify' && <AdminNotify ctx={ctx} />}
         {tab === 'settings' && <Settings ctx={ctx} />}
         {tab === 'backup' && <Backup />}

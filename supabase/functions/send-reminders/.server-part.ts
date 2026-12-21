@@ -285,6 +285,22 @@ async function run() {
     }
   }
 
+  // Free space (Admin › Free space): delete old song list recordings automatically
+  const cleanup = settings.find((s) => s.id === 'storage_cleanup')?.value || 'off';
+  if (cleanup === 'service' || cleanup === 'month') {
+    const before = cleanup === 'service' ? today : today.slice(0, 8) + '01';
+    const { data: rec } = await db.from('part_audio').select('id, path, sunday_id').limit(1000);
+    const sids = [...new Set((rec || []).map((r) => r.sunday_id))];
+    const { data: sd } = sids.length ? await db.from('sundays').select('id, date').in('id', sids) : { data: [] };
+    const dateOf = new Map((sd || []).map((s) => [s.id, s.date]));
+    const old = (rec || []).filter((r) => (dateOf.get(r.sunday_id) || '9999') < before);
+    if (old.length) {
+      const paths = old.map((r) => r.path).filter(Boolean);
+      for (let i = 0; i < paths.length; i += 100) await db.storage.from('audio').remove(paths.slice(i, i + 100));
+      for (let i = 0; i < old.length; i += 100) await db.from('part_audio').delete().in('id', old.slice(i, i + 100).map((r) => r.id));
+    }
+  }
+
   if (logRows.length) await db.from('notif_log').upsert(logRows, { onConflict: 'rule,member_key,ref', ignoreDuplicates: true });
   return { at: today, sent: sent.length, phones: subs.length };
 }

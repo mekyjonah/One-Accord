@@ -24,6 +24,7 @@ const WORDS = {
   "Upcoming events": ["Événements à venir", "Kommende Veranstaltungen"],
   "Nothing planned yet": ["Rien de prévu", "Noch nichts geplant"],
   "My audio & videos": ["Mes audios et vidéos", "Meine Audios & Videos"],
+  "My audio": ["Mes audios", "Meine Audios"],
   "Add audio or video": ["Ajouter audio ou vidéo", "Audio oder Video hinzufügen"],
   "Record": ["Enregistrer", "Aufnehmen"],
   "All recordings and videos from the song lists": ["Tous les enregistrements et vidéos des listes de chants", "Alle Aufnahmen und Videos aus den Liederlisten"],

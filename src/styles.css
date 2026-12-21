@@ -1232,3 +1232,5 @@ html[data-theme="dark"] .nav-pill button.np-back { background: linear-gradient(1
 .notify-gate-card p { margin: 0; line-height: 1.5; }
 .notify-gate .btn.big { padding: 14px 24px; font-size: 17px; width: 100%; justify-content: center; }
 .notify-gate-msg { color: var(--danger); font-size: 14px; }
+.storage-bar { height: 12px; border-radius: 99px; background: var(--soft); overflow: hidden; }
+.storage-bar span { display: block; height: 100%; border-radius: 99px; }

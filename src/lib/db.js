@@ -421,8 +421,9 @@ export async function uploadFlyer(file) {
 // Audio for a song list (rehearsal takes, how a song goes). Hosted: Supabase storage bucket 'audio'.
 export const AUDIO_MAX_MB = 50;
 export async function uploadAudio(file) {
-  if (!/^(audio|video)\//.test(file.type) && !/\.(mp3|m4a|aac|wav|ogg|opus|amr|3gp|webm|mp4|mov)$/i.test(file.name)) throw new Error('Please choose an audio or video file (MP3, M4A, MP4…).');
-  if (file.size > AUDIO_MAX_MB * 1024 * 1024) throw new Error(`This file is ${(file.size / 1048576).toFixed(0)} MB. The limit is ${AUDIO_MAX_MB} MB per file. For longer videos, share a YouTube link in the notes instead.`);
+  if (/^video\//.test(file.type) || /\.(mp4|mov|avi|mkv|3gp)$/i.test(file.name)) throw new Error('Videos can’t be uploaded (they fill the storage too fast). Share a YouTube link in the notes instead.');
+  if (!/^audio\//.test(file.type) && !/\.(mp3|m4a|aac|wav|ogg|opus|amr|webm)$/i.test(file.name)) throw new Error('Please choose an audio file (MP3, M4A, WhatsApp audio…).');
+  if (file.size > AUDIO_MAX_MB * 1024 * 1024) throw new Error(`This file is ${(file.size / 1048576).toFixed(0)} MB. The limit is ${AUDIO_MAX_MB} MB per file.`);
   const ext = (file.name.match(/\.([a-z0-9]{2,5})$/i) || [, 'mp3'])[1].toLowerCase();
   const mime = file.type || 'audio/mpeg';
   if (supa) {
