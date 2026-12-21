@@ -22,7 +22,7 @@ export function useInbox(ctx) {
 export async function markRead(ctx, m) {
   const me = authorKey(ctx);
   if (!me) return;
-  try { await insert('inbox_reads', { message_id: m.id, member_key: me, name: ctx.me?.name || 'Admin' }); } catch { /* already read */ }
+  try { await insert('inbox_reads', { message_id: m.id, member_key: me, name: ctx.myName || 'Admin' }); } catch { /* already read */ }
 }
 
 // Next Monday (or today if it is Monday and before the time) at hh:mm, as yyyy-mm-dd

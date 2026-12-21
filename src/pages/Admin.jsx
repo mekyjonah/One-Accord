@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { useRows, go, useYear } from '../lib/useData.js';
+import SongImport from '../components/SongImport.jsx';
 import { insert, update, remove, select, changeOwnPassword, DEMO, rpc, restoreBackup } from '../lib/db.js';
 import { PERMS, isStaffPerm, ROLE_NAMES, ALL_ROLES, rolesOf } from '../lib/perms.js';
 import { longLabel, nextSundayISO, addDays, todayISO } from '../lib/dates.js';
@@ -28,7 +29,7 @@ export default function Admin({ ctx, tab: wanted }) {
         {tab === 'leaders' && <Leaders />}
         {tab === 'template' && <Template />}
         {tab === 'pending' && <Pending />}
-        {tab === 'import' && <Import />}
+        {tab === 'import' && <Import ctx={ctx} />}
         {tab === 'notify' && <AdminNotify ctx={ctx} />}
         {tab === 'settings' && <Settings ctx={ctx} />}
         {tab === 'backup' && <Backup />}
@@ -308,13 +309,15 @@ function Pending() {
   );
 }
 
-function Import() {
+function Import({ ctx }) {
   const { rows: songs } = useRows('songs');
   const [text, setText] = useState('');
   const [items, setItems] = useState(null);
   const [lang, setLang] = useState('English');
   const [done, setDone] = useState('');
+  const [ss, setSs] = useState(false);
   const existing = new Set((songs || []).map((s) => fold(s.title)));
+  if (ss) return <SongImport ctx={ctx} onDone={(m) => { setSs(false); setDone(m); }} />;
   const read = () => { setItems(splitImport(text).map((x) => ({ ...x, version_label: '', include: true }))); setDone(''); };
   const save = async () => {
     const rows = items.filter((x) => x.include).map((x) => ({ title: x.title.trim() || 'Untitled song', version_label: x.version_label, sheet: x.sheet, language: lang, status: 'ready' }));
@@ -326,6 +329,12 @@ function Import() {
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 16, maxWidth: 900 }}>
       {done && <div className="card" role="status">{done}</div>}
+      {!items && (
+        <div className="card row" style={{ justifyContent: 'space-between' }}>
+          <span><b>Songs from SongSelect (CCLI)</b><br /><span className="muted" style={{ fontSize: 14 }}>Lyrics .txt, ChordPro, .usr or OpenLyrics files</span></span>
+          <button className="btn primary" onClick={() => setSs(true)}>Import from SongSelect</button>
+        </div>
+      )}
       {!items && (
         <div className="card" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
           <b>Paste songs from OneNote</b>
@@ -385,6 +394,30 @@ function ChoirName() {
   );
 }
 
+function AdminName() {
+  const { rows } = useRows('settings');
+  const cur = rows?.find((r) => r.id === 'admin_name');
+  const [v, setV] = useState(null);
+  const [msg, setMsg] = useState('');
+  if (!rows) return null;
+  const value = v ?? cur?.value ?? '';
+  const save = async () => {
+    try { if (cur) await update('settings', 'admin_name', { value: value.trim() }); else await insert('settings', { id: 'admin_name', value: value.trim() }); setMsg('Saved. Your messages now show this name.'); setV(null); }
+    catch (e) { setMsg(e.message); }
+  };
+  return (
+    <>
+      <b>Admin name</b>
+      <div className="muted" style={{ fontSize: 14 }}>Shown in the menu and on your Inbox messages instead of “Admin”.</div>
+      <div className="row">
+        <input className="input" style={{ flex: 1, minWidth: 200 }} placeholder="e.g. Sis. Beatrice" value={value} onChange={(e) => { setV(e.target.value); setMsg(''); }} aria-label="Admin name" />
+        <button className="btn primary" disabled={value.trim() === (cur?.value || '')} onClick={save}>Save name</button>
+      </div>
+      {msg && <div role="status">{msg}</div>}
+    </>
+  );
+}
+
 function TimerSwitch() {
   const on = useTimersOn();
   return (
@@ -408,7 +441,8 @@ function Settings() {
     <ChoirName />
     <TimerSwitch />
     <div className="card" style={{ maxWidth: 560, display: 'flex', flexDirection: 'column', gap: 12 }}>
-      <b>Change the admin password</b>
+      <AdminName />
+      <b style={{ borderTop: '1px solid var(--line2)', paddingTop: 12 }}>Change the admin password</b>
       {DEMO && <div className="muted">Not available in demo mode.</div>}
       <input className="input" type="password" autoComplete="new-password" placeholder="New password (at least 8 characters)" value={pw} onChange={(e) => setPw(e.target.value)} aria-label="New admin password" />
       <button className="btn primary" style={{ alignSelf: 'flex-start' }} disabled={pw.length < 8 || DEMO} onClick={save}>Save</button>

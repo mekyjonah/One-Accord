@@ -34,7 +34,7 @@ export default function SongOfWeek({ ctx, songs, refDate }) {
   const song = current && byId[current.song_id];
 
   const suggest = async (s) => {
-    await insert('song_week', { week, song_id: s.id, note: note.trim(), link: cleanLink(link), status: approver ? 'approved' : 'pending', author: me, author_name: ctx.me?.name || 'Admin' });
+    await insert('song_week', { week, song_id: s.id, note: note.trim(), link: cleanLink(link), status: approver ? 'approved' : 'pending', author: me, author_name: ctx.myName || 'Admin' });
     if (approver) for (const r of list.filter((x) => x.status === 'approved')) await update('song_week', r.id, { status: 'replaced' });
     setOpen(false); setNote(''); setLink('');
     setMsg(approver ? `“${s.title}” is now the song of the week.` : `Thank you! “${s.title}” was sent to the leaders for approval.`);
@@ -101,7 +101,7 @@ function Learned({ ctx, pick, me, showNames }) {
   const mine = rows.find((r) => r.member_key === me);
   const toggle = async () => {
     setBusy(true);
-    try { if (mine) await remove('song_week_learned', mine.id); else await insert('song_week_learned', { song_week_id: pick.id, member_key: me, name: ctx.me?.name || 'Admin' }); }
+    try { if (mine) await remove('song_week_learned', mine.id); else await insert('song_week_learned', { song_week_id: pick.id, member_key: me, name: ctx.myName || 'Admin' }); }
     finally { setBusy(false); }
   };
   return (

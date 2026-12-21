@@ -51,6 +51,7 @@ function AppInner() {
   const route = useHashRoute();
   const [me, setMe] = useLocal('choir-me', null);
   const { rows: members, reload: reloadMembers } = useRows('members');
+  const { rows: settingsRows } = useRows('settings');
 
   useEffect(() => { currentSession().then(setSession); }, []);
   useEffect(() => { if (session) reloadMembers(); }, [session]); // eslint-disable-line
@@ -79,7 +80,9 @@ function AppInner() {
   const leader = !session.admin && meMember && meMember.active !== false && (meMember.permissions || []).some(isStaffPerm);
   const perms = session.admin ? ALL_PERMS : meMember && meMember.active !== false ? (meMember.permissions || []) : [];
   const ctx = {
-    admin: session.admin, roles: myRoles, fs, me: meMember, members: members || [],
+    admin: session.admin, roles: myRoles,
+    // The name people see for this person (the admin can set a name in Admin › Name & passwords).
+    myName: session.admin ? (settingsRows?.find((r) => r.id === 'admin_name')?.value || 'Admin') : meMember?.name || '', fs, me: meMember, members: members || [],
     perms, leader, can: (p) => perms.includes(p), staff: perms.some(isStaffPerm),
     // Leaders, the admin and people with the Moderate right may prepare every service; planned moderators their own.
     prepAll: session.admin || perms.length > 0,

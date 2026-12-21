@@ -51,7 +51,7 @@ export default function Home({ ctx }) {
     <div className="home">
       <header className="home-head">
         <div className="muted">{greeting}</div>
-        <h1>{ctx.admin ? 'Admin' : ctx.me?.name || 'Welcome'}</h1>
+        <h1>{ctx.myName || 'Welcome'}</h1>
       </header>
 
       <label className="home-search">

@@ -6,6 +6,7 @@ import SongEditor from './SongEditor.jsx';
 import { ViewTabs, TextSize, useView } from './SundayPage.jsx';
 import { Back } from '../components/Icons.jsx';
 import { FavStar } from './MySongs.jsx';
+import { EXPORT_FORMATS, exportSongs } from '../lib/songfiles.js';
 
 const SONG_VIEWS = ['choir', 'media', 'band'];
 export default function SongPage({ ctx, sundayId, index, songId }) {
@@ -58,6 +59,10 @@ export default function SongPage({ ctx, sundayId, index, songId }) {
           <TextSize ctx={ctx} />
           <FavStar ctx={ctx} songId={song.id} />
           {ctx.can('songs') && view !== 'media' && <button className="btn" onClick={() => setEditing(true)}>Edit song</button>}
+          <select className="input btn-select" value="" onChange={(e) => { if (e.target.value) exportSongs([song], e.target.value); e.target.value = ''; }} aria-label="Export this song" title="Export for ProPresenter, EasyWorship, ZionWorx …">
+            <option value="">Export…</option>
+            {EXPORT_FORMATS.map((f) => <option key={f.id} value={f.id}>{f.label}</option>)}
+          </select>
         </div>
       </div>
       {inList && <div style={{ fontSize: 13, opacity: 0.7, marginBottom: 4, color: dark ? undefined : inList.part.color, fontWeight: 600 }}>{inList.part.name} · song {index + 1} of {sun.order.length}</div>}

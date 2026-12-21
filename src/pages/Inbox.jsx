@@ -67,7 +67,7 @@ function Compose({ ctx, onDone }) {
   const send = async () => {
     const at = later ? new Date(`${date}T${time}:00`) : new Date();
     try {
-      await insert('inbox_messages', { kind, title: title.trim(), body: body.trim(), roles, send_at: at.toISOString(), author_name: ctx.admin ? 'Admin' : ctx.me?.name || '' });
+      await insert('inbox_messages', { kind, title: title.trim(), body: body.trim(), roles, send_at: at.toISOString(), author_name: ctx.myName });
       setMsg(later ? `Planned for ${when(at.toISOString())}.` : 'Sent.'); setTitle(''); setBody('');
       setTimeout(onDone, 1200);
     } catch (e) { setMsg(e.message); }

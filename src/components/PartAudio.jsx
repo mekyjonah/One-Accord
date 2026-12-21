@@ -15,7 +15,7 @@ export default function PartAudio({ ctx, part, rows }) {
     try {
       for (const file of files) {
         const up = await uploadAudio(file);
-        await insert('part_audio', { part_id: part.id, sunday_id: part.sunday_id, title: title || file.name.replace(/\.[^.]+$/, ''), ...up, author: me, author_name: ctx.me?.name || 'Admin' });
+        await insert('part_audio', { part_id: part.id, sunday_id: part.sunday_id, title: title || file.name.replace(/\.[^.]+$/, ''), ...up, author: me, author_name: ctx.myName || 'Admin' });
       }
     } catch (er) { setErr(er.message || String(er)); }
     setBusy(false);

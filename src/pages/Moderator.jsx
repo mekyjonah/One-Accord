@@ -203,7 +203,7 @@ export function NoteToTeams({ ctx, sunday, notes, compact }) {
   const send = async (e) => {
     e.preventDefault();
     const t = text.trim(); if (!t) return;
-    await insert('live_notes', { sunday_id: sunday.id, text: t, from_name: ctx.admin ? 'Admin' : ctx.me?.name || '' });
+    await insert('live_notes', { sunday_id: sunday.id, text: t, from_name: ctx.myName });
     setText(''); setSent('Sent'); setTimeout(() => setSent(''), 2500);
   };
   const recent = (notes || []).slice(0, 3);

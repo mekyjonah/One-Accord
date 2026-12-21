@@ -119,7 +119,7 @@ function Ideas({ ctx, me, ideas }) {
   };
   const suggest = async (x) => {
     const sheet = x.note ? x.note : '';
-    await insert('songs', { title: x.title.trim(), sheet, default_key: x.song_key || '', notes: [x.link, 'Suggested by ' + (ctx.me?.name || 'admin')].filter(Boolean).join(' · '), status: ctx.can('songs') ? 'ready' : 'pending' });
+    await insert('songs', { title: x.title.trim(), sheet, default_key: x.song_key || '', notes: [x.link, 'Suggested by ' + (ctx.myName || 'admin')].filter(Boolean).join(' · '), status: ctx.can('songs') ? 'ready' : 'pending' });
     await update('my_items', x.id, { status: 'suggested' });
     setMsg(`“${x.title}” was sent to the song library${ctx.can('songs') ? '' : '. The admin will look at it'}.`);
   };

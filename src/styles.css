@@ -1208,3 +1208,16 @@ html[data-theme="dark"] .inbox-pop.encourage { background: radial-gradient(120% 
 html[data-theme="dark"] .nav-pill { background: rgba(255,255,255,.06); }
 html[data-theme="dark"] .nav-pill button { color: #F3E7CF; }
 html[data-theme="dark"] .nav-pill button.np-back { background: linear-gradient(160deg, #F6DE9E, #B88635); color: #1A1519; }
+
+/* Song export */
+.export-box { display: flex; flex-direction: column; gap: 12px; margin-bottom: 14px; }
+.export-formats { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 8px; }
+.export-format { display: flex; gap: 10px; align-items: flex-start; padding: 10px 12px; border: 1px solid var(--line2); border-radius: 12px; cursor: pointer; background: var(--card); }
+.export-format.on { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent-soft); }
+.export-format input { margin-top: 3px; }
+.export-format span { display: flex; flex-direction: column; gap: 2px; }
+.export-format small { color: var(--muted); font-size: 12.5px; line-height: 1.35; }
+.lib-item.picked { border-color: var(--accent); background: var(--accent-soft); }
+.pick-box { display: inline-grid; place-items: center; width: 20px; height: 20px; border-radius: 6px; border: 2px solid var(--line2); margin-right: 8px; vertical-align: -4px; font-size: 13px; color: #fff; }
+.pick-box.on { background: var(--accent); border-color: var(--accent); }
+.btn-select { width: auto; min-width: 110px; cursor: pointer; }

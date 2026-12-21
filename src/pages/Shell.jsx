@@ -51,7 +51,7 @@ export default function Shell({ ctx, route, children }) {
               ? <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round"><path d="M6 6l12 12M18 6L6 18" /></svg>
               : <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round"><path d="M4 7h16M7 12h10M4 17h16" /></svg>}</span>
             {unread > 0 && !menuOpen && <span className="mt-count" aria-label={unread + ' new messages'}>{unread}</span>}
-            <span className="mt-avatar" aria-hidden="true">{initials(ctx.admin ? 'Admin' : ctx.me?.name)}</span>
+            <span className="mt-avatar" aria-hidden="true">{initials(ctx.myName)}</span>
             <span className="mt-label">{menuOpen ? 'Close' : 'Menu'}</span>
           </button>
           <span className="brand-orn" aria-hidden="true" />
@@ -60,7 +60,7 @@ export default function Shell({ ctx, route, children }) {
         </div>
         <div className="menu-main">
           <button className="nav" aria-expanded={meOpen} onClick={() => setMeOpen(!meOpen)} style={{ fontWeight: 700 }}>
-            <Users />{ctx.admin ? 'Admin' : ctx.me?.name}{ctx.leader && <span className="badge" style={{ background: 'var(--accent-soft)', color: 'var(--accent)' }}>Leader</span>}
+            <Users />{ctx.myName}{ctx.leader && <span className="badge" style={{ background: 'var(--accent-soft)', color: 'var(--accent)' }}>Leader</span>}
             <span style={{ marginLeft: 'auto', display: 'flex' }}>{meOpen ? <Up width={14} /> : <Down width={14} />}</span>
           </button>
           {meOpen && (

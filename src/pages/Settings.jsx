@@ -27,7 +27,7 @@ export default function Settings({ ctx }) {
       <div className="content settings">
         <section className="card">
           <h2>Account</h2>
-          <p>Signed in as <b data-no-translate>{ctx.admin ? 'Admin' : ctx.me?.name}</b>{ctx.leader && <> · <span className="badge" style={{ background: 'var(--accent-soft)', color: 'var(--accent)' }}>Leader</span></>}</p>
+          <p>Signed in as <b data-no-translate>{ctx.myName}</b>{ctx.leader && <> · <span className="badge" style={{ background: 'var(--accent-soft)', color: 'var(--accent)' }}>Leader</span></>}</p>
           <h3>Roles</h3>
           <div className="role-chips">{ctx.roles.map((r) => <span key={r} className="chip on">{ROLE_NAMES[r]}</span>)}{!ctx.roles.length && <span className="chip warn">No role yet</span>}</div>
           <p className="muted small">{ctx.admin ? 'As admin you see every view.' : 'Only the admin and leaders can change your roles. Ask them if something is missing.'}</p>
