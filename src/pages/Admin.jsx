@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { useRows, go, useYear } from '../lib/useData.js';
 import SongImport from '../components/SongImport.jsx';
 import AdminStorage from './AdminStorage.jsx';
@@ -396,6 +396,19 @@ function ChoirName() {
   );
 }
 
+function ChurchCode() {
+  const [c, setC] = useState(null);
+  useEffect(() => { if (!DEMO) select('churches').then((r) => setC(r[0] || null)).catch(() => {}); }, []);
+  if (!c) return null;
+  return (
+    <div className="card" style={{ maxWidth: 560, display: 'flex', flexDirection: 'column', gap: 6 }}>
+      <b>Your church code</b>
+      <div style={{ fontSize: 22, fontWeight: 700, letterSpacing: '.04em' }} data-no-translate>{c.code}</div>
+      <div className="muted" style={{ fontSize: 14 }}>Members sign in with this code and the church password. Storage: {Math.round(c.storage_limit_mb / 1024 * 10) / 10} GB for recordings.</div>
+    </div>
+  );
+}
+
 function AdminName() {
   const { rows } = useRows('settings');
   const cur = rows?.find((r) => r.id === 'admin_name');
@@ -440,6 +453,7 @@ function Settings() {
   const save = async () => { try { await changeOwnPassword(pw); setMsg('Your admin password is changed.'); setPw(''); } catch (e) { setMsg(e.message); } };
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
+    <ChurchCode />
     <ChoirName />
     <TimerSwitch />
     <div className="card" style={{ maxWidth: 560, display: 'flex', flexDirection: 'column', gap: 12 }}>

@@ -1,16 +1,19 @@
 import { useState } from 'react';
-import { signIn, rpc, DEMO } from '../lib/db.js';
+import { signIn, rpc, DEMO, churchCode, registerChurch } from '../lib/db.js';
 import { useChoirName } from '../lib/useData.js';
 
 export default function Login({ onDone }) {
   const [pw, setPw] = useState('');
   const [admin, setAdmin] = useState(false);
+  const [code, setCode] = useState(churchCode());
   const [err, setErr] = useState('');
   const [busy, setBusy] = useState(false);
+  const [register, setRegister] = useState(false);
   const choirName = useChoirName();
+  if (register) return <RegisterChurch onDone={onDone} onCancel={() => setRegister(false)} />;
   const submit = async (e) => {
     e.preventDefault(); setBusy(true); setErr('');
-    try { await signIn(admin, pw); onDone(); } catch (x) { setErr(x.message); } finally { setBusy(false); }
+    try { await signIn(admin, pw, code); onDone(); } catch (x) { setErr(x.message); } finally { setBusy(false); }
   };
   return (
     <div className="center">
@@ -22,12 +25,59 @@ export default function Login({ onDone }) {
             <div className="muted" style={{ fontSize: 14 }}>{choirName ? choirName + ' · ' : ''}songs for every Sunday</div>
           </div>
         </div>
-        <label className="field">{admin ? 'Admin password' : 'Choir password'}
+        {!DEMO && (
+          <label className="field">Church code
+            <input className="input" autoCapitalize="none" autoCorrect="off" spellCheck={false} placeholder="e.g. newlife" value={code} onChange={(e) => setCode(e.target.value.toLowerCase().replace(/\s+/g, ''))} />
+          </label>
+        )}
+        <label className="field">{admin ? 'Admin password' : 'Church password'}
           <input className="input" type="password" autoComplete="current-password" value={pw} onChange={(e) => setPw(e.target.value)} autoFocus />
         </label>
         {err && <div className="error" role="alert">{err}</div>}
         <button className="btn primary" disabled={busy || !pw}>{busy ? 'Signing in…' : 'Sign in'}</button>
-        <button type="button" className="btn ghost small" onClick={() => setAdmin(!admin)}>{admin ? 'I’m in the choir, band or media team' : 'I’m the admin'}</button>
+        <button type="button" className="btn ghost small" onClick={() => setAdmin(!admin)}>{admin ? 'I’m a member (choir, band, media…)' : 'I’m the admin'}</button>
+        {!DEMO && <button type="button" className="btn ghost small" onClick={() => setRegister(true)}>Register a new church</button>}
+      </form>
+    </div>
+  );
+}
+
+const slug = (t) => t.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 30);
+
+function RegisterChurch({ onDone, onCancel }) {
+  const [f, setF] = useState({ name: '', code: '', email: '', adminPassword: '', membersPassword: '' });
+  const [codeTouched, setCodeTouched] = useState(false);
+  const [err, setErr] = useState('');
+  const [busy, setBusy] = useState(false);
+  const set = (k) => (e) => setF((x) => ({ ...x, [k]: e.target.value, ...(k === 'name' && !codeTouched ? { code: slug(e.target.value) } : {}) }));
+  const ok = f.name.trim().length > 1 && /^[a-z0-9-]{3,30}$/.test(f.code) && f.email.includes('@') && f.adminPassword.length >= 8 && f.membersPassword.length >= 6;
+  const submit = async (e) => {
+    e.preventDefault(); setBusy(true); setErr('');
+    try { await registerChurch(f); onDone(); } catch (x) { setErr(x.message); setBusy(false); }
+  };
+  return (
+    <div className="center">
+      <form className="login" onSubmit={submit}>
+        <h1 style={{ margin: 0, fontSize: 22 }}>Register a new church</h1>
+        <div className="muted" style={{ fontSize: 14 }}>Your church gets its own songs, roster, members and storage. Nobody from another church can see them.</div>
+        <label className="field">Church name
+          <input className="input" value={f.name} onChange={set('name')} placeholder="e.g. Grace Chapel Berlin" autoFocus />
+        </label>
+        <label className="field">Church code <small className="muted">members type this when they sign in</small>
+          <input className="input" autoCapitalize="none" autoCorrect="off" spellCheck={false} value={f.code} onChange={(e) => { setCodeTouched(true); setF((x) => ({ ...x, code: e.target.value.toLowerCase().replace(/[^a-z0-9-]/g, '') })); }} placeholder="e.g. grace-berlin" />
+        </label>
+        <label className="field">Your email <small className="muted">only to contact you about your account</small>
+          <input className="input" type="email" autoComplete="email" value={f.email} onChange={set('email')} />
+        </label>
+        <label className="field">Admin password <small className="muted">only for you, at least 8 characters</small>
+          <input className="input" type="password" autoComplete="new-password" value={f.adminPassword} onChange={set('adminPassword')} />
+        </label>
+        <label className="field">Church password <small className="muted">shared with your members, at least 6 characters</small>
+          <input className="input" type="password" autoComplete="new-password" value={f.membersPassword} onChange={set('membersPassword')} />
+        </label>
+        {err && <div className="error" role="alert">{err}</div>}
+        <button className="btn primary" disabled={busy || !ok}>{busy ? 'Creating your church…' : 'Create church'}</button>
+        <button type="button" className="btn ghost small" onClick={onCancel}>Back to sign in</button>
       </form>
     </div>
   );

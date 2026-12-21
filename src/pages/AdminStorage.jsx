@@ -1,12 +1,12 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { useRows } from '../lib/useData.js';
-import { insert, update, deleteAudio } from '../lib/db.js';
+import { insert, update, deleteAudio, select, DEMO } from '../lib/db.js';
 import { todayISO } from '../lib/dates.js';
 
 // Admin › Free space: see how full the file storage is, delete old recordings by hand,
 // or let the server delete them automatically (after every service / every new month).
 const mb = (n) => (n / 1048576).toFixed(n < 10485760 ? 1 : 0) + ' MB';
-const FREE_MB = 1024; // Supabase free plan: 1 GB of files in all (flyers included)
+const FREE_MB = 1024; // default storage per church (churches.storage_limit_mb)
 export const CLEANUP = [
   ['off', 'Keep recordings', 'Nothing is deleted automatically.'],
   ['service', 'Delete after every service', 'The day after a service, its song list recordings are deleted.'],
@@ -19,6 +19,8 @@ export default function AdminStorage({ ctx }) {
   const { rows: settings } = useRows('settings');
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState('');
+  const [limitMb, setLimitMb] = useState(FREE_MB);
+  useEffect(() => { if (!DEMO) select('churches').then((r) => r[0] && setLimitMb(r[0].storage_limit_mb)).catch(() => {}); }, []);
   if (!audio || !sundays || !settings) return <p className="muted">Loading…</p>;
   const saved = settings.find((r) => r.id === 'storage_cleanup');
   const mode = saved?.value || 'off';
@@ -26,7 +28,7 @@ export default function AdminStorage({ ctx }) {
   const today = todayISO();
   const monthStart = today.slice(0, 8) + '01';
   const total = audio.reduce((n, a) => n + (a.size || 0), 0);
-  const pct = Math.min(100, Math.round((total / 1048576 / FREE_MB) * 100));
+  const pct = Math.min(100, Math.round((total / 1048576 / limitMb) * 100));
   const past = audio.filter((a) => (date[a.sunday_id] || '') < today);
   const oldMonths = audio.filter((a) => (date[a.sunday_id] || '') < monthStart);
   const videos = audio.filter((a) => /^video\//.test(a.mime));
@@ -50,7 +52,7 @@ export default function AdminStorage({ ctx }) {
       <div className="card" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
         <b>Storage used by recordings</b>
         <div className="storage-bar" aria-label={`${pct}% used`}><span style={{ width: Math.max(pct, 1) + '%', background: pct > 80 ? 'var(--danger)' : 'var(--accent)' }} /></div>
-        <div>{mb(total)} of {FREE_MB / 1024} GB used · {audio.length} {audio.length === 1 ? 'recording' : 'recordings'}{videos.length ? ` (${videos.length} old ${videos.length === 1 ? 'video' : 'videos'})` : ''}</div>
+        <div>{mb(total)} of {Math.round(limitMb / 1024 * 10) / 10} GB used · {audio.length} {audio.length === 1 ? 'recording' : 'recordings'}{videos.length ? ` (${videos.length} old ${videos.length === 1 ? 'video' : 'videos'})` : ''}</div>
         <div className="muted" style={{ fontSize: 13 }}>Song words and chords take almost no space. Private voice notes in “My notes” are not counted here.</div>
       </div>
 

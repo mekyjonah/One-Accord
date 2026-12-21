@@ -34,8 +34,6 @@ async function getKeys() {
   }
   const keys = await webpush.importVapidKeys(exported, { extractable: false });
   const pub = await webpush.exportApplicationServerKey(keys);
-  const { data: cur } = await db.from('settings').select('value').eq('id', 'vapid_public').maybeSingle();
-  if (cur?.value !== pub) await db.from('settings').upsert({ id: 'vapid_public', value: pub });
   const server = await webpush.ApplicationServer.new({ contactInformation: 'mailto:noreply@one-accord.app', vapidKeys: keys });
   return { server, pub };
 }
@@ -55,7 +53,7 @@ async function pushTo(server: webpush.ApplicationServer, sub: { endpoint: string
 async function all(table: string, build?: (q: any) => any) {
   const out: any[] = [];
   for (let from = 0; ; from += 1000) {
-    let q = db.from(table).select('*');
+    let q = db.from(table).select('*').eq('church_id', CHURCH);
     if (build) q = build(q);
     const { data, error } = await q.range(from, from + 999);
     if (error) throw new Error(table + ': ' + error.message);
@@ -64,9 +62,20 @@ async function all(table: string, build?: (q: any) => any) {
   }
 }
 
+// Every church on its own: all() and the inserts below use CHURCH.
+let CHURCH = '';
 async function run() {
   const { server } = await getKeys();
   const now = berlinNow();
+  const { data: churches } = await db.from('churches').select('id');
+  let sent = 0; let phones = 0;
+  for (const c of churches || []) {
+    CHURCH = c.id;
+    try { const r = await runChurch(server, now); sent += r.sent; phones += r.phones; } catch (e) { console.error('church', c.id, String(e)); }
+  }
+  return { at: now.date, churches: (churches || []).length, sent, phones };
+}
+async function runChurch(server: webpush.ApplicationServer, now: ReturnType<typeof berlinNow>) {
   const today = now.date;
   const [inboxAll, inboxReads, settings, subs, members, sundays, rehearsals, absences, attendance, swaps, log] = await Promise.all([
     all('inbox_messages', (q) => q.gte('send_at', new Date(Date.now() - 60 * 864e5).toISOString())), all('inbox_reads'),
@@ -107,20 +116,20 @@ async function run() {
     done.add(id);
     const badge = unreadCount(key) + (rule === 'inbox' ? 0 : 1);
     const res = await Promise.all(mine.map((s) => pushTo(server, s, { title: title || 'One Accord', body, url, tag: rule + ref, badge })));
-    if (res.includes('ok')) { logRows.push({ rule, member_key: key, ref }); sent.push(id); }
+    if (res.includes('ok')) { logRows.push({ church_id: CHURCH, rule, member_key: key, ref }); sent.push(id); }
   }
   // "seen" markers for instant rules: on the very first run, mark everything as already known
   async function seenOnce(rule: string, ref: string) {
     const id = `${rule}|*|${ref}`;
     if (done.has(id)) return false;
-    done.add(id); logRows.push({ rule, member_key: '*', ref });
+    done.add(id); logRows.push({ church_id: CHURCH, rule, member_key: '*', ref });
     return log.some((l) => l.rule === rule && l.member_key === '*') || logRows.some((l) => l.rule === rule && l.member_key === '*' && l.ref === '__start');
   }
   for (const rule of ['swap_asked', 'swap_answer', 'new_event']) {
     if (!log.some((l) => l.rule === rule && l.member_key === '*')) {
-      logRows.push({ rule, member_key: '*', ref: '__start' }); done.add(`${rule}|*|__start`);
-      if (rule === 'new_event') sundays.forEach((s) => { done.add(`new_event|*|${s.id}`); logRows.push({ rule, member_key: '*', ref: s.id }); });
-      else swaps.forEach((w) => { const ref = rule === 'swap_asked' ? w.id : w.id + w.status; done.add(`${rule}|*|${ref}`); logRows.push({ rule, member_key: '*', ref }); });
+      logRows.push({ church_id: CHURCH, rule, member_key: '*', ref: '__start' }); done.add(`${rule}|*|__start`);
+      if (rule === 'new_event') sundays.forEach((s) => { done.add(`new_event|*|${s.id}`); logRows.push({ church_id: CHURCH, rule, member_key: '*', ref: s.id }); });
+      else swaps.forEach((w) => { const ref = rule === 'swap_asked' ? w.id : w.id + w.status; done.add(`${rule}|*|${ref}`); logRows.push({ church_id: CHURCH, rule, member_key: '*', ref }); });
     }
   }
 
@@ -188,7 +197,7 @@ async function run() {
     if (!sw.on) continue;
     const last = addDays(today, -((dow(today) - sw.when.day + 7) % 7));
     if (last < monday || !due(last, sw.when.time)) continue; // only inside the current week
-    const { data: pick } = await db.from('song_week').select('id, song_id').eq('week', monday).eq('status', 'approved').limit(1).maybeSingle();
+    const { data: pick } = await db.from('song_week').select('id, song_id').eq('church_id', CHURCH).eq('week', monday).eq('status', 'approved').limit(1).maybeSingle();
     if (!pick) continue;
     const { data: song } = await db.from('songs').select('title').eq('id', pick.song_id).maybeSingle();
     const { data: learned } = await db.from('song_week_learned').select('member_key').eq('song_week_id', pick.id);
@@ -263,10 +272,10 @@ async function run() {
       people.forEach((m, i) => {
         const id = `auto_encourage_row|${m.id}|${last}`;
         if (done.has(id)) return;
-        done.add(id); logRows.push({ rule: 'auto_encourage_row', member_key: m.id, ref: last });
+        done.add(id); logRows.push({ church_id: CHURCH, rule: 'auto_encourage_row', member_key: m.id, ref: last });
         const first = (m.name || '').trim().split(/\s+/)[0] || 'friend';
         const [t, b] = ENCOURAGEMENTS[(week + i * 7) % ENCOURAGEMENTS.length];
-        rows.push({ kind: 'encourage', title: t.replaceAll('{name}', first), body: b.replaceAll('{name}', first), to_member: m.id, send_at: nowIso, author_name: 'One Accord', pushed: true });
+        rows.push({ church_id: CHURCH, kind: 'encourage', title: t.replaceAll('{name}', first), body: b.replaceAll('{name}', first), to_member: m.id, send_at: nowIso, author_name: 'One Accord', pushed: true });
       });
       if (rows.length) {
         const { data: made } = await db.from('inbox_messages').insert(rows).select();
@@ -289,7 +298,7 @@ async function run() {
   const cleanup = settings.find((s) => s.id === 'storage_cleanup')?.value || 'off';
   if (cleanup === 'service' || cleanup === 'month') {
     const before = cleanup === 'service' ? today : today.slice(0, 8) + '01';
-    const { data: rec } = await db.from('part_audio').select('id, path, sunday_id').limit(1000);
+    const { data: rec } = await db.from('part_audio').select('id, path, sunday_id').eq('church_id', CHURCH).limit(1000);
     const sids = [...new Set((rec || []).map((r) => r.sunday_id))];
     const { data: sd } = sids.length ? await db.from('sundays').select('id, date').in('id', sids) : { data: [] };
     const dateOf = new Map((sd || []).map((s) => [s.id, s.date]));
@@ -301,7 +310,7 @@ async function run() {
     }
   }
 
-  if (logRows.length) await db.from('notif_log').upsert(logRows, { onConflict: 'rule,member_key,ref', ignoreDuplicates: true });
+  if (logRows.length) await db.from('notif_log').upsert(logRows, { onConflict: 'church_id,rule,member_key,ref', ignoreDuplicates: true });
   return { at: today, sent: sent.length, phones: subs.length };
 }
 

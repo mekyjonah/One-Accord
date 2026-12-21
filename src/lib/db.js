@@ -318,14 +318,38 @@ export async function rpc(fn, args) {
 }
 
 // ---------- Sign-in ----------
-export async function signIn(isAdmin, password) {
+// One account per church: each church has a code; its admin and its members each have one sign-in.
+// Newlife (the first church) keeps its original two sign-ins.
+export const churchCode = () => store.get('oa-church') || '';
+const loginEmail = (code, admin) => (code === 'newlife' ? (admin ? ADMIN_EMAIL : CHOIR_EMAIL) : `${admin ? 'admin' : 'members'}.${code}@church.one-accord.app`);
+let myChurchId = null;
+async function churchId() {
+  if (!myChurchId && supa) myChurchId = await supa.rpc('my_church').then((r) => r.data).catch(() => null);
+  return myChurchId;
+}
+export async function signIn(isAdmin, password, code = '') {
+  code = (code || 'newlife').trim().toLowerCase();
   if (supa) {
-    const { error } = await supa.auth.signInWithPassword({ email: isAdmin ? ADMIN_EMAIL : CHOIR_EMAIL, password });
-    if (error) throw new Error('That password is not right.');
+    const { error } = await supa.auth.signInWithPassword({ email: loginEmail(code, isAdmin), password });
+    if (error) throw new Error('That church code or password is not right.');
+    store.set('oa-church', code); myChurchId = null;
     return;
   }
   if (password !== (isAdmin ? 'admin' : 'choir')) throw new Error('That password is not right. (Demo: "choir" or "admin")');
   store.set('choir-demo-session', isAdmin ? 'admin' : 'choir');
+}
+
+// Register a new church (server function makes the church and its two sign-ins), then sign in as its admin.
+export async function registerChurch({ name, code, email, adminPassword, membersPassword }) {
+  if (!supa) throw new Error('Not available in the demo.');
+  const { data, error } = await supa.functions.invoke('create-church', { body: { name, code, email, adminPassword, membersPassword } });
+  if (error) {
+    let msg = error.message;
+    try { const j = await error.context.json(); if (j?.error) msg = j.error; } catch { /* keep message */ }
+    throw new Error(msg);
+  }
+  if (data?.error) throw new Error(data.error);
+  await signIn(true, adminPassword, data.code || code);
 }
 
 export async function currentSession() {
@@ -333,13 +357,16 @@ export async function currentSession() {
     const { data } = await supa.auth.getSession();
     const email = data.session?.user?.email;
     if (!email) return null;
-    return { admin: email === ADMIN_EMAIL };
+    if (email === ADMIN_EMAIL) return { admin: true };
+    if (email === CHOIR_EMAIL) return { admin: false };
+    return { admin: email.startsWith('admin.') };
   }
   const s = store.get('choir-demo-session');
   return s ? { admin: s === 'admin' } : null;
 }
 
 export async function signOut() {
+  myChurchId = null;
   if (supa) await supa.auth.signOut();
   store.del('choir-demo-session');
 }
@@ -382,7 +409,7 @@ export async function restoreBackup(data) {
     if (!rows.length) continue;
     if (supa) {
       for (let i = 0; i < rows.length; i += 200) {
-        const { error } = await supa.from(t).upsert(rows.slice(i, i + 200), { onConflict: t === 'attendance' ? 'member_id,event_id' : 'id' });
+        const { error } = await supa.from(t).upsert(rows.slice(i, i + 200), { onConflict: t === 'attendance' ? 'member_id,event_id' : t === 'settings' ? 'church_id,id' : 'id' });
         if (error) throw new Error(`${t}: ${error.message}`);
       }
     } else {
@@ -427,7 +454,7 @@ export async function uploadAudio(file) {
   const ext = (file.name.match(/\.([a-z0-9]{2,5})$/i) || [, 'mp3'])[1].toLowerCase();
   const mime = file.type || 'audio/mpeg';
   if (supa) {
-    const path = `${uid()}.${ext}`;
+    const path = `${(await churchId()) || 'shared'}/${uid()}.${ext}`;
     const { error } = await supa.storage.from('audio').upload(path, file, { contentType: mime });
     if (error) throw new Error(error.message);
     return { path, url: supa.storage.from('audio').getPublicUrl(path).data.publicUrl, size: file.size, mime };
