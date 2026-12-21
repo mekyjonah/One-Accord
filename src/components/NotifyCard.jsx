@@ -16,7 +16,7 @@ export default function NotifyCard({ compact = false }) {
       {state === 'on' && <p>Notifications are <b>on</b> for this phone. You get the reminders the admin has switched on.</p>}
       {state === 'off' && <p>Get a reminder on your phone when it is your turn, when your song list is still empty, for rehearsals and the song of the week.</p>}
       {state === 'denied' && <p>Notifications are blocked for this app. Open the phone settings › Apps (or the browser’s site settings) › One Accord › Notifications, allow them, then come back here.</p>}
-      {state === 'ios-install' && <p>On iPhone, first add the app to your home screen: tap the Share button, then “Add to Home Screen”. Open One Accord from the home screen and come back here.</p>}
+      {state === 'ios-install' && <p>On iPhone, first add the app to your home screen: open this page in Safari, tap the Share button (square with an arrow), then “Add to Home Screen”. Open One Accord from the home screen and come back here.</p>}
       {state === 'unsupported' && <p>This browser cannot show notifications. Try Chrome on Android, or the app from the home screen on iPhone.</p>}
       {state === 'demo' && <p className="muted">Not available in the demo.</p>}
       <div className="row" style={{ gap: 8, flexWrap: 'wrap' }}>

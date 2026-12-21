@@ -22,7 +22,7 @@ export default function NotifyGate({ children }) {
         <h1>Turn on notifications</h1>
         {state === 'off' && <p>One Accord needs notifications to remind you of your turns, song lists, rehearsals, swaps and messages from the church. Please allow them to continue.</p>}
         {state === 'denied' && <p>Notifications are blocked for One Accord on this phone. Open the phone settings › Apps (or the browser’s site settings) › One Accord › Notifications, choose <b>Allow</b>, then come back here.</p>}
-        {state === 'ios-install' && <p>On iPhone, first add One Accord to your home screen: tap the Share button, then <b>Add to Home Screen</b>. Then open One Accord from the home screen and turn on notifications there.</p>}
+        {state === 'ios-install' && <p>On iPhone, One Accord must be on your home screen first. Open this page in <b>Safari</b> (if you are in another app or browser, choose “Open in Safari”). In Safari tap the Share button (square with an arrow), scroll down, tap <b>Add to Home Screen</b> and <b>Add</b>. Then open One Accord from the home screen.</p>}
         {state === 'off' && <button className="btn primary big" disabled={busy} onClick={turnOn}>{busy ? 'One moment…' : 'Turn on notifications'}</button>}
         {state === 'denied' && <button className="btn primary big" onClick={() => { setMsg(''); refresh(); }}>I have allowed them, check again</button>}
         {msg && <p role="status" className="notify-gate-msg">{msg}</p>}
