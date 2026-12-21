@@ -94,7 +94,7 @@ async function run() {
   const withRoles = (roles: string[]) => members.filter((m) => !roles?.length || (m.roles || []).some((r: string) => roles.includes(r)));
   const due = (iso: string, hm: string) => { const d = now.min - toMin(iso, hm); return d >= 0 && d < WINDOW; };
   const nowIso = new Date().toISOString();
-  const inboxFor = (m: any, key: string) => { if (key === 'admin') return true; const mem = members.find((x) => x.id === key); return !m.roles?.length || (mem?.roles || []).some((r: string) => m.roles.includes(r)); };
+  const inboxFor = (m: any, key: string) => { if (m.to_member) return m.to_member === key; if (key === 'admin') return true; const mem = members.find((x) => x.id === key); return !m.roles?.length || (mem?.roles || []).some((r: string) => m.roles.includes(r)); };
   const unreadCount = (key: string) => inboxAll.filter((m) => m.send_at <= nowIso && inboxFor(m, key) && !inboxReads.some((r) => r.message_id === m.id && r.member_key === key)).length;
   const sent: string[] = [];
   const logRows: any[] = [];
@@ -252,9 +252,31 @@ async function run() {
     }
     await db.from('inbox_messages').update({ pushed: true }).eq('id', m.id);
   }
+  // Automatic personal Monday encouragement
+  const ae = R.auto_encourage;
+  if (ae.on) {
+    const last = addDays(today, -((dow(today) - ae.when.day + 7) % 7));
+    if (due(last, ae.when.time)) {
+      const week = Math.floor(toMin(last) / (7 * 1440));
+      const people = members.slice().sort((a, b) => String(a.created_at || a.id).localeCompare(String(b.created_at || b.id)));
+      const rows: any[] = [];
+      people.forEach((m, i) => {
+        const id = `auto_encourage_row|${m.id}|${last}`;
+        if (done.has(id)) return;
+        done.add(id); logRows.push({ rule: 'auto_encourage_row', member_key: m.id, ref: last });
+        const first = (m.name || '').trim().split(/\s+/)[0] || 'friend';
+        const [t, b] = ENCOURAGEMENTS[(week + i * 7) % ENCOURAGEMENTS.length];
+        rows.push({ kind: 'encourage', title: t.replaceAll('{name}', first), body: b.replaceAll('{name}', first), to_member: m.id, send_at: nowIso, author_name: 'One Accord', pushed: true });
+      });
+      if (rows.length) {
+        const { data: made } = await db.from('inbox_messages').insert(rows).select();
+        for (const msg of made || []) { inboxAll.push(msg); await send('auto_encourage', msg.to_member, last, msg.body, '#/inbox', '✦ ' + msg.title); }
+      }
+    }
+  }
   // Admin: nothing planned for Monday?
   const em = R.encourage_missing;
-  if (em.on) {
+  if (em.on && !ae.on) { // not needed while automatic encouragements are on
     const last = addDays(today, -((dow(today) - em.when.day + 7) % 7));
     if (due(last, em.when.time)) {
       const mon = addDays(last, ((1 - dow(last)) + 7) % 7 || 7);

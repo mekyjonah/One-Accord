@@ -24,7 +24,9 @@ export const NOTIFY_RULES = [
     text: 'You are planned to moderate on {day}, but you are away that day. Please ask another moderator to swap.', help: 'Sent once per service.' },
   { id: 'inbox', title: 'New message in the inbox', group: 'Who the message is for', when: { mode: 'instant' },
     text: '{title}', help: 'When a message or Monday encouragement from the admin goes out. The words are the message itself.' },
-  { id: 'encourage_missing', title: 'Admin: plan the Monday encouragement', group: 'Admin and leaders', when: { mode: 'weekly', day: 0, time: '18:00' },
+  { id: 'auto_encourage', title: 'Automatic Monday encouragement (with their name)', group: 'Every member', when: { mode: 'weekly', day: 1, time: '07:00' },
+    text: '', help: 'A short personal word with the person’s name and a Bible verse, a different one each week. Comes as a notification, a pop-up and in their Inbox.' },
+  { id: 'encourage_missing', title: 'Admin: plan the Monday encouragement (only while the automatic one is off)', group: 'Admin and leaders', when: { mode: 'weekly', day: 0, time: '18:00' },
     text: 'No encouraging message is planned for tomorrow. Open the Inbox to write one.', help: 'Only when nothing is planned for the coming Monday.' },
   // Extra ideas
   { id: 'serve_today', title: 'Today you serve', group: 'Everyone planned', extra: true, when: { mode: 'before', days: 0, time: '07:30' },
@@ -44,7 +46,7 @@ export const NOTIFY_RULES = [
   { id: 'rehearsal_today', title: 'Rehearsal today', group: 'People coming', extra: true, when: { mode: 'hours', hours: 3 },
     text: 'Rehearsal today at {time}{place}. See you there!', help: 'To everyone who said yes or maybe.' },
 ];
-export const DEFAULT_ON = ['inbox', 'encourage_missing', 'song_week', 'song_week_2', 'song_week_3', 'list', 'list_again', 'list_third', 'absent_swap', 'rehearsal', 'mod_prepare', 'mod_swap', 'serve_today', 'swap_asked', 'swap_answer', 'leader_empty'];
+export const DEFAULT_ON = ['inbox', 'auto_encourage', 'encourage_missing', 'song_week', 'song_week_2', 'song_week_3', 'list', 'list_again', 'list_third', 'absent_swap', 'rehearsal', 'mod_prepare', 'mod_swap', 'serve_today', 'swap_asked', 'swap_answer', 'leader_empty'];
 export const PLACEHOLDERS = { song: 'song title', part: 'part name', day: 'date', time: 'time', parts: 'list of parts', count: 'number', from: 'name', to: 'name', answer: 'accepted / declined', title: 'event or message title', place: 'place' };
 export const DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 

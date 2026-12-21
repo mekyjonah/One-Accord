@@ -1,5 +1,5 @@
 // One Accord: sends the reminder notifications. Supabase Edge Function 'send-reminders' (JWT check off), called every 10 minutes by pg_cron.
-// Rules below are a copy of src/lib/notifyRules.js.
+// Rules below are a copy of src/lib/notifyRules.js and src/lib/encouragements.js.
 // The reminders the server can send. Shared by Admin › Notifications (and copied into the server job).
 // when.mode: weekly (day 0=Sun..6 + time), before (days before the service at time),
 // daily (checks every day at time for the next `days` days), instant (as soon as it happens), hours (hours before).
@@ -26,7 +26,9 @@ const NOTIFY_RULES: any[] = [
     text: 'You are planned to moderate on {day}, but you are away that day. Please ask another moderator to swap.', help: 'Sent once per service.' },
   { id: 'inbox', title: 'New message in the inbox', group: 'Who the message is for', when: { mode: 'instant' },
     text: '{title}', help: 'When a message or Monday encouragement from the admin goes out. The words are the message itself.' },
-  { id: 'encourage_missing', title: 'Admin: plan the Monday encouragement', group: 'Admin and leaders', when: { mode: 'weekly', day: 0, time: '18:00' },
+  { id: 'auto_encourage', title: 'Automatic Monday encouragement (with their name)', group: 'Every member', when: { mode: 'weekly', day: 1, time: '07:00' },
+    text: '', help: 'A short personal word with the person’s name and a Bible verse, a different one each week. Comes as a notification, a pop-up and in their Inbox.' },
+  { id: 'encourage_missing', title: 'Admin: plan the Monday encouragement (only while the automatic one is off)', group: 'Admin and leaders', when: { mode: 'weekly', day: 0, time: '18:00' },
     text: 'No encouraging message is planned for tomorrow. Open the Inbox to write one.', help: 'Only when nothing is planned for the coming Monday.' },
   // Extra ideas
   { id: 'serve_today', title: 'Today you serve', group: 'Everyone planned', extra: true, when: { mode: 'before', days: 0, time: '07:30' },
@@ -46,7 +48,7 @@ const NOTIFY_RULES: any[] = [
   { id: 'rehearsal_today', title: 'Rehearsal today', group: 'People coming', extra: true, when: { mode: 'hours', hours: 3 },
     text: 'Rehearsal today at {time}{place}. See you there!', help: 'To everyone who said yes or maybe.' },
 ];
-const DEFAULT_ON = ['inbox', 'encourage_missing', 'song_week', 'song_week_2', 'song_week_3', 'list', 'list_again', 'list_third', 'absent_swap', 'rehearsal', 'mod_prepare', 'mod_swap', 'serve_today', 'swap_asked', 'swap_answer', 'leader_empty'];
+const DEFAULT_ON = ['inbox', 'auto_encourage', 'encourage_missing', 'song_week', 'song_week_2', 'song_week_3', 'list', 'list_again', 'list_third', 'absent_swap', 'rehearsal', 'mod_prepare', 'mod_swap', 'serve_today', 'swap_asked', 'swap_answer', 'leader_empty'];
 const PLACEHOLDERS = { song: 'song title', part: 'part name', day: 'date', time: 'time', parts: 'list of parts', count: 'number', from: 'name', to: 'name', answer: 'accepted / declined', title: 'event or message title', place: 'place' };
 const DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 
@@ -59,6 +61,63 @@ function mergeRules(saved?: string): any[] {
     return { ...r, on: o.on ?? DEFAULT_ON.includes(r.id), roles: o.roles ?? r.roles, when: { ...r.when, ...(o.when || {}) }, text: o.text || r.text };
   });
 }
+// Automatic Monday encouragement: one short, personal word per person, a different one each week.
+// {name} = the person's first name. Bible references are to the KJV (public domain).
+const ENCOURAGEMENTS = [
+  ['A new week, {name}', 'Good morning {name}! God goes before you into this week. Walk in it with peace and a song in your heart. (Deuteronomy 31:8)'],
+  ['You are seen, {name}', '{name}, the Lord sees every quiet thing you do for Him, at church and at home. Nothing is wasted. Be encouraged this week. (Hebrews 6:10)'],
+  ['Strength for today', '{name}, if this week feels heavy, remember: His strength is made perfect in weakness. Lean on Him, He will carry you. (2 Corinthians 12:9)'],
+  ['Sing over your week', 'Good morning {name}! Start this week with praise. A thankful heart changes the whole day. (Psalm 118:24)'],
+  ['He is with you, {name}', '{name}, be strong and of a good courage. Wherever you go this week, the Lord your God is with you. (Joshua 1:9)'],
+  ['Your gift matters', '{name}, the gift God put in you blesses more people than you know. Thank you for serving with your whole heart.'],
+  ['Peace for your mind', '{name}, bring every worry to God in prayer this week, and His peace will guard your heart and mind. (Philippians 4:6-7)'],
+  ['New mercies, {name}', 'Good morning {name}! His mercies are new every morning, including this one. Great is His faithfulness. (Lamentations 3:22-23)'],
+  ['Keep going', '{name}, do not grow weary in doing good. Your faithfulness will bear fruit in due season. (Galatians 6:9)'],
+  ['A joyful noise', '{name}, whatever this week brings, make a joyful noise unto the Lord. Your praise is a weapon and a gift. (Psalm 100:1)'],
+  ['You are loved', '{name}, before you do anything this week, remember: you are deeply loved by God, not for what you do, but for who you are in Him. (Jeremiah 31:3)'],
+  ['One accord', 'Good morning {name}! When we serve together in one accord, God moves. Thank you for being part of this family. (Acts 2:1)'],
+  ['Rest in Him', '{name}, if you are tired, come to Him. He gives rest to the weary. Take a quiet moment with Him today. (Matthew 11:28)'],
+  ['Light for the path', '{name}, His Word is a lamp to your feet this week. Read a little each day and let it lead you. (Psalm 119:105)'],
+  ['Be blessed, {name}', 'The Lord bless you and keep you, {name}. May His face shine on you and give you peace all week long. (Numbers 6:24-26)'],
+  ['Fear not', '{name}, fear not, for He is with you. He will strengthen you and help you in everything you face this week. (Isaiah 41:10)'],
+  ['Every good work', 'Good morning {name}! God who began a good work in you will finish it. Keep trusting the process. (Philippians 1:6)'],
+  ['Your song counts', '{name}, your voice, your hands and your time are an offering to God. He delights in your worship.'],
+  ['Wait on the Lord', '{name}, those who wait on the Lord renew their strength. You will run and not be weary. (Isaiah 40:31)'],
+  ['Thank you, {name}', '{name}, thank you for all you give to this church. May God refill you this week with joy and strength.'],
+  ['He hears you', '{name}, call on Him this week. He hears you, and He will answer. You are never alone. (Jeremiah 33:3)'],
+  ['A good plan', 'Good morning {name}! God\'s plans for you are good, to give you hope and a future. Step into this week with faith. (Jeremiah 29:11)'],
+  ['Shine, {name}', '{name}, let your light shine this week, at work, at school, at home. Someone needs to see Jesus in you. (Matthew 5:16)'],
+  ['Joy is strength', '{name}, the joy of the Lord is your strength. Choose joy again today, even in small things. (Nehemiah 8:10)'],
+  ['Cast your cares', '{name}, cast all your cares on Him, because He cares for you. Let Him hold what is too heavy for you. (1 Peter 5:7)'],
+  ['Grace upon grace', 'Good morning {name}! His grace is enough for this week. Receive it fresh today. (John 1:16)'],
+  ['Faithful in little', '{name}, every small thing you do faithfully matters to God. Keep showing up, He sees it. (Luke 16:10)'],
+  ['Hidden in Him', '{name}, the Lord is your refuge and your strength, a very present help. Hide in Him this week. (Psalm 46:1)'],
+  ['Praise first', '{name}, before you look at your to-do list, give God the first song of your week. Everything else will follow.'],
+  ['More than a conqueror', '{name}, you are more than a conqueror through Him who loves you. Walk tall this week. (Romans 8:37)'],
+  ['A heart of worship', 'Good morning {name}! Worship is not only on Sunday. Let your whole week be a song to Him. (Romans 12:1)'],
+  ['He restores', '{name}, the Lord is your shepherd. He leads you beside still waters and restores your soul. (Psalm 23:1-3)'],
+  ['Be still', '{name}, take a moment today to be still and know that He is God. He has everything in His hands. (Psalm 46:10)'],
+  ['Together we stand', '{name}, you are not serving alone. We pray for one another and stand together. Have a blessed week!'],
+  ['All things together', '{name}, all things work together for good to those who love God. Trust Him with this week. (Romans 8:28)'],
+  ['Kind words', 'Good morning {name}! Your kind word this week could lift someone\'s whole day. Be a blessing. (Proverbs 16:24)'],
+  ['Delight in Him', '{name}, delight yourself in the Lord and He will give you the desires of your heart. (Psalm 37:4)'],
+  ['Courage, {name}', '{name}, God has not given you a spirit of fear, but of power, love and a sound mind. (2 Timothy 1:7)'],
+  ['His presence', '{name}, in His presence is fullness of joy. Spend a few minutes with Him every day this week. (Psalm 16:11)'],
+  ['Well done', '{name}, keep serving with love. One day you will hear: "Well done, good and faithful servant." (Matthew 25:21)'],
+  ['Fresh start', 'Good morning {name}! Whatever last week was like, this is a fresh start. Old things pass away, all things become new. (2 Corinthians 5:17)'],
+  ['He fights for you', '{name}, the Lord will fight for you this week. Hold your peace and watch Him work. (Exodus 14:14)'],
+  ['Love one another', '{name}, let love lead everything you do this week. Love is patient, love is kind. (1 Corinthians 13:4)'],
+  ['Trust Him', '{name}, trust in the Lord with all your heart. He will make your paths straight. (Proverbs 3:5-6)'],
+  ['A new song', '{name}, God is putting a new song in your mouth this week. Sing it with confidence! (Psalm 40:3)'],
+  ['Held by Him', 'Good morning {name}! His right hand holds you. You will not fall. Have a peaceful week. (Psalm 63:8)'],
+  ['Bear fruit', '{name}, stay close to Jesus this week. Like a branch on the vine, you will bear much fruit. (John 15:5)'],
+  ['Never forgotten', '{name}, God has written your name on the palms of His hands. You are never forgotten. (Isaiah 49:16)'],
+  ['Pray without ceasing', '{name}, keep a little prayer in your heart all week. In everything give thanks. (1 Thessalonians 5:17-18)'],
+  ['The best is coming', '{name}, eye has not seen what God has prepared for those who love Him. Expect good things! (1 Corinthians 2:9)'],
+  ['Blessed to bless', 'Good morning {name}! You are blessed to be a blessing. Who can you encourage this week?'],
+  ['Goodness and mercy', '{name}, goodness and mercy shall follow you all the days of your life, this week included. (Psalm 23:6)'],
+];
+// Stable choice: a different message each week, and different people get different ones the same week.
 
 // ---- server job ----------------------------------------------------------
 import { createClient } from 'npm:@supabase/supabase-js@2';
@@ -155,7 +214,7 @@ async function run() {
   const withRoles = (roles: string[]) => members.filter((m) => !roles?.length || (m.roles || []).some((r: string) => roles.includes(r)));
   const due = (iso: string, hm: string) => { const d = now.min - toMin(iso, hm); return d >= 0 && d < WINDOW; };
   const nowIso = new Date().toISOString();
-  const inboxFor = (m: any, key: string) => { if (key === 'admin') return true; const mem = members.find((x) => x.id === key); return !m.roles?.length || (mem?.roles || []).some((r: string) => m.roles.includes(r)); };
+  const inboxFor = (m: any, key: string) => { if (m.to_member) return m.to_member === key; if (key === 'admin') return true; const mem = members.find((x) => x.id === key); return !m.roles?.length || (mem?.roles || []).some((r: string) => m.roles.includes(r)); };
   const unreadCount = (key: string) => inboxAll.filter((m) => m.send_at <= nowIso && inboxFor(m, key) && !inboxReads.some((r) => r.message_id === m.id && r.member_key === key)).length;
   const sent: string[] = [];
   const logRows: any[] = [];
@@ -313,9 +372,31 @@ async function run() {
     }
     await db.from('inbox_messages').update({ pushed: true }).eq('id', m.id);
   }
+  // Automatic personal Monday encouragement
+  const ae = R.auto_encourage;
+  if (ae.on) {
+    const last = addDays(today, -((dow(today) - ae.when.day + 7) % 7));
+    if (due(last, ae.when.time)) {
+      const week = Math.floor(toMin(last) / (7 * 1440));
+      const people = members.slice().sort((a, b) => String(a.created_at || a.id).localeCompare(String(b.created_at || b.id)));
+      const rows: any[] = [];
+      people.forEach((m, i) => {
+        const id = `auto_encourage_row|${m.id}|${last}`;
+        if (done.has(id)) return;
+        done.add(id); logRows.push({ rule: 'auto_encourage_row', member_key: m.id, ref: last });
+        const first = (m.name || '').trim().split(/\s+/)[0] || 'friend';
+        const [t, b] = ENCOURAGEMENTS[(week + i * 7) % ENCOURAGEMENTS.length];
+        rows.push({ kind: 'encourage', title: t.replaceAll('{name}', first), body: b.replaceAll('{name}', first), to_member: m.id, send_at: nowIso, author_name: 'One Accord', pushed: true });
+      });
+      if (rows.length) {
+        const { data: made } = await db.from('inbox_messages').insert(rows).select();
+        for (const msg of made || []) { inboxAll.push(msg); await send('auto_encourage', msg.to_member, last, msg.body, '#/inbox', '✦ ' + msg.title); }
+      }
+    }
+  }
   // Admin: nothing planned for Monday?
   const em = R.encourage_missing;
-  if (em.on) {
+  if (em.on && !ae.on) { // not needed while automatic encouragements are on
     const last = addDays(today, -((dow(today) - em.when.day + 7) % 7));
     if (due(last, em.when.time)) {
       const mon = addDays(last, ((1 - dow(last)) + 7) % 7 || 7);

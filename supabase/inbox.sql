@@ -39,3 +39,9 @@ do $$ begin
   begin alter publication supabase_realtime add table public.inbox_reads; exception when others then null; end;
 end $$;
 select 'inbox ready: ' || (select count(*) from information_schema.tables where table_schema='public' and table_name in ('inbox_messages','inbox_reads'))::text || ' tables' as result;
+-- Personal inbox messages (automatic Monday encouragement with the person's name)
+alter table public.inbox_messages add column if not exists to_member text;  -- null = for everyone (by roles); else my_author() of one person
+drop policy if exists "read inbox" on public.inbox_messages;
+create policy "read inbox" on public.inbox_messages for select to authenticated using (
+  (to_member is null and (send_at <= now() or public.is_leader())) or (to_member = public.my_author() and send_at <= now()));
+select 'personal inbox ready: ' || (select count(*) from information_schema.columns where table_name='inbox_messages' and column_name='to_member')::text as result;

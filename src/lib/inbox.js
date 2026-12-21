@@ -3,7 +3,7 @@ import { useRows } from './useData.js';
 import { insert, authorKey } from './db.js';
 
 export const canWriteInbox = (ctx) => !!(ctx.admin || ctx.prepAll);
-const forMe = (m, ctx) => ctx.admin || !m.roles?.length || (ctx.me?.roles || []).some((r) => m.roles.includes(r));
+const forMe = (m, ctx) => (m.to_member ? m.to_member === (ctx.admin ? 'admin' : ctx.me?.id) : ctx.admin || !m.roles?.length || (ctx.me?.roles || []).some((r) => m.roles.includes(r)));
 
 export function useInbox(ctx) {
   const { rows: all } = useRows('inbox_messages');
@@ -15,7 +15,7 @@ export function useInbox(ctx) {
   const messages = sorted.filter((m) => m.send_at <= now && forMe(m, ctx));
   const readIds = new Set(reads.map((r) => r.message_id));
   const unread = me ? messages.filter((m) => !readIds.has(m.id)) : [];
-  const planned = canWriteInbox(ctx) ? sorted.filter((m) => m.send_at > now).reverse() : [];
+  const planned = canWriteInbox(ctx) ? sorted.filter((m) => m.send_at > now && !m.to_member).reverse() : [];
   return { messages, unread, planned, isRead: (m) => readIds.has(m.id) };
 }
 

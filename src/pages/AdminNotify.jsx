@@ -65,7 +65,7 @@ export default function AdminNotify({ ctx }) {
               {!r.roles.length && <small className="muted">(nobody ticked = everyone)</small>}
             </div>
           )}
-          {r.id !== 'inbox' && <textarea className="input" rows={2} value={r.text} onChange={(e) => set(r.id, { text: e.target.value })} aria-label={'Message for ' + r.title} />}
+          {r.id !== 'inbox' && r.id !== 'auto_encourage' && <textarea className="input" rows={2} value={r.text} onChange={(e) => set(r.id, { text: e.target.value })} aria-label={'Message for ' + r.title} />}
           <small className="muted">{r.help}</small>
         </div>
       )}
