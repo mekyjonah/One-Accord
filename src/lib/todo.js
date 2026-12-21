@@ -6,6 +6,7 @@ import { fold } from './sheet.js';
 import { isMine, absenceOf, statusOf, splitNames } from './alerts.js';
 import { authorKey } from './db.js';
 import { weekOf } from '../components/SongOfWeek.jsx';
+import { useInbox } from './inbox.js';
 
 const C = { blue: 'var(--blue)', red: 'var(--danger)', gold: 'var(--gold)', green: '#1F8A6B', plum: 'var(--accent)' };
 
@@ -27,6 +28,7 @@ export function useTodo(ctx) {
   const pick = (sow || []).find((r) => r.status === 'approved');
   const { rows: learned } = useRows('song_week_learned', { song_week_id: pick?.id || '__none__' });
   const { rows: library } = useRows('songs');
+  const inbox = useInbox(ctx);
   if (!sundays || !parts || !songs || !att || !abs || !swaps || !rehearsals || !sermons || !sow || !learned) return null;
 
   const me = ctx.me;
@@ -37,6 +39,9 @@ export function useTodo(ctx) {
   const mine = me ? parts.filter((p) => isMine(p.singer, me)).map((p) => ({ part: p, s: byId[p.sunday_id] })).sort((a, b) => a.s.date.localeCompare(b.s.date)) : [];
   const items = [];
   const add = (key, color, text, href, auto = true) => items.push({ key, color, text, href, auto });
+
+  // 0. Unread messages from the admin
+  (inbox?.unread || []).slice(0, 3).forEach((m) => add('msg' + m.id, C.plum, `Read the message: ${m.title || (m.kind === 'encourage' ? 'A word for your week' : 'from ' + (m.author_name || 'the admin'))}`, '#/inbox'));
 
   if (me) {
     // 1. Someone asks me to swap

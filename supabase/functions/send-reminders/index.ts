@@ -24,6 +24,10 @@ const NOTIFY_RULES: any[] = [
     text: 'You moderate on {day}. Please prepare the running order and the announcements.', help: 'To the moderator planned for that service.' },
   { id: 'mod_swap', title: 'Moderators: swap your away days', group: 'Moderators', when: { mode: 'daily', days: 21, time: '18:00' },
     text: 'You are planned to moderate on {day}, but you are away that day. Please ask another moderator to swap.', help: 'Sent once per service.' },
+  { id: 'inbox', title: 'New message in the inbox', group: 'Who the message is for', when: { mode: 'instant' },
+    text: '{title}', help: 'When a message or Monday encouragement from the admin goes out. The words are the message itself.' },
+  { id: 'encourage_missing', title: 'Admin: plan the Monday encouragement', group: 'Admin and leaders', when: { mode: 'weekly', day: 0, time: '18:00' },
+    text: 'No encouraging message is planned for tomorrow. Open the Inbox to write one.', help: 'Only when nothing is planned for the coming Monday.' },
   // Extra ideas
   { id: 'serve_today', title: 'Today you serve', group: 'Everyone planned', extra: true, when: { mode: 'before', days: 0, time: '07:30' },
     text: 'Today you serve: {parts}. God bless your ministration!', help: 'Morning of the service, to everyone planned.' },
@@ -42,8 +46,8 @@ const NOTIFY_RULES: any[] = [
   { id: 'rehearsal_today', title: 'Rehearsal today', group: 'People coming', extra: true, when: { mode: 'hours', hours: 3 },
     text: 'Rehearsal today at {time}{place}. See you there!', help: 'To everyone who said yes or maybe.' },
 ];
-const DEFAULT_ON = ['song_week', 'song_week_2', 'song_week_3', 'list', 'list_again', 'list_third', 'absent_swap', 'rehearsal', 'mod_prepare', 'mod_swap', 'serve_today', 'swap_asked', 'swap_answer', 'leader_empty'];
-const PLACEHOLDERS = { song: 'song title', part: 'part name', day: 'date', time: 'time', parts: 'list of parts', count: 'number', from: 'name', to: 'name', answer: 'accepted / declined', title: 'event name', place: 'place' };
+const DEFAULT_ON = ['inbox', 'encourage_missing', 'song_week', 'song_week_2', 'song_week_3', 'list', 'list_again', 'list_third', 'absent_swap', 'rehearsal', 'mod_prepare', 'mod_swap', 'serve_today', 'swap_asked', 'swap_answer', 'leader_empty'];
+const PLACEHOLDERS = { song: 'song title', part: 'part name', day: 'date', time: 'time', parts: 'list of parts', count: 'number', from: 'name', to: 'name', answer: 'accepted / declined', title: 'event or message title', place: 'place' };
 const DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 
 // Saved settings merged over the defaults
@@ -125,7 +129,8 @@ async function run() {
   const { server } = await getKeys();
   const now = berlinNow();
   const today = now.date;
-  const [settings, subs, members, sundays, rehearsals, absences, attendance, swaps, log] = await Promise.all([
+  const [inboxAll, inboxReads, settings, subs, members, sundays, rehearsals, absences, attendance, swaps, log] = await Promise.all([
+    all('inbox_messages', (q) => q.gte('send_at', new Date(Date.now() - 60 * 864e5).toISOString())), all('inbox_reads'),
     all('settings'), all('push_subs'), all('members', (q) => q.eq('active', true)),
     all('sundays', (q) => q.gte('date', addDays(today, -1)).lte('date', addDays(today, 30))),
     all('rehearsals', (q) => q.gte('date', addDays(today, -1)).lte('date', addDays(today, 14))),
@@ -149,6 +154,9 @@ async function run() {
   const isService = (s: any) => (s.kind || 'service') === 'service' || s.choir_sings;
   const withRoles = (roles: string[]) => members.filter((m) => !roles?.length || (m.roles || []).some((r: string) => roles.includes(r)));
   const due = (iso: string, hm: string) => { const d = now.min - toMin(iso, hm); return d >= 0 && d < WINDOW; };
+  const nowIso = new Date().toISOString();
+  const inboxFor = (m: any, key: string) => { if (key === 'admin') return true; const mem = members.find((x) => x.id === key); return !m.roles?.length || (mem?.roles || []).some((r: string) => m.roles.includes(r)); };
+  const unreadCount = (key: string) => inboxAll.filter((m) => m.send_at <= nowIso && inboxFor(m, key) && !inboxReads.some((r) => r.message_id === m.id && r.member_key === key)).length;
   const sent: string[] = [];
   const logRows: any[] = [];
 
@@ -158,7 +166,8 @@ async function run() {
     const mine = subsOf(key);
     if (!mine.length) return; // no phone with notifications: try again next run (only inside the time window)
     done.add(id);
-    const res = await Promise.all(mine.map((s) => pushTo(server, s, { title: title || 'One Accord', body, url, tag: rule + ref })));
+    const badge = unreadCount(key) + (rule === 'inbox' ? 0 : 1);
+    const res = await Promise.all(mine.map((s) => pushTo(server, s, { title: title || 'One Accord', body, url, tag: rule + ref, badge })));
     if (res.includes('ok')) { logRows.push({ rule, member_key: key, ref }); sent.push(id); }
   }
   // "seen" markers for instant rules: on the very first run, mark everything as already known
@@ -293,6 +302,26 @@ async function run() {
     const body = fill(ne.text, { title: s.title || 'Event', day: dayLabel(s.date) });
     for (const m of withRoles(ne.roles)) await send('new_event', m.id, s.id, body, '#/events');
     await send('new_event', 'admin', s.id, body, '#/events');
+  }
+
+  // Inbox: messages whose time has come
+  for (const m of inboxAll.filter((x) => !x.pushed && x.send_at <= nowIso)) {
+    if (R.inbox.on && Date.now() - Date.parse(m.send_at) < 2 * 864e5) {
+      const title = m.kind === 'encourage' ? '✦ ' + (m.title || 'A word for your week') : (m.title || 'New message');
+      const body = (m.body || '').slice(0, 180);
+      for (const key of ['admin', ...members.map((x) => x.id)]) if (inboxFor(m, key)) await send('inbox', key, m.id, body, '#/inbox', title);
+    }
+    await db.from('inbox_messages').update({ pushed: true }).eq('id', m.id);
+  }
+  // Admin: nothing planned for Monday?
+  const em = R.encourage_missing;
+  if (em.on) {
+    const last = addDays(today, -((dow(today) - em.when.day + 7) % 7));
+    if (due(last, em.when.time)) {
+      const mon = addDays(last, ((1 - dow(last)) + 7) % 7 || 7);
+      const planned = inboxAll.some((m) => m.kind === 'encourage' && m.send_at.slice(0, 10) >= addDays(mon, -1) && m.send_at.slice(0, 10) <= mon);
+      if (!planned) for (const key of ['admin', ...leaders.map((x) => x.id)]) await send('encourage_missing', key, last, em.text, '#/inbox');
+    }
   }
 
   if (logRows.length) await db.from('notif_log').upsert(logRows, { onConflict: 'rule,member_key,ref', ignoreDuplicates: true });

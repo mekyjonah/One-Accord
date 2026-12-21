@@ -1,6 +1,6 @@
 // Keeps the app opening when the church Wi-Fi is weak: the app itself is cached,
 // the data (Supabase) always comes fresh from the internet.
-const CACHE = 'choir-app-v2';
+const CACHE = 'choir-app-v3';
 self.addEventListener('install', (e) => { self.skipWaiting(); });
 self.addEventListener('activate', (e) => {
   e.waitUntil(caches.keys().then((keys) => Promise.all(keys.filter((k) => k !== CACHE).map((k) => caches.delete(k)))).then(() => self.clients.claim()));
@@ -23,9 +23,10 @@ self.addEventListener('fetch', (e) => {
 self.addEventListener('push', (e) => {
   let d = {};
   try { d = e.data ? e.data.json() : {}; } catch { d = { body: e.data && e.data.text() }; }
-  e.waitUntil(self.registration.showNotification(d.title || 'One Accord', {
+  const badge = self.navigator && self.navigator.setAppBadge ? (d.badge ? self.navigator.setAppBadge(d.badge) : self.navigator.setAppBadge()).catch(() => {}) : Promise.resolve();
+  e.waitUntil(Promise.all([badge, self.registration.showNotification(d.title || 'One Accord', {
     body: d.body || '', tag: d.tag, icon: './icon-192.png', badge: './icon-192.png', data: { url: d.url || '#/' },
-  }));
+  })]));
 });
 self.addEventListener('notificationclick', (e) => {
   e.notification.close();

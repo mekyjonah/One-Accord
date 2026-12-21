@@ -5,6 +5,8 @@ import { useHashRoute, useLocal, go, useRows } from './lib/useData.js';
 import { demoSeed } from './lib/seed.js';
 import Login, { MemberLogin } from './pages/Login.jsx';
 import Settings from './pages/Settings.jsx';
+import Inbox from './pages/Inbox.jsx';
+import InboxPopup from './components/InboxPopup.jsx';
 import Bible from './pages/Bible.jsx';
 import Home from './pages/Home.jsx';
 import Services from './pages/Services.jsx';
@@ -93,6 +95,7 @@ function AppInner() {
   else if (route[0] === 'bible') page = <Bible ctx={ctx} />;
   else if (route[0] === 'services') page = <Services ctx={ctx} />;
   else if (route[0] === 'mysongs' || route[0] === 'mynotes') page = <MySongs ctx={ctx} />;
+  else if (route[0] === 'inbox') page = <Inbox ctx={ctx} />;
   else if (route[0] === 'audio') page = <AudioPage ctx={ctx} />;
   else if (route[0] === 'loops') page = <AudioPage ctx={ctx} openLoops />;
   else if (route[0] === 'roster') page = <Roster ctx={ctx} sub={route[1]} />;
@@ -108,6 +111,7 @@ function AppInner() {
       {DEMO && <div style={{ background: 'var(--warn-soft)', color: 'var(--warn-ink)', fontSize: 13, padding: '8px 32px' }}>Demo mode: changes are saved only on this device until the database is connected.</div>}
       {route[0] !== 'present' && <AlertBar ctx={ctx} />}
       {page}
+      {route[0] !== 'present' && route[0] !== 'inbox' && <InboxPopup ctx={ctx} />}
     </Shell>
   );
 }

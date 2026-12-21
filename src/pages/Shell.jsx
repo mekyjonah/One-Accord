@@ -3,6 +3,8 @@ import { useRows, go, useCanGoBack, goBack, useYear, setDefaultYear, useChoirNam
 import { monthKey, monthName, dayLabel, MONTH_COLORS, todayISO } from '../lib/dates.js';
 import { defaultSunday } from '../lib/sundays.js';
 import UndoBar from '../components/UndoBar.jsx';
+import { useInbox } from '../lib/inbox.js';
+import { useTodo } from '../lib/todo.js';
 import { Cross, Book, Gear, Out, Users, Back, Star, Calendar, Up, Down, Home, More, Audio } from '../components/Icons.jsx';
 
 const initials = (n = '') => n.trim().split(/\s+/).slice(0, 2).map((w) => w[0]).join('').toUpperCase() || '•';
@@ -27,6 +29,15 @@ export default function Shell({ ctx, route, children }) {
   const [menuOpen, setMenuOpen] = useState(false);
   const [meOpen, setMeOpen] = useState(false);
   const phone = useMedia('(max-width: 900px)');
+  const inbox = useInbox(ctx);
+  const todo = useTodo(ctx);
+  const unread = inbox?.unread.length || 0;
+  const todoOpen = (todo || []).filter((t) => t.auto && !t.key.startsWith('msg')).length;
+  // Number on the app icon (installed app): new messages + open to-dos
+  useEffect(() => {
+    const n = unread + todoOpen;
+    try { if (navigator.setAppBadge) (n ? navigator.setAppBadge(n) : navigator.clearAppBadge()).catch(() => {}); } catch { /* not supported */ }
+  }, [unread, todoOpen]);
   useScrollHints();
   useEffect(() => { setMenuOpen(false); }, [route.join('/')]); // eslint-disable-line
 
@@ -40,6 +51,7 @@ export default function Shell({ ctx, route, children }) {
             <span className="mt-ic" aria-hidden="true">{menuOpen
               ? <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round"><path d="M6 6l12 12M18 6L6 18" /></svg>
               : <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round"><path d="M4 7h16M7 12h10M4 17h16" /></svg>}</span>
+            {unread > 0 && !menuOpen && <span className="mt-count" aria-label={unread + ' new messages'}>{unread}</span>}
             <span className="mt-avatar" aria-hidden="true">{initials(ctx.admin ? 'Admin' : ctx.me?.name)}</span>
             <span className="mt-label">{menuOpen ? 'Close' : 'Menu'}</span>
           </button>
@@ -59,6 +71,7 @@ export default function Shell({ ctx, route, children }) {
             </div>
           )}
           <a className={'nav area-home' + (section === '' ? ' on' : '')} href="#/"><Home />Home</a>
+          <a className={'nav area-home' + (section === 'inbox' ? ' on' : '')} href="#/inbox"><Star />Inbox{unread > 0 && <span className="count">{unread}</span>}</a>
           <a className={'nav area-sched' + (section === 'services' ? ' on' : '')} href="#/services"><Calendar />Schedule</a>
           <a className={'nav area-roster' + (section === 'roster' || section === 'schedule' ? ' on' : '')} href="#/roster"><Calendar />Roster &amp; attendance</a>
           <a className={'nav area-songs' + (section === 'mysongs' ? ' on' : '')} href="#/mysongs"><Star />My notes</a>
