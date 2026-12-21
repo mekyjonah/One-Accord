@@ -46,7 +46,6 @@ export default function Shell({ ctx, route, children }) {
       <nav className={'months' + (menuOpen ? ' open' : '')} aria-label="Main menu">
         <div className="brand-row">
           <a className="brand" href="#/"><span className="brand-medal"><img src="./icon.svg" alt="" width={30} height={30} style={{ borderRadius: 8 }} /></span><span><span className="brand-title">One Accord</span>{choirName && <small className="brand-sub">{choirName}</small>}</span></a>
-          {phone && <UndoBar />}
           <button className="btn small menu-toggle" aria-expanded={menuOpen} onClick={() => setMenuOpen(!menuOpen)}>
             <span className="mt-ic" aria-hidden="true">{menuOpen
               ? <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round"><path d="M6 6l12 12M18 6L6 18" /></svg>
@@ -115,10 +114,9 @@ export default function Shell({ ctx, route, children }) {
         </nav>
       )}
       <main className="main">
-        {(!phone || canBack) && <div className="main-top">
-          {canBack ? <button className="btn small" onClick={goBack}><Back width={16} />Back</button> : <span />}
-          {!phone && <UndoBar />}
-        </div>}
+        <div className="main-top">
+          <UndoBar back={canBack ? goBack : null} />
+        </div>
         {children}
       </main>
       {phone && (

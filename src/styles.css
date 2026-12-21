@@ -1195,3 +1195,16 @@ html[data-theme="dark"] .inbox-pop.encourage { background: radial-gradient(120% 
 @keyframes pop-in { from { opacity: 0; transform: translate(-50%, -46%) scale(.97); } }
 .nav .count, .mt-count { min-width: 18px; height: 18px; padding: 0 5px; border-radius: 999px; background: var(--danger, #B8364A); color: #fff; font-size: 11px; font-weight: 800; display: inline-grid; place-items: center; margin-left: auto; }
 .mt-count { position: absolute; top: -4px; right: -6px; margin: 0; box-shadow: 0 0 0 2px #fff; z-index: 3; }
+
+/* Back + Undo + Redo in one pill (Bea's option A, 2026-12-21) */
+.main-top { justify-content: flex-start; }
+.nav-pill { display: inline-flex; align-items: center; background: var(--card, #fff); border-radius: 999px; padding: 4px; box-shadow: inset 0 0 0 1px rgba(201,167,95,.7), 0 6px 14px -10px rgba(74,29,79,.5); }
+.nav-pill button { display: inline-flex; align-items: center; gap: 6px; height: 36px; min-width: 40px; justify-content: center; padding: 0 12px; border: 0; background: transparent; border-radius: 999px; font: 700 14px/1 inherit; font-family: inherit; color: var(--accent-ink, #4A1D4F); cursor: pointer; }
+.nav-pill button svg { width: 17px; height: 17px; stroke: currentColor; fill: none; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+.nav-pill button.np-back { background: #4A1D4F; color: #F7E3B0; padding: 0 15px 0 11px; }
+.nav-pill button:disabled { opacity: .35; cursor: default; }
+.nav-pill button:not(:disabled):not(.np-back):hover { background: var(--accent-soft); }
+.nav-pill > i { width: 1px; height: 20px; background: rgba(201,167,95,.6); margin: 0 2px; }
+html[data-theme="dark"] .nav-pill { background: rgba(255,255,255,.06); }
+html[data-theme="dark"] .nav-pill button { color: #F3E7CF; }
+html[data-theme="dark"] .nav-pill button.np-back { background: linear-gradient(160deg, #F6DE9E, #B88635); color: #1A1519; }
