@@ -7,6 +7,7 @@ import Login, { MemberLogin } from './pages/Login.jsx';
 import Settings from './pages/Settings.jsx';
 import Inbox from './pages/Inbox.jsx';
 import InboxPopup from './components/InboxPopup.jsx';
+import NotifyGate from './components/NotifyGate.jsx';
 import Bible from './pages/Bible.jsx';
 import Home from './pages/Home.jsx';
 import Services from './pages/Services.jsx';
@@ -110,11 +111,13 @@ function AppInner() {
   else page = <Home ctx={ctx} />;
 
   return (
+    <NotifyGate>
     <Shell ctx={ctx} route={route}>
       {DEMO && <div style={{ background: 'var(--warn-soft)', color: 'var(--warn-ink)', fontSize: 13, padding: '8px 32px' }}>Demo mode: changes are saved only on this device until the database is connected.</div>}
       {route[0] !== 'present' && <AlertBar ctx={ctx} />}
       {page}
       {route[0] !== 'present' && route[0] !== 'inbox' && <InboxPopup ctx={ctx} />}
     </Shell>
+    </NotifyGate>
   );
 }

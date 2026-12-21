@@ -28,7 +28,7 @@ export default function Library({ ctx }) {
         <div><div className="muted" style={{ fontSize: 13, marginBottom: 4 }}>{all.length} songs</div><h1>Song library</h1></div>
         <div className="row">
           <button className="btn" onClick={() => { setPicked(picked ? null : new Set()); setDone(''); }}>{picked ? 'Close export' : 'Export'}</button>
-          <button className="btn" onClick={() => setImporting(true)}>Import from SongSelect</button>
+          <button className="btn" onClick={() => setImporting(true)}>Import songs</button>
           <button className="btn primary" onClick={() => setAdding(true)}><Plus width={16} />Add a song</button>
         </div>
       </header>

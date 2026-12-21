@@ -25,7 +25,7 @@ function chordProLine(line) {
 
 function fromChordPro(text) {
   const song = { title: '', sheet: '', default_key: '', notes: [] };
-  const out = [];
+  const out = []; let firstLine = false;
   for (const raw of text.replace(/\r/g, '').split('\n')) {
     const d = raw.trim().match(/^\{\s*([a-z_]+)\s*(?::\s*(.*?))?\s*\}$/i);
     if (d) {
@@ -40,7 +40,18 @@ function fromChordPro(text) {
       continue;
     }
     if (raw.trim().startsWith('#')) continue;
-    if (SECTION.test(raw.trim())) { out.push(''); out.push(label(raw)); continue; }
+    // OnSong / plain chord sheets: "Key: G", "Artist: …" at the top, title on the first line
+    const meta = !out.some((l) => l.trim()) && raw.trim().match(/^(title|artist|author|key|ccli|copyright|tempo|time|capo|flow|keywords|duration|book|number)\s*:\s*(.*)$/i);
+    if (meta) {
+      const k = meta[1].toLowerCase(); const v = meta[2].trim();
+      if (k === 'title') song.title = v; else if (k === 'key') song.default_key = v; else if (k === 'artist' || k === 'author') song.notes.push(v);
+      else if (k === 'ccli') song.notes.push('CCLI Song # ' + v); else if (k === 'copyright') song.notes.push('© ' + v);
+      continue;
+    }
+    if (!song.title && !out.some((l) => l.trim()) && raw.trim() && !/\[/.test(raw) && !SECTION.test(raw.trim())) { song.title = raw.trim(); firstLine = true; continue; }
+    if (firstLine) { firstLine = false; if (raw.trim() && !/\[/.test(raw) && !SECTION.test(raw.trim().replace(/:$/, '')) && raw.trim().length < 60) { song.notes.push(raw.trim()); continue; } }
+    const bare = raw.trim().replace(/^\[(.*)\]$/, '$1');
+    if (SECTION.test(bare)) { out.push(''); out.push(label(bare)); continue; }
     out.push(...chordProLine(raw.replace(/\s+$/, '')));
   }
   song.sheet = tidy(out);
@@ -104,7 +115,7 @@ export function readSongFile(name, text) {
   let s;
   if (ext === 'usr' || /^\[S A?\d+\]/m.test(text)) s = fromUsr(text);
   else if (ext === 'xml' || text.includes('<song') && text.includes('openlyrics')) s = fromOpenLyrics(text);
-  else if (['cho', 'chopro', 'chordpro', 'crd', 'pro'].includes(ext) || /^\s*\{\s*(title|t)\s*:/im.test(text)) s = fromChordPro(text);
+  else if (['cho', 'chopro', 'chordpro', 'crd', 'onsong', 'pro'].includes(ext) || /^\s*\{\s*(title|t)\s*:/im.test(text) || (text.match(/\[[A-G][#b]?(m|maj|min|sus|dim|aug|add)?\d*(\/[A-G][#b]?)?\]/g) || []).length >= 4) s = fromChordPro(text);
   else s = fromSongSelectText(text);
   return { title: (s.title || name.replace(/\.[^.]+$/, '')).trim(), sheet: s.sheet, default_key: s.default_key || '', notes: s.notes.filter(Boolean).join(' · ') };
 }

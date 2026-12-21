@@ -54,9 +54,12 @@ export function useCanGoBack() {
   return n > 1 || inAdmin(window.location.hash);
 }
 // Back from any Admin tab leaves Admin tools (to the page before them), not to the previous tab.
+// After leaving Admin tools with Back, the menu opens so the person can go straight to another place.
+let menuAfterBack = false;
+export function takeMenuAfterBack() { const v = menuAfterBack; menuAfterBack = false; return v; }
 export function goBack() {
   let i = stack.length - 2;
-  if (inAdmin(stack[stack.length - 1])) while (i >= 0 && inAdmin(stack[i])) i--;
+  if (inAdmin(stack[stack.length - 1])) { menuAfterBack = true; while (i >= 0 && inAdmin(stack[i])) i--; }
   const target = i >= 0 ? stack[i] : '#/';
   stack.splice(Math.max(i, 0) + 1);
   if (i < 0) stack[0] = target;

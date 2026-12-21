@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { useRows, go, useCanGoBack, goBack, useYear, setDefaultYear, useChoirName } from '../lib/useData.js';
+import { useRows, go, useCanGoBack, goBack, useYear, setDefaultYear, useChoirName, takeMenuAfterBack } from '../lib/useData.js';
 import { monthKey, monthName, dayLabel, MONTH_COLORS, todayISO } from '../lib/dates.js';
 import { defaultSunday } from '../lib/sundays.js';
 import UndoBar from '../components/UndoBar.jsx';
@@ -39,7 +39,7 @@ export default function Shell({ ctx, route, children }) {
     try { if (navigator.setAppBadge) (n ? navigator.setAppBadge(n) : navigator.clearAppBadge()).catch(() => {}); } catch { /* not supported */ }
   }, [unread, todoOpen]);
   useScrollHints();
-  useEffect(() => { setMenuOpen(false); }, [route.join('/')]); // eslint-disable-line
+  useEffect(() => { setMenuOpen(takeMenuAfterBack()); }, [route.join('/')]); // eslint-disable-line
 
   return (
     <div className="shell">

@@ -331,8 +331,8 @@ function Import({ ctx }) {
       {done && <div className="card" role="status">{done}</div>}
       {!items && (
         <div className="card row" style={{ justifyContent: 'space-between' }}>
-          <span><b>Songs from SongSelect (CCLI)</b><br /><span className="muted" style={{ fontSize: 14 }}>Lyrics .txt, ChordPro, .usr or OpenLyrics files</span></span>
-          <button className="btn primary" onClick={() => setSs(true)}>Import from SongSelect</button>
+          <span><b>Songs from SongSelect, ChordPro, ProPresenter, EasyWorship, OpenLP …</b><br /><span className="muted" style={{ fontSize: 14 }}>Single songs or a whole song library</span></span>
+          <button className="btn primary" onClick={() => setSs(true)}>Import songs</button>
         </div>
       )}
       {!items && (

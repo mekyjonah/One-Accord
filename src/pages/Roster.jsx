@@ -350,6 +350,7 @@ function MyRoster({ ctx, tabs }) {
           </div>
         )}
         {person && !turns.length && <div className="card muted">{person.id === ctx.me?.id ? 'You are' : person.name + ' is'} not planned to lead songs or moderate in {year}.</div>}
+        {turns.some((t) => t.s.kind === 'event') && <div className="muted" style={{ fontSize: 13 }}><span className="event-star">★</span> = special event (tap the date to see it)</div>}
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(280px, 1fr))', gap: 12 }}>
           {byMonth.map((g) => (
             <section key={g.name} className="card" style={{ position: 'relative', overflow: 'hidden' }}>
@@ -361,7 +362,7 @@ function MyRoster({ ctx, tabs }) {
               {groupByDay(g.t).map(({ s, ps }, i) => (
                 <div key={s.id} className={'my-day' + (ps.length > 1 ? ' two' : '')} style={{ borderRadius: 6, background: i % 2 ? 'var(--zebra)' : 'transparent', opacity: s.date < today ? 0.6 : 1 }}>
                   <div className="my-day-date">
-                    <a href={'#/sunday/' + s.id} style={{ textDecoration: 'none', color: 'var(--ink)' }}>{dayLabel(s.date)}{s.kind === 'event' && <span style={{ color: 'var(--accent)' }}> · ★ {s.title}</span>}{s.subtitle && <span className="muted"> · {s.subtitle}</span>}</a>
+                    <a href={'#/sunday/' + s.id} style={{ textDecoration: 'none', color: 'var(--ink)' }}>{dayLabel(s.date)}{s.kind === 'event' && <span className="event-star" title={s.title} aria-label={'Special event: ' + s.title}> ★</span>}</a>
                     {ps.length > 1 && <span className="badge two-jobs" title="More than one job on this day">{ps.length} jobs</span>}
                   </div>
                   <div className="my-day-jobs">
