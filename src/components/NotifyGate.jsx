@@ -5,6 +5,7 @@ import { usePushState, enablePush } from '../lib/push.js';
 // Only a phone/browser that technically cannot receive notifications may go on.
 export default function NotifyGate({ children }) {
   const [state, refresh] = usePushState();
+  const [later, setLater] = useState(() => sessionStorage.getItem('oa-notify-later') === '1');
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState('');
   useEffect(() => {
@@ -13,7 +14,7 @@ export default function NotifyGate({ children }) {
     return () => { document.removeEventListener('visibilitychange', again); window.removeEventListener('focus', again); };
   }, []); // eslint-disable-line
   if (state === null) return null;
-  if (state === 'on' || state === 'demo' || state === 'unsupported') return children;
+  if (state === 'on' || state === 'demo' || state === 'unsupported' || (state === 'ios-install' && later)) return children;
   const turnOn = async () => { setBusy(true); setMsg(''); try { await enablePush(); } catch (e) { setMsg(e.message); } finally { setBusy(false); refresh(); } };
   return (
     <div className="notify-gate">
@@ -25,6 +26,7 @@ export default function NotifyGate({ children }) {
         {state === 'ios-install' && <p>On iPhone, One Accord must be on your home screen first. Open this page in <b>Safari</b> (if you are in another app or browser, choose “Open in Safari”). In Safari tap the Share button (square with an arrow), scroll down, tap <b>Add to Home Screen</b> and <b>Add</b>. Then open One Accord from the home screen.</p>}
         {state === 'off' && <button className="btn primary big" disabled={busy} onClick={turnOn}>{busy ? 'One moment…' : 'Turn on notifications'}</button>}
         {state === 'denied' && <button className="btn primary big" onClick={() => { setMsg(''); refresh(); }}>I have allowed them, check again</button>}
+        {state === 'ios-install' && <button className="btn ghost" onClick={() => { sessionStorage.setItem('oa-notify-later', '1'); setLater(true); }}>I can’t do this now, open the app</button>}
         {msg && <p role="status" className="notify-gate-msg">{msg}</p>}
       </div>
     </div>
