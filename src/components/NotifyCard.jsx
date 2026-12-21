@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { usePushState, enablePush, testPush } from '../lib/push.js';
+import { usePushState, enablePush, disablePush, testPush } from '../lib/push.js';
 import { useLocal } from '../lib/useData.js';
 
 // "Notifications on this phone": each phone has to allow them once.
@@ -22,6 +22,7 @@ export default function NotifyCard({ compact = false }) {
       <div className="row" style={{ gap: 8, flexWrap: 'wrap' }}>
         {state === 'off' && <button className="btn primary" disabled={busy} onClick={() => run(enablePush, 'Done. Notifications are on.')}>Turn on notifications</button>}
         {state === 'on' && <button className="btn" disabled={busy} onClick={() => run(testPush, 'Sent. It should appear in a few seconds.')}>Send me a test</button>}
+        {state === 'on' && !compact && <button className="btn ghost" disabled={busy} onClick={() => run(disablePush, 'Notifications are off for this phone.')}>Turn off</button>}
         {compact && <button className="btn ghost" onClick={() => setHidden(true)}>Not now</button>}
       </div>
       {msg && <p role="status" className="sow-msg">{msg}</p>}
