@@ -5,9 +5,14 @@ import SongSheet from '../components/SongSheet.jsx';
 import SongEditor from './SongEditor.jsx';
 import { ViewTabs, TextSize, useView } from './SundayPage.jsx';
 import { Back } from '../components/Icons.jsx';
+import { FavStar } from './MySongs.jsx';
+import { EXPORT_FORMATS, exportSongs } from '../lib/songfiles.js';
 
+const SONG_VIEWS = ['choir', 'media', 'band'];
 export default function SongPage({ ctx, sundayId, index, songId }) {
-  const [view, setView] = useView(ctx);
+  const [view0, setView] = useView(ctx);
+  // A song only has choir, media and band views; moderators and pastors see the choir view.
+  const view = SONG_VIEWS.includes(view0) ? view0 : 'choir';
   const [editing, setEditing] = useState(false);
   const sun = useSunday(sundayId || '__none__');
   const { rows: songs } = useRows('songs');
@@ -43,15 +48,21 @@ export default function SongPage({ ctx, sundayId, index, songId }) {
   if (editing) return <SongEditor ctx={ctx} song={song} onDone={() => setEditing(false)} />;
 
   const dark = view !== 'choir';
+  const media = view === 'media';
   const key = inList?.part.band_key || song.default_key;
   return (
-    <div className={'songview' + (dark ? ' dark' : '')} onTouchStart={(e) => setTouchX(e.touches[0].clientX)} onTouchEnd={onTouchEnd}>
+    <div className={'songview' + (dark ? ' dark' : '') + (media ? ' media-only' : '')} onTouchStart={(e) => setTouchX(e.touches[0].clientX)} onTouchEnd={onTouchEnd}>
       <div className="row" style={{ justifyContent: 'space-between', marginBottom: 22 }}>
-        <a className="btn" href={backHref}><Back width={16} />{sundayId ? 'Back to list' : 'Library'}</a>
+        <a className="btn" href={backHref}><Back width={16} />{sundayId ? (inList ? 'Back to ' + inList.part.name : 'Back to Sunday schedule') : 'Library'}</a>
         <div className="row view-row">
-          <ViewTabs ctx={ctx} view={view} setView={setView} />
+          <ViewTabs ctx={ctx} view={view} setView={setView} only={SONG_VIEWS} />
           <TextSize ctx={ctx} />
-          {ctx.can('songs') && <button className="btn" onClick={() => setEditing(true)}>Edit song</button>}
+          <FavStar ctx={ctx} songId={song.id} />
+          {ctx.can('songs') && view !== 'media' && <button className="btn" onClick={() => setEditing(true)}>Edit song</button>}
+          <select className="input btn-select" value="" onChange={(e) => { if (e.target.value) exportSongs([song], e.target.value); e.target.value = ''; }} aria-label="Export this song" title="Export for ProPresenter, EasyWorship, ZionWorx …">
+            <option value="">Export…</option>
+            {EXPORT_FORMATS.map((f) => <option key={f.id} value={f.id}>{f.label}</option>)}
+          </select>
         </div>
       </div>
       {inList && <div style={{ fontSize: 13, opacity: 0.7, marginBottom: 4, color: dark ? undefined : inList.part.color, fontWeight: 600 }}>{inList.part.name} · song {index + 1} of {sun.order.length}</div>}

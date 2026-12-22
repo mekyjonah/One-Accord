@@ -826,3 +826,96 @@ grant execute on function public.can_preach(uuid) to authenticated;
 do $$ begin
   begin alter publication supabase_realtime add table public.sermons; exception when others then null; end;
 end $$;
+
+-- My songs (Dec 2026): each person's private space. Song ideas, favourite songs, a planned list
+-- for their next turn and short voice notes. Only the person who made them can see them.
+create table if not exists public.my_items (
+  id uuid primary key default gen_random_uuid(),
+  author text not null,
+  kind text not null check (kind in ('idea','fav','plan','voice')),
+  title text not null default '',
+  note text not null default '',
+  song_key text not null default '',
+  link text not null default '',
+  song_id uuid references public.songs(id) on delete cascade,
+  part_id uuid references public.sunday_parts(id) on delete set null,
+  song_ids uuid[] not null default '{}',
+  audio text not null default '',
+  status text not null default '',
+  created_at timestamptz not null default now()
+);
+create index if not exists my_items_author on public.my_items (author, kind);
+alter table public.my_items enable row level security;
+drop policy if exists "own items" on public.my_items;
+create policy "own items" on public.my_items for all to authenticated using (author = public.my_author()) with check (author = public.my_author());
+grant select, insert, update, delete on public.my_items to authenticated;
+-- Audio on song lists (Dec 2026): files under each part of a service, plus one page that lists them all.
+create table if not exists public.part_audio (
+  id uuid primary key default gen_random_uuid(),
+  part_id uuid not null references public.sunday_parts(id) on delete cascade,
+  sunday_id uuid not null references public.sundays(id) on delete cascade,
+  title text not null default '',
+  url text not null default '',
+  path text not null default '',
+  size bigint not null default 0,
+  mime text not null default '',
+  author text not null default '',
+  author_name text not null default '',
+  created_at timestamptz not null default now()
+);
+create index if not exists part_audio_sunday on public.part_audio (sunday_id);
+alter table public.part_audio enable row level security;
+drop policy if exists "read audio rows" on public.part_audio;
+create policy "read audio rows" on public.part_audio for select to authenticated using (true);
+drop policy if exists "add audio rows" on public.part_audio;
+create policy "add audio rows" on public.part_audio for insert to authenticated with check (author = public.my_author());
+drop policy if exists "delete audio rows" on public.part_audio;
+create policy "delete audio rows" on public.part_audio for delete to authenticated using (author = public.my_author() or public.is_admin() or public.has_perm('services'));
+grant select, insert, delete on public.part_audio to authenticated;
+do $$ begin
+  begin alter publication supabase_realtime add table public.part_audio; exception when others then null; end;
+end $$;
+insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+values ('audio', 'audio', true, 26214400, array['audio/*'])
+on conflict (id) do update set public = true, file_size_limit = excluded.file_size_limit, allowed_mime_types = excluded.allowed_mime_types;
+drop policy if exists "upload audio" on storage.objects;
+create policy "upload audio" on storage.objects for insert to authenticated with check (bucket_id = 'audio');
+drop policy if exists "read audio" on storage.objects;
+create policy "read audio" on storage.objects for select to authenticated using (bucket_id = 'audio');
+drop policy if exists "delete audio" on storage.objects;
+create policy "delete audio" on storage.objects for delete to authenticated using (bucket_id = 'audio');
+-- Song of the week (Dec 2026): members suggest, the admin and leaders approve. Also: videos allowed in the audio bucket.
+create or replace function public.is_leader() returns boolean
+language sql stable security definer set search_path = public as $$
+  select public.is_admin() or exists (
+    select 1 from public.leader_sessions ls join public.members m on m.id = ls.member_id
+    where ls.session_id = coalesce(auth.jwt() ->> 'session_id', '') and cardinality(m.permissions) > 0 and m.active)
+$$;
+create table if not exists public.song_week (
+  id uuid primary key default gen_random_uuid(),
+  week date not null,
+  song_id uuid not null references public.songs(id) on delete cascade,
+  note text not null default '',
+  status text not null default 'pending' check (status in ('pending','approved','declined','replaced')),
+  author text not null default '',
+  author_name text not null default '',
+  created_at timestamptz not null default now()
+);
+create index if not exists song_week_week on public.song_week (week);
+alter table public.song_week enable row level security;
+drop policy if exists "read song week" on public.song_week;
+create policy "read song week" on public.song_week for select to authenticated using (true);
+drop policy if exists "suggest song week" on public.song_week;
+create policy "suggest song week" on public.song_week for insert to authenticated with check (author = public.my_author() and (status = 'pending' or public.is_leader()));
+drop policy if exists "approve song week" on public.song_week;
+create policy "approve song week" on public.song_week for update to authenticated using (public.is_leader()) with check (public.is_leader());
+drop policy if exists "remove song week" on public.song_week;
+create policy "remove song week" on public.song_week for delete to authenticated using (public.is_leader() or author = public.my_author());
+grant select, insert, update, delete on public.song_week to authenticated;
+do $$ begin
+  begin alter publication supabase_realtime add table public.song_week; exception when others then null; end;
+end $$;
+update storage.buckets set file_size_limit = 52428800, allowed_mime_types = array['audio/*','video/*'] where id = 'audio';
+
+-- Song of the week link (2026-12-20)
+alter table public.song_week add column if not exists link text not null default '';

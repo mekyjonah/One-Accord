@@ -1,10 +1,17 @@
 import { useEffect, useState } from 'react';
+import { refreshPushOwner } from './lib/push.js';
 import { currentSession, signOut, DEMO, seedDemo, rpc } from './lib/db.js';
 import { useHashRoute, useLocal, go, useRows } from './lib/useData.js';
 import { demoSeed } from './lib/seed.js';
 import Login, { MemberLogin } from './pages/Login.jsx';
 import Settings from './pages/Settings.jsx';
+import Inbox from './pages/Inbox.jsx';
+import InboxPopup from './components/InboxPopup.jsx';
 import Bible from './pages/Bible.jsx';
+import Home from './pages/Home.jsx';
+import Services from './pages/Services.jsx';
+import AudioPage from './pages/AudioPage.jsx';
+import MySongs from './pages/MySongs.jsx';
 import EventsPage from './pages/Events.jsx';
 import Roster from './pages/Roster.jsx';
 import Shell from './pages/Shell.jsx';
@@ -18,13 +25,24 @@ import { ALL_PERMS, isStaffPerm, ALL_ROLES, rolesOf } from './lib/perms.js';
 import Teleprompter from './pages/Teleprompter.jsx';
 import { usePrefs } from './lib/prefs.js';
 import { clearHistory } from './lib/db.js';
+import Splash from './components/Splash.jsx';
 
 seedDemo(demoSeed);
+// Look of the top bar: 'crest' (centred logo on ivory), 'ivory' (logo left on ivory) or 'night' (dark jewel band)
+document.documentElement.dataset.topbar = 'glass';
+
+// Every time the app is opened it starts on Home (Bea, Dec 2026). Only the projector/stage screens keep their address.
+try {
+  if (!sessionStorage.getItem('oa-opened')) {
+    sessionStorage.setItem('oa-opened', '1');
+    if (!/^#\/(stage|prompter|present)\b/.test(window.location.hash) && window.location.hash.replace(/^#\/?/, '')) window.history.replaceState(null, '', window.location.pathname + window.location.search + '#/');
+  }
+} catch { /* private mode: nothing to remember */ }
 
 // Re-draw everything when the language changes (dates and day names follow the language).
 export default function App() {
   const { lang } = usePrefs();
-  return <AppInner key={lang} />;
+  return <><Splash /><AppInner key={lang} /></>;
 }
 
 function AppInner() {
@@ -33,6 +51,7 @@ function AppInner() {
   const route = useHashRoute();
   const [me, setMe] = useLocal('choir-me', null);
   const { rows: members, reload: reloadMembers } = useRows('members');
+  const { rows: settingsRows } = useRows('settings');
 
   useEffect(() => { currentSession().then(setSession); }, []);
   useEffect(() => { if (session) reloadMembers(); }, [session]); // eslint-disable-line
@@ -42,6 +61,7 @@ function AppInner() {
     rpc('my_member').then((id) => { if (id !== me) setMe(null); }).catch(() => {});
   }, [session, me, members]); // eslint-disable-line
   useEffect(() => { document.documentElement.style.setProperty('--fs', fs + 'px'); }, [fs]);
+  useEffect(() => { if (session && (session.admin || me)) refreshPushOwner(); }, [session, me]);
 
   if (session === undefined) return null;
   if (!session) return <Login onDone={() => currentSession().then(setSession)} />;
@@ -60,7 +80,9 @@ function AppInner() {
   const leader = !session.admin && meMember && meMember.active !== false && (meMember.permissions || []).some(isStaffPerm);
   const perms = session.admin ? ALL_PERMS : meMember && meMember.active !== false ? (meMember.permissions || []) : [];
   const ctx = {
-    admin: session.admin, roles: myRoles, fs, me: meMember, members: members || [],
+    admin: session.admin, roles: myRoles,
+    // The name people see for this person (the admin can set a name in Admin › Name & passwords).
+    myName: session.admin ? (settingsRows?.find((r) => r.id === 'admin_name')?.value || 'Admin') : meMember?.name || '', fs, me: meMember, members: members || [],
     perms, leader, can: (p) => perms.includes(p), staff: perms.some(isStaffPerm),
     // Leaders, the admin and people with the Moderate right may prepare every service; planned moderators their own.
     prepAll: session.admin || perms.length > 0,
@@ -74,18 +96,25 @@ function AppInner() {
   else if (route[0] === 'settings' || route[0] === 'roles') page = <Settings ctx={ctx} />;
   else if (route[0] === 'events') page = <EventsPage ctx={ctx} />;
   else if (route[0] === 'bible') page = <Bible ctx={ctx} />;
+  else if (route[0] === 'services') page = <Services ctx={ctx} />;
+  else if (route[0] === 'mysongs' || route[0] === 'mynotes') page = <MySongs ctx={ctx} />;
+  else if (route[0] === 'inbox') page = <Inbox ctx={ctx} />;
+  else if (route[0] === 'audio') page = <AudioPage ctx={ctx} />;
+  else if (route[0] === 'loops') page = <AudioPage ctx={ctx} openLoops />;
   else if (route[0] === 'roster') page = <Roster ctx={ctx} sub={route[1]} />;
   else if (route[0] === 'present') page = <Presenter ctx={ctx} sundayId={route[1]} />;
   else if (route[0] === 'library') page = route[1] ? <SongPage ctx={ctx} songId={route[1]} /> : <Library ctx={ctx} />;
   else if (route[0] === 'admin' && ctx.staff) page = <Admin ctx={ctx} tab={route[1] || 'alerts'} />;
   else if (route[0] === 'sunday' && route[2] === 'song') page = <SongPage ctx={ctx} sundayId={route[1]} index={Number(route[3])} />;
-  else page = <SundayPage ctx={ctx} sundayId={route[0] === 'sunday' ? route[1] : null} />;
+  else if (route[0] === 'sunday') page = <SundayPage ctx={ctx} sundayId={route[1] || null} />;
+  else page = <Home ctx={ctx} />;
 
   return (
     <Shell ctx={ctx} route={route}>
-      {DEMO && <div style={{ background: '#F6EBD8', color: '#7A4F0C', fontSize: 13, padding: '8px 32px' }}>Demo mode: changes are saved only on this device until the database is connected.</div>}
+      {DEMO && <div style={{ background: 'var(--warn-soft)', color: 'var(--warn-ink)', fontSize: 13, padding: '8px 32px' }}>Demo mode: changes are saved only on this device until the database is connected.</div>}
       {route[0] !== 'present' && <AlertBar ctx={ctx} />}
       {page}
+      {route[0] !== 'present' && route[0] !== 'inbox' && <InboxPopup ctx={ctx} />}
     </Shell>
   );
 }

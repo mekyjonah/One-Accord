@@ -155,7 +155,7 @@ export function EventForm({ ctx, event, onClose }) {
             </div>
           </div>
         )}
-        {err && <div style={{ color: '#A3262A', fontSize: 14 }} role="alert">{err}</div>}
+        {err && <div style={{ color: 'var(--danger)', fontSize: 14 }} role="alert">{err}</div>}
         <div className="row" style={{ justifyContent: 'space-between' }}>
           {event ? <button className="btn ghost danger" onClick={async () => {
             if (!window.confirm(`Delete “${event.title}” with its programme?`)) return;

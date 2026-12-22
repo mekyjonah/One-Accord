@@ -3,11 +3,12 @@ import { usePrefs, setPref, resetPrefs } from '../lib/prefs.js';
 import { LANGS } from '../lib/i18n.js';
 import { ROLE_NAMES } from '../lib/perms.js';
 import { Out } from '../components/Icons.jsx';
+import NotifyCard from '../components/NotifyCard.jsx';
 
 const THEMES = [
-  ['light', 'Light', 'The usual warm colours.', '#FBFAF8', '#2A2622'],
-  ['dark', 'Dark', 'Easy on the eyes: light text on black.', '#111', '#EEE'],
-  ['contrast', 'High contrast', 'Strong black and white for weak eyes.', '#000', '#FFF'],
+  ['light', 'Light', 'Ivory paper with plum ink.', '#FBF7F0', '#3E1C3E'],
+  ['dark', 'Dark', 'Deep plum with gold, easy on the eyes at night.', '#1A1219', '#E2B867'],
+  ['contrast', 'High contrast', 'Strong black and white with yellow, for weak eyes.', '#000', '#FFE14D'],
 ];
 const ZOOMS = [[100, 'Normal'], [115, 'Bigger'], [130, 'Biggest']];
 
@@ -26,7 +27,7 @@ export default function Settings({ ctx }) {
       <div className="content settings">
         <section className="card">
           <h2>Account</h2>
-          <p>Signed in as <b data-no-translate>{ctx.admin ? 'Admin' : ctx.me?.name}</b>{ctx.leader && <> · <span className="badge" style={{ background: 'var(--accent-soft)', color: 'var(--accent)' }}>Leader</span></>}</p>
+          <p>Signed in as <b data-no-translate>{ctx.myName}</b>{ctx.leader && <> · <span className="badge" style={{ background: 'var(--accent-soft)', color: 'var(--accent)' }}>Leader</span></>}</p>
           <h3>Roles</h3>
           <div className="role-chips">{ctx.roles.map((r) => <span key={r} className="chip on">{ROLE_NAMES[r]}</span>)}{!ctx.roles.length && <span className="chip warn">No role yet</span>}</div>
           <p className="muted small">{ctx.admin ? 'As admin you see every view.' : 'Only the admin and leaders can change your roles. Ask them if something is missing.'}</p>
@@ -40,6 +41,8 @@ export default function Settings({ ctx }) {
             </>
           )}
         </section>
+
+        <NotifyCard />
 
         <section className="card">
           <h2>Colours</h2>

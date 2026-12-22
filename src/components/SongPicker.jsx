@@ -27,10 +27,10 @@ export default function SongPicker({ songs, onPick, onCreate }) {
               <small>{firstTwoLines(s.sheet) || 'No words yet'}{s.language && s.language !== 'English' ? ` · ${s.language}` : ''}</small>
             </button>
           ))}
-          <button className="picker-item" onMouseDown={(e) => e.preventDefault()} onClick={() => { onCreate(q.trim()); setQ(''); setOpen(false); }}>
+          {onCreate && <button className="picker-item" onMouseDown={(e) => e.preventDefault()} onClick={() => { onCreate(q.trim()); setQ(''); setOpen(false); }}>
             <b style={{ fontWeight: 600, color: 'var(--accent)' }}>+ Not in the library? Add “{q.trim()}”</b>
             <small>It will be marked “new” until the admin adds the words.</small>
-          </button>
+          </button>}
         </div>
       )}
     </div>

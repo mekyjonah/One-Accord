@@ -64,7 +64,7 @@ export default function ModeratorView({ ctx, sunday, parts, byPart, songById }) 
 
       <section className="card">
         <div className="row" style={{ justifyContent: 'space-between', marginBottom: 10 }}>
-          <h2 style={{ margin: 0, fontSize: 18 }}>Running order</h2>
+          <h2 style={{ margin: 0, fontSize: 18 }}>Service plan</h2>
           {total && <span className="muted" style={{ fontSize: 14 }}>{total} · {items.length} items</span>}
         </div>
         {!items.length && (
@@ -95,7 +95,7 @@ export default function ModeratorView({ ctx, sunday, parts, byPart, songById }) 
                   <span className="prog-bar" style={{ background: color }} />
                   <span className="prog-main">
                     <b>{(part?.name || it.title) || 'Untitled'}</b>
-                    {isLive && <span className="badge" style={{ marginLeft: 8, background: '#E4F1EA', color: '#1F5B40' }}>Now</span>}
+                    {isLive && <span className="badge" style={{ marginLeft: 8, background: 'var(--ok-soft)', color: 'var(--ok-ink)' }}>Now</span>}
                     <span className="sub">{[KIND_LABEL[it.kind], person, `${it.minutes || 0} min`, (script?.script || script?.people?.length) ? 'script ✓' : ''].filter(Boolean).join(' · ')}</span>
                   </span>
                   {open ? <Up width={16} /> : <Down width={16} />}
@@ -203,7 +203,7 @@ export function NoteToTeams({ ctx, sunday, notes, compact }) {
   const send = async (e) => {
     e.preventDefault();
     const t = text.trim(); if (!t) return;
-    await insert('live_notes', { sunday_id: sunday.id, text: t, from_name: ctx.admin ? 'Admin' : ctx.me?.name || '' });
+    await insert('live_notes', { sunday_id: sunday.id, text: t, from_name: ctx.myName });
     setText(''); setSent('Sent'); setTimeout(() => setSent(''), 2500);
   };
   const recent = (notes || []).slice(0, 3);

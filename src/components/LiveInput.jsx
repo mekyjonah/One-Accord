@@ -28,7 +28,7 @@ export function SingerInput({ part, members, style, ...rest }) {
   return (
     <span style={{ display: 'flex', flexDirection: 'column', gap: 2, flex: style?.flex, minWidth: 0 }}>
       <LiveInput table="sunday_parts" id={part.id} field="singer" value={part.singer} list="member-names" className="input" style={{ ...style, flex: undefined, width: '100%', ...(unknown.length ? { borderColor: '#C98A8A' } : null) }} {...rest} />
-      {!!unknown.length && <span style={{ fontSize: 12, color: '#A3262A' }}>Not in the member list: {unknown.join(', ')}. Check the spelling, or they get no reminders.</span>}
+      {!!unknown.length && <span style={{ fontSize: 12, color: 'var(--danger)' }}>Not in the member list: {unknown.join(', ')}. Check the spelling, or they get no reminders.</span>}
     </span>
   );
 }

@@ -17,6 +17,8 @@ export default function Bible({ ctx }) {
   const [results, setResults] = useState(null);
   const [noteFor, setNoteFor] = useState(null);
   const [flash, setFlash] = useState(null);
+  // Opened from the search on Home with a verse: light it up once.
+  useEffect(() => { if (pos.verse) { setFlash(pos.verse); const { verse, ...rest } = pos; setPos(rest); } }, []); // eslint-disable-line
   const me = authorKey(ctx);
   const { rows: marks } = useRows('bible_marks', { author: me || '__none__', book: pos.b, chapter: pos.c }, ['bible_marks']);
   const markOf = useMemo(() => Object.fromEntries((marks || []).map((m) => [m.verse, m])), [marks]);

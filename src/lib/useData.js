@@ -47,13 +47,23 @@ window.addEventListener('hashchange', () => {
   else if (stack[stack.length - 1] !== h) stack.push(h);
   backListeners.forEach((fn) => fn(stack.length));
 });
+const inAdmin = (h) => /^#\/admin(\/|$)/.test(h || '');
 export function useCanGoBack() {
   const [n, setN] = useState(stack.length);
   useEffect(() => { backListeners.add(setN); return () => backListeners.delete(setN); }, []);
-  return n > 1;
+  return n > 1 || inAdmin(window.location.hash);
 }
+// Back from any Admin tab leaves Admin tools (to the page before them), not to the previous tab.
+// After leaving Admin tools with Back, the menu opens so the person can go straight to another place.
+let menuAfterBack = false;
+export function takeMenuAfterBack() { const v = menuAfterBack; menuAfterBack = false; return v; }
 export function goBack() {
-  if (stack.length > 1) window.location.hash = stack[stack.length - 2];
+  let i = stack.length - 2;
+  if (inAdmin(stack[stack.length - 1])) { menuAfterBack = true; while (i >= 0 && inAdmin(stack[i])) i--; }
+  const target = i >= 0 ? stack[i] : '#/';
+  stack.splice(Math.max(i, 0) + 1);
+  if (i < 0) stack[0] = target;
+  window.location.hash = target;
 }
 
 // One chosen year for the whole app: stays the same on every page until someone picks another year.

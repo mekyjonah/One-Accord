@@ -12,8 +12,9 @@ const KEY = isDemo ? '' : import.meta.env.VITE_SUPABASE_ANON_KEY || PUBLIC_KEY;
 export const ADMIN_EMAIL = 'admin@newlife-choir.app';
 export const CHOIR_EMAIL = 'choir@newlife-choir.app';
 export const DEMO = !URL || !KEY;
+export const FUNCTIONS_URL = URL ? URL + '/functions/v1' : '';
 
-const TABLES = ['songs', 'template_parts', 'sundays', 'sunday_parts', 'sunday_songs', 'members', 'rehearsals', 'attendance', 'swap_requests', 'absences', 'settings', 'programme_items', 'programme_scripts', 'moderator_notes', 'announcements', 'live_notes', 'service_live', 'sermons', 'bible_marks'];
+const TABLES = ['songs', 'template_parts', 'sundays', 'sunday_parts', 'sunday_songs', 'members', 'rehearsals', 'attendance', 'swap_requests', 'absences', 'settings', 'programme_items', 'programme_scripts', 'moderator_notes', 'announcements', 'live_notes', 'service_live', 'sermons', 'bible_marks', 'my_items', 'part_audio', 'song_week', 'song_week_learned', 'inbox_messages', 'inbox_reads'];
 const listeners = new Set();
 // Changes are announced in small batches, so adding a whole year doesn't reload the lists hundreds of times.
 const pendingTables = new Set(); let emitTimer = null;
@@ -63,6 +64,9 @@ const DEFAULTS = {
   live_notes: { from_name: '' },
   sermons: { title: '', main_text: '', readings: [], outline: '' },
   bible_marks: { version: '', style: 'yellow', note: '' },
+  song_week: { note: '', link: '', status: 'pending', author: '', author_name: '' },
+  part_audio: { title: '', url: '', path: '', size: 0, mime: '', author: '', author_name: '' },
+  my_items: { title: '', note: '', song_key: '', link: '', song_id: null, part_id: null, song_ids: [], audio: '', status: '' },
   service_live: { timers: {} },
 };
 const uid = () => (crypto.randomUUID ? crypto.randomUUID() : String(Math.random()).slice(2));
@@ -170,7 +174,7 @@ async function rawRemove(table, id) {
 // ---------- Undo / redo (this phone, since the app was opened) ----------
 // Every change made through insert/update/remove is remembered with a way to take it back.
 // Changes made within a moment of each other (one tap that saves several rows) undo together.
-const NO_UNDO = new Set(['service_live']);
+const NO_UNDO = new Set(['service_live', 'part_audio', 'song_week_learned', 'inbox_reads']); // audio: the file itself is gone after a delete
 const NO_UNDO_REMOVE = new Set(['sundays', 'members', 'songs']); // big deletes: they ask first and cascade widely
 const CHILDREN = { sunday_parts: [['sunday_songs', 'part_id']], programme_items: [['programme_scripts', 'item_id']], rehearsals: [['attendance', 'event_id']] };
 const NULLED = { sunday_parts: [['programme_items', 'part_id']] };
@@ -314,14 +318,38 @@ export async function rpc(fn, args) {
 }
 
 // ---------- Sign-in ----------
-export async function signIn(isAdmin, password) {
+// One account per church: each church has a code; its admin and its members each have one sign-in.
+// Newlife (the first church) keeps its original two sign-ins.
+export const churchCode = () => store.get('oa-church') || '';
+const loginEmail = (code, admin) => (code === 'newlife' ? (admin ? ADMIN_EMAIL : CHOIR_EMAIL) : `${admin ? 'admin' : 'members'}.${code}@church.one-accord.app`);
+let myChurchId = null;
+async function churchId() {
+  if (!myChurchId && supa) myChurchId = await supa.rpc('my_church').then((r) => r.data).catch(() => null);
+  return myChurchId;
+}
+export async function signIn(isAdmin, password, code = '') {
+  code = (code || 'newlife').trim().toLowerCase();
   if (supa) {
-    const { error } = await supa.auth.signInWithPassword({ email: isAdmin ? ADMIN_EMAIL : CHOIR_EMAIL, password });
-    if (error) throw new Error('That password is not right.');
+    const { error } = await supa.auth.signInWithPassword({ email: loginEmail(code, isAdmin), password });
+    if (error) throw new Error('That church code or password is not right.');
+    store.set('oa-church', code); myChurchId = null;
     return;
   }
   if (password !== (isAdmin ? 'admin' : 'choir')) throw new Error('That password is not right. (Demo: "choir" or "admin")');
   store.set('choir-demo-session', isAdmin ? 'admin' : 'choir');
+}
+
+// Register a new church (server function makes the church and its two sign-ins), then sign in as its admin.
+export async function registerChurch({ name, code, email, adminPassword, membersPassword }) {
+  if (!supa) throw new Error('Not available in the demo.');
+  const { data, error } = await supa.functions.invoke('create-church', { body: { name, code, email, adminPassword, membersPassword } });
+  if (error) {
+    let msg = error.message;
+    try { const j = await error.context.json(); if (j?.error) msg = j.error; } catch { /* keep message */ }
+    throw new Error(msg);
+  }
+  if (data?.error) throw new Error(data.error);
+  await signIn(true, adminPassword, data.code || code);
 }
 
 export async function currentSession() {
@@ -329,13 +357,16 @@ export async function currentSession() {
     const { data } = await supa.auth.getSession();
     const email = data.session?.user?.email;
     if (!email) return null;
-    return { admin: email === ADMIN_EMAIL };
+    if (email === ADMIN_EMAIL) return { admin: true };
+    if (email === CHOIR_EMAIL) return { admin: false };
+    return { admin: email.startsWith('admin.') };
   }
   const s = store.get('choir-demo-session');
   return s ? { admin: s === 'admin' } : null;
 }
 
 export async function signOut() {
+  myChurchId = null;
   if (supa) await supa.auth.signOut();
   store.del('choir-demo-session');
 }
@@ -370,7 +401,7 @@ export async function saveField(table, id, field, orig, value) {
 
 // Load a backup file back in. Everything in the file comes back as it was then;
 // things added after the backup are kept.
-const RESTORE_ORDER = ['settings', 'members', 'songs', 'template_parts', 'sundays', 'sunday_parts', 'sunday_songs', 'rehearsals', 'attendance', 'absences', 'swap_requests', 'programme_items', 'programme_scripts', 'announcements', 'sermons'];
+const RESTORE_ORDER = ['settings', 'members', 'songs', 'template_parts', 'sundays', 'sunday_parts', 'sunday_songs', 'rehearsals', 'attendance', 'absences', 'swap_requests', 'programme_items', 'programme_scripts', 'announcements', 'sermons', 'moderator_notes', 'song_week', 'part_audio'];
 export async function restoreBackup(data) {
   let n = 0;
   for (const t of RESTORE_ORDER) {
@@ -378,7 +409,7 @@ export async function restoreBackup(data) {
     if (!rows.length) continue;
     if (supa) {
       for (let i = 0; i < rows.length; i += 200) {
-        const { error } = await supa.from(t).upsert(rows.slice(i, i + 200), { onConflict: t === 'attendance' ? 'member_id,event_id' : 'id' });
+        const { error } = await supa.from(t).upsert(rows.slice(i, i + 200), { onConflict: t === 'attendance' ? 'member_id,event_id' : t === 'settings' ? 'church_id,id' : 'id' });
         if (error) throw new Error(`${t}: ${error.message}`);
       }
     } else {
@@ -413,6 +444,32 @@ export async function uploadFlyer(file) {
     return supa.storage.from('flyers').getPublicUrl(path).data.publicUrl;
   }
   return await new Promise((ok) => { const r = new FileReader(); r.onload = () => ok(r.result); r.readAsDataURL(blob); });
+}
+// Audio for a song list (rehearsal takes, how a song goes). Hosted: Supabase storage bucket 'audio'.
+export const AUDIO_MAX_MB = 50;
+export async function uploadAudio(file) {
+  if (/^video\//.test(file.type) || /\.(mp4|mov|avi|mkv|3gp)$/i.test(file.name)) throw new Error('Videos can’t be uploaded (they fill the storage too fast). Share a YouTube link in the notes instead.');
+  if (!/^audio\//.test(file.type) && !/\.(mp3|m4a|aac|wav|ogg|opus|amr|webm)$/i.test(file.name)) throw new Error('Please choose an audio file (MP3, M4A, WhatsApp audio…).');
+  if (file.size > AUDIO_MAX_MB * 1024 * 1024) throw new Error(`This file is ${(file.size / 1048576).toFixed(0)} MB. The limit is ${AUDIO_MAX_MB} MB per file.`);
+  const ext = (file.name.match(/\.([a-z0-9]{2,5})$/i) || [, 'mp3'])[1].toLowerCase();
+  const mime = file.type || 'audio/mpeg';
+  if (supa) {
+    const path = `${(await churchId()) || 'shared'}/${uid()}.${ext}`;
+    const { error } = await supa.storage.from('audio').upload(path, file, { contentType: mime });
+    if (error) throw new Error(error.message);
+    return { path, url: supa.storage.from('audio').getPublicUrl(path).data.publicUrl, size: file.size, mime };
+  }
+  if (file.size > 2 * 1024 * 1024) throw new Error('In the demo only small audio files (up to 2 MB) can be kept.');
+  const url = await new Promise((ok) => { const r = new FileReader(); r.onload = () => ok(r.result); r.readAsDataURL(file); });
+  return { path: '', url, size: file.size, mime };
+}
+// Delete audio rows and their files.
+export async function deleteAudio(rows) {
+  const paths = rows.map((r) => r.path).filter(Boolean);
+  if (supa && paths.length) {
+    for (let i = 0; i < paths.length; i += 100) { const { error } = await supa.storage.from('audio').remove(paths.slice(i, i + 100)); if (error) throw new Error(error.message); }
+  }
+  for (const r of rows) await remove('part_audio', r.id);
 }
 // Remove an old flyer file from storage (hosted version only; in the demo it lives inside the event).
 export async function deleteFlyer(url) {

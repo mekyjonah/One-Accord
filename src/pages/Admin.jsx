@@ -1,5 +1,7 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { useRows, go, useYear } from '../lib/useData.js';
+import SongImport from '../components/SongImport.jsx';
+import AdminStorage from './AdminStorage.jsx';
 import { insert, update, remove, select, changeOwnPassword, DEMO, rpc, restoreBackup } from '../lib/db.js';
 import { PERMS, isStaffPerm, ROLE_NAMES, ALL_ROLES, rolesOf } from '../lib/perms.js';
 import { longLabel, nextSundayISO, addDays, todayISO } from '../lib/dates.js';
@@ -8,8 +10,9 @@ import { Plus, Up, Down } from '../components/Icons.jsx';
 import { useTimersOn, setTimersOn } from '../lib/programme.js';
 import { useAlerts } from '../lib/alerts.js';
 import { dayLabel } from '../lib/dates.js';
+import AdminNotify from './AdminNotify.jsx';
 
-const TABS = [['alerts', 'Attention', 'roster'], ['sundays', 'Services', 'services'], ['members', 'Members', 'members'], ['leaders', 'Leaders', 'admin'], ['template', 'Service parts', 'admin'], ['pending', 'New songs', 'songs'], ['import', 'Import songs', 'songs'], ['settings', 'Name & passwords', 'admin'], ['backup', 'Backup', 'admin']];
+const TABS = [['alerts', 'Attention', 'roster'], ['sundays', 'Services', 'services'], ['members', 'Members', 'members'], ['leaders', 'Leaders', 'admin'], ['template', 'Service parts', 'admin'], ['pending', 'New songs', 'songs'], ['import', 'Import songs', 'songs'], ['notify', 'Notifications', 'admin'], ['storage', 'Free space', 'admin'], ['settings', 'Name & passwords', 'admin'], ['backup', 'Backup', 'admin']];
 
 export default function Admin({ ctx, tab: wanted }) {
   const tabs = TABS.filter(([, , need]) => (need === 'admin' ? ctx.admin : ctx.can(need)));
@@ -27,7 +30,9 @@ export default function Admin({ ctx, tab: wanted }) {
         {tab === 'leaders' && <Leaders />}
         {tab === 'template' && <Template />}
         {tab === 'pending' && <Pending />}
-        {tab === 'import' && <Import />}
+        {tab === 'import' && <Import ctx={ctx} />}
+        {tab === 'storage' && <AdminStorage ctx={ctx} />}
+        {tab === 'notify' && <AdminNotify ctx={ctx} />}
         {tab === 'settings' && <Settings ctx={ctx} />}
         {tab === 'backup' && <Backup />}
       </div>
@@ -121,7 +126,7 @@ function Leaders() {
       {list.map((m) => {
         const has = m.permissions || [];
         return (
-          <section key={m.id} className="card" style={has.length ? { borderColor: '#D9C6D9' } : null}>
+          <section key={m.id} className="card" style={has.length ? { borderColor: 'var(--accent-line)' } : null}>
             <div className="row" style={{ justifyContent: 'space-between', marginBottom: 10 }}>
               <b style={{ fontSize: 16 }}>{m.name}{has.some(isStaffPerm) ? <span className="badge" style={{ marginLeft: 8, background: 'var(--accent-soft)', color: 'var(--accent)' }}>Leader</span> : has.includes('moderate') ? <span className="badge" style={{ marginLeft: 8 }}>Moderator</span> : null}</b>
               <span className="muted" style={{ fontSize: 13 }}>{m.section}</span>
@@ -306,13 +311,15 @@ function Pending() {
   );
 }
 
-function Import() {
+function Import({ ctx }) {
   const { rows: songs } = useRows('songs');
   const [text, setText] = useState('');
   const [items, setItems] = useState(null);
   const [lang, setLang] = useState('English');
   const [done, setDone] = useState('');
+  const [ss, setSs] = useState(false);
   const existing = new Set((songs || []).map((s) => fold(s.title)));
+  if (ss) return <SongImport ctx={ctx} onDone={(m) => { setSs(false); setDone(m); }} />;
   const read = () => { setItems(splitImport(text).map((x) => ({ ...x, version_label: '', include: true }))); setDone(''); };
   const save = async () => {
     const rows = items.filter((x) => x.include).map((x) => ({ title: x.title.trim() || 'Untitled song', version_label: x.version_label, sheet: x.sheet, language: lang, status: 'ready' }));
@@ -324,6 +331,12 @@ function Import() {
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 16, maxWidth: 900 }}>
       {done && <div className="card" role="status">{done}</div>}
+      {!items && (
+        <div className="card row" style={{ justifyContent: 'space-between' }}>
+          <span><b>Songs from SongSelect, ChordPro, ProPresenter, EasyWorship, OpenLP …</b><br /><span className="muted" style={{ fontSize: 14 }}>Single songs or a whole song library</span></span>
+          <button className="btn primary" onClick={() => setSs(true)}>Import songs</button>
+        </div>
+      )}
       {!items && (
         <div className="card" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
           <b>Paste songs from OneNote</b>
@@ -383,6 +396,43 @@ function ChoirName() {
   );
 }
 
+function ChurchCode() {
+  const [c, setC] = useState(null);
+  useEffect(() => { if (!DEMO) select('churches').then((r) => setC(r[0] || null)).catch(() => {}); }, []);
+  if (!c) return null;
+  return (
+    <div className="card" style={{ maxWidth: 560, display: 'flex', flexDirection: 'column', gap: 6 }}>
+      <b>Your church code</b>
+      <div style={{ fontSize: 22, fontWeight: 700, letterSpacing: '.04em' }} data-no-translate>{c.code}</div>
+      <div className="muted" style={{ fontSize: 14 }}>Members sign in with this code and the church password. Storage: {Math.round(c.storage_limit_mb / 1024 * 10) / 10} GB for recordings.</div>
+    </div>
+  );
+}
+
+function AdminName() {
+  const { rows } = useRows('settings');
+  const cur = rows?.find((r) => r.id === 'admin_name');
+  const [v, setV] = useState(null);
+  const [msg, setMsg] = useState('');
+  if (!rows) return null;
+  const value = v ?? cur?.value ?? '';
+  const save = async () => {
+    try { if (cur) await update('settings', 'admin_name', { value: value.trim() }); else await insert('settings', { id: 'admin_name', value: value.trim() }); setMsg('Saved. Your messages now show this name.'); setV(null); }
+    catch (e) { setMsg(e.message); }
+  };
+  return (
+    <>
+      <b>Admin name</b>
+      <div className="muted" style={{ fontSize: 14 }}>Shown in the menu and on your Inbox messages instead of “Admin”.</div>
+      <div className="row">
+        <input className="input" style={{ flex: 1, minWidth: 200 }} placeholder="e.g. Sis. Beatrice" value={value} onChange={(e) => { setV(e.target.value); setMsg(''); }} aria-label="Admin name" />
+        <button className="btn primary" disabled={value.trim() === (cur?.value || '')} onClick={save}>Save name</button>
+      </div>
+      {msg && <div role="status">{msg}</div>}
+    </>
+  );
+}
+
 function TimerSwitch() {
   const on = useTimersOn();
   return (
@@ -403,10 +453,12 @@ function Settings() {
   const save = async () => { try { await changeOwnPassword(pw); setMsg('Your admin password is changed.'); setPw(''); } catch (e) { setMsg(e.message); } };
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
+    <ChurchCode />
     <ChoirName />
     <TimerSwitch />
     <div className="card" style={{ maxWidth: 560, display: 'flex', flexDirection: 'column', gap: 12 }}>
-      <b>Change the admin password</b>
+      <AdminName />
+      <b style={{ borderTop: '1px solid var(--line2)', paddingTop: 12 }}>Change the admin password</b>
       {DEMO && <div className="muted">Not available in demo mode.</div>}
       <input className="input" type="password" autoComplete="new-password" placeholder="New password (at least 8 characters)" value={pw} onChange={(e) => setPw(e.target.value)} aria-label="New admin password" />
       <button className="btn primary" style={{ alignSelf: 'flex-start' }} disabled={pw.length < 8 || DEMO} onClick={save}>Save</button>
@@ -418,7 +470,7 @@ function Settings() {
 }
 
 
-const BACKUP_TABLES = ['settings', 'songs', 'template_parts', 'sundays', 'sunday_parts', 'sunday_songs', 'members', 'rehearsals', 'attendance', 'absences', 'swap_requests', 'programme_items', 'programme_scripts', 'announcements', 'sermons'];
+const BACKUP_TABLES = ['settings', 'songs', 'template_parts', 'sundays', 'sunday_parts', 'sunday_songs', 'members', 'rehearsals', 'attendance', 'absences', 'swap_requests', 'programme_items', 'programme_scripts', 'announcements', 'sermons', 'moderator_notes', 'song_week', 'part_audio'];
 function Backup() {
   const [msg, setMsg] = useState('');
   const download = async () => {

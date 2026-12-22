@@ -39,7 +39,7 @@ export default function RosterTable({ ctx, tabs }) {
   return (
     <>
       <header className="topbar">
-        <div><div className="muted" style={{ fontSize: 13, marginBottom: 4 }}>Who leads which songs</div><h1>Roster</h1></div>
+        <div><div className="muted" style={{ fontSize: 13, marginBottom: 4 }}>Who serves when</div><h1>Roster</h1></div>
         <div className="row" style={{ gap: 6 }}>
           {tabs}
           <span className="row" style={{ gap: 6, flexWrap: 'nowrap' }}>
@@ -50,11 +50,11 @@ export default function RosterTable({ ctx, tabs }) {
         </div>
       </header>
       <nav aria-label="Months" className="monthbar">
-        <button onClick={() => setMonth(0)} aria-pressed={!month} className="btn small" style={!month ? { background: 'var(--accent)', borderColor: 'var(--accent)', color: '#fff' } : null}>Whole year</button>
+        <button onClick={() => setMonth(0)} aria-pressed={!month} className="btn small" style={!month ? { background: 'var(--accent)', borderColor: 'var(--accent)', color: 'var(--on-accent)' } : null}>Whole year</button>
         {MONTHS.map((m, i) => {
           const on = month === i + 1;
           return (
-            <button key={m} onClick={() => setMonth(i + 1)} aria-pressed={on} className="btn small" style={on ? { background: 'var(--accent)', borderColor: 'var(--accent)', color: '#fff' } : { color: hasMonth(i + 1) ? 'var(--ink)' : 'var(--faint)' }}>
+            <button key={m} onClick={() => setMonth(i + 1)} aria-pressed={on} className="btn small" style={on ? { background: 'var(--accent)', borderColor: 'var(--accent)', color: 'var(--on-accent)' } : { color: hasMonth(i + 1) ? 'var(--ink)' : 'var(--faint)' }}>
               <span className="pip" style={{ background: MONTH_COLORS[i], width: 8, height: 8 }} />{m}
             </button>
           );
@@ -85,10 +85,10 @@ export default function RosterTable({ ctx, tabs }) {
             <table style={{ borderCollapse: 'collapse', width: '100%', fontSize: 14 }}>
               <thead>
                 <tr>
-                  <th style={{ textAlign: 'left', padding: '14px 16px', borderBottom: '1px solid var(--line)', position: 'sticky', left: 0, top: 0, zIndex: 3, background: '#fff' }}>Day</th>
+                  <th style={{ textAlign: 'left', padding: '14px 16px', borderBottom: '1px solid var(--line)', position: 'sticky', left: 0, top: 0, zIndex: 3, background: 'var(--card)' }}>Day</th>
                   {names.map((n) => {
                     const c = parts.find((p) => p.name === n)?.color;
-                    return <th key={n} style={{ textAlign: 'left', padding: '14px 12px', borderBottom: '1px solid var(--line)', color: c, whiteSpace: 'nowrap', fontWeight: 700, position: 'sticky', top: 0, zIndex: 2, background: '#fff' }}>{n.replace(/ songs$/i, '')}</th>;
+                    return <th key={n} style={{ textAlign: 'left', padding: '14px 12px', borderBottom: '1px solid var(--line)', color: c, whiteSpace: 'nowrap', fontWeight: 700, position: 'sticky', top: 0, zIndex: 2, background: 'var(--card)' }}>{n.replace(/ songs$/i, '')}</th>;
                   })}
                 </tr>
               </thead>
@@ -96,10 +96,10 @@ export default function RosterTable({ ctx, tabs }) {
                 {upcoming.map((s, i) => (
                   <Fragment key={s.id}>
                   {!month && s.date.slice(5, 7) !== upcoming[i - 1]?.date.slice(5, 7) && (
-                    <tr className="month-row"><td colSpan={names.length + 1} style={{ padding: '12px 16px 6px', fontWeight: 700, fontSize: 13, letterSpacing: '.06em', textTransform: 'uppercase', color: MONTH_COLORS[Number(s.date.slice(5, 7)) - 1], borderBottom: '1px solid var(--line)', background: 'var(--paper, #faf8f5)' }}>{FULL_MONTHS[Number(s.date.slice(5, 7)) - 1]}</td></tr>
+                    <tr className="month-row"><td colSpan={names.length + 1} style={{ padding: '12px 16px 6px', fontWeight: 700, fontSize: 13, letterSpacing: '.06em', textTransform: 'uppercase', color: MONTH_COLORS[Number(s.date.slice(5, 7)) - 1], borderBottom: '1px solid var(--line)', background: 'var(--zebra)' }}>{FULL_MONTHS[Number(s.date.slice(5, 7)) - 1]}</td></tr>
                   )}
                   <tr>
-                    <td style={{ padding: '10px 16px', borderBottom: '1px solid var(--line2)', whiteSpace: 'nowrap', position: 'sticky', left: 0, zIndex: 1, background: '#fff' }}><a href={'#/sunday/' + s.id} style={{ fontWeight: 600, textDecoration: 'none' }}>{dayLabel(s.date)}</a>{s.subtitle && <div className="sub">{s.subtitle}</div>}</td>
+                    <td style={{ padding: '10px 16px', borderBottom: '1px solid var(--line2)', whiteSpace: 'nowrap', position: 'sticky', left: 0, zIndex: 1, background: 'var(--card)' }}><a href={'#/sunday/' + s.id} style={{ fontWeight: 600, textDecoration: 'none' }}>{dayLabel(s.date)}</a>{s.subtitle && <div className="sub">{s.subtitle}</div>}</td>
                     {names.map((n) => {
                       const p = cell(s.id, n);
                       if (!p) return <td key={n} style={{ borderBottom: '1px solid var(--line2)' }} />;
