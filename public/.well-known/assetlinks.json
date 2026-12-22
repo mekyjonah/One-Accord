@@ -3,6 +3,9 @@
   "target": {
     "namespace": "android_app",
     "package_name": "app.oneaccord.church",
-    "sha256_cert_fingerprints": ["17:C7:55:A6:F5:79:95:D1:52:C9:F6:B7:DA:AE:C7:F1:85:BC:93:F6:BE:38:5B:08:08:EA:EC:8E:67:97:6F:36"]
+    "sha256_cert_fingerprints": [
+      "17:C7:55:A6:F5:79:95:D1:52:C9:F6:B7:DA:AE:C7:F1:85:BC:93:F6:BE:38:5B:08:08:EA:EC:8E:67:97:6F:36",
+      "FA:0B:A5:12:D7:4F:20:44:7E:27:09:10:B9:31:4F:CE:61:B2:2F:EB:B0:3E:55:3A:2D:E5:FA:E7:93:E2:02:12"
+    ]
   }
 }]
