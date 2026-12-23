@@ -5,7 +5,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useRows, useLocal, useYear } from '../lib/useData.js';
 import { update, insert, remove } from '../lib/db.js';
 import { dayLabel, todayISO, MONTH_COLORS } from '../lib/dates.js';
-import { createService } from '../lib/sundays.js';
+import { createService, partFromTemplate } from '../lib/sundays.js';
 import { fold } from '../lib/sheet.js';
 import { Plus } from '../components/Icons.jsx';
 import RosterTable from './RosterTable.jsx';
@@ -13,7 +13,7 @@ import Schedule from './Schedule.jsx';
 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 import { splitNames, isMine, NON_SINGING } from '../lib/alerts.js';
-import { Down, Up } from '../components/Icons.jsx';
+import { Down, Up, X } from '../components/Icons.jsx';
 const short = (n) => n.replace(/ songs$/i, '');
 const NON_SINGING_SET = new Set(NON_SINGING);
 
@@ -50,6 +50,7 @@ function RosterCards({ ctx, tabs, byPerson }) {
   const ids = [...new Set([...inMonth, ...nextOnes].map((s) => s.id))];
   const { rows: parts } = useRows('sunday_parts', { sunday_id: ids.length ? ids : ['__none__'] }, ['sunday_parts', 'sundays']);
   const { rows: swaps } = useRows('swap_requests', { status: 'pending' });
+  const { rows: template } = useRows('template_parts');
   const [detail, setDetail] = useState(null);
   const [full, setFull] = useLocal('choir-roster-full', true);
   // If the remembered month has no services in the chosen year, show the first month of that year that has some
@@ -143,16 +144,18 @@ function RosterCards({ ctx, tabs, byPerson }) {
                   {ctx.can('roster') && !!twice.length && <div style={{ fontSize: 14, color: 'var(--danger-ink)', background: 'var(--danger-soft)', borderRadius: 8, padding: '8px 10px', marginBottom: 8 }}>{twice.join(', ')} {twice.length === 1 ? 'is' : 'are'} planned twice in this service.</div>}
                   <div className="row" style={{ justifyContent: 'space-between', marginBottom: 6 }}>
                     <a href={'#/sunday/' + s.id} className="btn ghost small">Go to song list »</a>
-                    {ctx.can('roster') && <button className={'btn small' + (isEditing ? ' primary' : '')} onClick={() => setEditing(isEditing ? null : s.id)}>{isEditing ? 'Done' : 'Edit'}</button>}
+                    {(ctx.can('roster') || ctx.can('parts')) && <button className={'btn small' + (isEditing ? ' primary' : '')} onClick={() => setEditing(isEditing ? null : s.id)}>{isEditing ? 'Done' : 'Edit'}</button>}
                   </div>
                   {isEditing ? (
                     <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
                       {allPartsOf(s.id).map((p, i) => (
                         <label key={p.id} className="row" style={{ gap: 10, fontSize: 14, padding: '4px 6px', borderRadius: 8, background: i % 2 ? 'var(--zebra)' : 'var(--card)' }}>
                           <span className="roster-part" style={{ width: 120, color: p.color, fontWeight: 600, display: 'flex', alignItems: 'center', gap: 8 }}><span className="dot" style={{ background: p.color }} />{short(p.name)}</span>
-                          <SingerInput part={p} members={ctx.members} list={!isSongPart(p) ? 'all-member-names' : 'member-names'} style={{ flex: 1, minHeight: 38, padding: '6px 10px', fontSize: 14 }} placeholder="Name" />
+                          {ctx.can('roster') ? <SingerInput part={p} members={ctx.members} list={!isSongPart(p) ? 'all-member-names' : 'member-names'} style={{ flex: 1, minHeight: 38, padding: '6px 10px', fontSize: 14 }} placeholder="Name" /> : <span style={{ flex: 1 }}>{p.singer}</span>}
+                          {ctx.can('parts') && <button type="button" className="tiny" aria-label={'Remove ' + p.name + ' from this day'} title="Remove from this day" onClick={(e) => { e.preventDefault(); if (window.confirm(`Remove “${p.name}” from ${dayLabel(s.date)}? Its songs on this day are removed too.`)) remove('sunday_parts', p.id); }}><X width={16} /></button>}
                         </label>
                       ))}
+                      {ctx.can('parts') && <AddDayPart sunday={s} parts={allPartsOf(s.id)} template={template || []} />}
                     </div>
                   ) : (
                     <>
@@ -223,6 +226,39 @@ function RosterCards({ ctx, tabs, byPerson }) {
         <datalist id="all-member-names">{activeMembers(ctx.members).map((m) => <option key={m.id} value={m.name} />)}</datalist>
       </div>
     </>
+  );
+}
+
+// Add a part to one day only, e.g. Thanksgiving praise on a Sunday that is not the first of the month.
+// Parts from the usual order keep their usual place; a new name goes at the end.
+function AddDayPart({ sunday, parts, template }) {
+  const [pick, setPick] = useState('');
+  const [name, setName] = useState('');
+  const have = new Set(parts.map((p) => fold(p.name)));
+  const missing = [...template].sort((a, b) => a.position - b.position).filter((t) => !have.has(fold(t.name)));
+  const add = async () => {
+    if (pick === '__new__') {
+      const n = name.trim();
+      if (!n) return;
+      await insert('sunday_parts', { sunday_id: sunday.id, name: n, color: '#6B2E6B', position: (parts.at(-1)?.position || 0) + 1, singer: '', band_key: '', notes: '' });
+    } else {
+      const t = template.find((x) => x.id === pick);
+      if (!t) return;
+      await insert('sunday_parts', partFromTemplate(t, sunday.id));
+    }
+    setPick(''); setName('');
+  };
+  return (
+    <div className="row" style={{ gap: 8, marginTop: 8, paddingTop: 10, borderTop: '1px solid var(--line2)' }}>
+      <b style={{ fontSize: 14 }}>Add to this day</b>
+      <select className="input" style={{ flex: 1, minWidth: 180, minHeight: 38, fontSize: 14 }} value={pick} onChange={(e) => setPick(e.target.value)} aria-label="Part to add">
+        <option value="">Choose…</option>
+        {missing.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
+        <option value="__new__">Something else (type a name)…</option>
+      </select>
+      {pick === '__new__' && <input className="input" style={{ flex: 1, minWidth: 160, minHeight: 38, fontSize: 14 }} placeholder="e.g. Children's song" value={name} onChange={(e) => setName(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && add()} aria-label="Name of the new part" autoFocus />}
+      <button className="btn primary small" disabled={!pick || (pick === '__new__' && !name.trim())} onClick={add}><Plus width={16} />Add</button>
+    </div>
   );
 }
 
