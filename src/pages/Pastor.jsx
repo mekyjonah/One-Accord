@@ -18,7 +18,7 @@ export function useSermon(sundayId) {
 }
 // Saves one after the other, always on the row as it is now (two quick saves never make two rows).
 let queue = Promise.resolve();
-function saveSermon(sundayId, _shown, patch) {
+export function saveSermon(sundayId, _shown, patch) {
   queue = queue.catch(() => {}).then(async () => {
     const [cur] = await select('sermons', { sunday_id: sundayId });
     const p = typeof patch === 'function' ? patch(cur || { readings: [] }) : patch;

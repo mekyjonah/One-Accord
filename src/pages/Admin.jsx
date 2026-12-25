@@ -470,7 +470,7 @@ function Settings() {
 }
 
 
-const BACKUP_TABLES = ['settings', 'songs', 'template_parts', 'sundays', 'sunday_parts', 'sunday_songs', 'members', 'rehearsals', 'attendance', 'absences', 'swap_requests', 'programme_items', 'programme_scripts', 'announcements', 'sermons', 'moderator_notes', 'song_week', 'part_audio'];
+const BACKUP_TABLES = ['settings', 'songs', 'template_parts', 'sundays', 'sunday_parts', 'sunday_songs', 'members', 'rehearsals', 'attendance', 'absences', 'swap_requests', 'programme_items', 'programme_scripts', 'calendar_entries', 'announcements', 'sermons', 'moderator_notes', 'song_week', 'part_audio'];
 function Backup() {
   const [msg, setMsg] = useState('');
   const download = async () => {

@@ -9,6 +9,7 @@ import { useBibleIndex, parseRef, formatRef, defaultVersion } from '../lib/bible
 import { Search, Music, Calendar, Cross, Star, Users, Away, Audio } from '../components/Icons.jsx';
 import HomeHero from '../components/HomeHero.jsx';
 import SongOfWeek from '../components/SongOfWeek.jsx';
+import ComingUp from '../components/ComingUp.jsx';
 import NotifyCard from '../components/NotifyCard.jsx';
 import { useTodo } from '../lib/todo.js';
 
@@ -75,6 +76,8 @@ export default function Home({ ctx }) {
             ); })}
           </section>
 
+          <ComingUp />
+
           <SongOfWeek ctx={ctx} songs={songs} refDate={next?.date || today} />
 
           <NotifyCard compact />
@@ -94,6 +97,7 @@ export default function Home({ ctx }) {
             <h2 className="home-h">Everything</h2>
             <div className="home-links">
               <a href="#/services"><Calendar /><span>Schedule</span></a>
+              <a href="#/calendar"><Calendar /><span>Church calendar</span></a>
               <a href="#/library"><Music /><span>Song library</span></a>
               <a href="#/audio"><Audio /><span>My audio</span></a>
               <a href="#/roster"><Users /><span>Roster &amp; attendance</span></a>

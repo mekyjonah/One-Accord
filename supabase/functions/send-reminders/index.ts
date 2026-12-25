@@ -30,6 +30,8 @@ const NOTIFY_RULES: any[] = [
     text: '', help: 'A short personal word with the person’s name and a Bible verse, a different one each week. Comes as a notification, a pop-up and in their Inbox.' },
   { id: 'encourage_missing', title: 'Admin: plan the Monday encouragement (only while the automatic one is off)', group: 'Admin and leaders', when: { mode: 'weekly', day: 0, time: '18:00' },
     text: 'No encouraging message is planned for tomorrow. Open the Inbox to write one.', help: 'Only when nothing is planned for the coming Monday.' },
+  { id: 'calendar', title: 'Church calendar: something is coming up', group: 'Everyone', roles: [], when: { mode: 'before', days: 1, time: '18:00' },
+    text: '{title}: {day}{time}{place}', help: 'For calendar entries with “Remind everyone” ticked and for Upcoming events.' },
   // Extra ideas
   { id: 'serve_today', title: 'Today you serve', group: 'Everyone planned', extra: true, when: { mode: 'before', days: 0, time: '07:30' },
     text: 'Today you serve: {parts}. God bless your ministration!', help: 'Morning of the service, to everyone planned.' },
@@ -48,7 +50,7 @@ const NOTIFY_RULES: any[] = [
   { id: 'rehearsal_today', title: 'Rehearsal today', group: 'People coming', extra: true, when: { mode: 'hours', hours: 3 },
     text: 'Rehearsal today at {time}{place}. See you there!', help: 'To everyone who said yes or maybe.' },
 ];
-const DEFAULT_ON = ['inbox', 'auto_encourage', 'encourage_missing', 'song_week', 'song_week_2', 'song_week_3', 'list', 'list_again', 'list_third', 'absent_swap', 'rehearsal', 'mod_prepare', 'mod_swap', 'serve_today', 'swap_asked', 'swap_answer', 'leader_empty'];
+const DEFAULT_ON = ['inbox', 'calendar', 'auto_encourage', 'encourage_missing', 'song_week', 'song_week_2', 'song_week_3', 'list', 'list_again', 'list_third', 'absent_swap', 'rehearsal', 'mod_prepare', 'mod_swap', 'serve_today', 'swap_asked', 'swap_answer', 'leader_empty'];
 const PLACEHOLDERS = { song: 'song title', part: 'part name', day: 'date', time: 'time', parts: 'list of parts', count: 'number', from: 'name', to: 'name', answer: 'accepted / declined', title: 'event or message title', place: 'place' };
 const DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 
@@ -118,6 +120,50 @@ const ENCOURAGEMENTS = [
   ['Goodness and mercy', '{name}, goodness and mercy shall follow you all the days of your life, this week included. (Psalm 23:6)'],
 ];
 // Stable choice: a different message each week, and different people get different ones the same week.
+
+// Copy of src/lib/recur.js
+// Dates of repeating calendar entries. Plain functions without imports:
+// the reminder job (supabase/functions/send-reminders) holds a copy of this file.
+const DAY = 864e5;
+const ms = (iso: string) => { const [y, m, d] = iso.split('-').map(Number); return Date.UTC(y, m - 1, d); };
+const isoOf = (t: number) => new Date(t).toISOString().slice(0, 10);
+const plus = (iso: string, n: number) => isoOf(ms(iso) + n * DAY);
+
+// First days of an entry that touch from..to: [{ start, end }]. "monthly" keeps the weekday
+// (e.g. every first Friday); months without a fifth one are left out.
+function occurrences(e: any, from: string, to: string) {
+  const length = e.end_date && e.end_date > e.start_date ? Math.round((ms(e.end_date) - ms(e.start_date)) / DAY) : 0;
+  const last = e.repeat_until && e.repeat !== 'none' && e.repeat_until < to ? e.repeat_until : to;
+  const skip = e.skip_dates || [];
+  const out: { start: string; end: string }[] = [];
+  const add = (start: string) => {
+    const end = plus(start, length);
+    if (start >= e.start_date && start <= last && end >= from && !skip.includes(start)) out.push({ start, end });
+  };
+  if (e.repeat === 'weekly' || e.repeat === 'biweekly') {
+    const step = e.repeat === 'weekly' ? 7 : 14;
+    const behind = Math.floor((ms(from) - length * DAY - ms(e.start_date)) / (step * DAY));
+    for (let d = plus(e.start_date, Math.max(0, behind) * step); d <= last; d = plus(d, step)) add(d);
+  } else if (e.repeat === 'monthly') {
+    const first = new Date(ms(e.start_date));
+    const nth = Math.floor((first.getUTCDate() - 1) / 7);
+    const [fy, fm] = plus(from, -length).split('-').map(Number);
+    let month = Math.max(first.getUTCFullYear() * 12 + first.getUTCMonth(), fy * 12 + fm - 1);
+    for (;; month++) {
+      const y = Math.floor(month / 12); const m = month % 12;
+      if (isoOf(Date.UTC(y, m, 1)) > last) break;
+      const day = 1 + ((first.getUTCDay() - new Date(Date.UTC(y, m, 1)).getUTCDay() + 7) % 7) + nth * 7;
+      const t = Date.UTC(y, m, day);
+      if (new Date(t).getUTCMonth() === m) add(isoOf(t));
+    }
+  } else if (e.repeat === 'yearly') {
+    for (let y = Math.max(Number(e.start_date.slice(0, 4)), Number(from.slice(0, 4)) - 1); y <= Number(last.slice(0, 4)); y++) {
+      const d = y + e.start_date.slice(4);
+      if (isoOf(ms(d)) === d) add(d); // 29 February only in leap years
+    }
+  } else add(e.start_date);
+  return out;
+}
 
 // ---- server job ----------------------------------------------------------
 import { createClient } from 'npm:@supabase/supabase-js@2';
@@ -197,10 +243,11 @@ async function run() {
 }
 async function runChurch(server: webpush.ApplicationServer, now: ReturnType<typeof berlinNow>) {
   const today = now.date;
-  const [inboxAll, inboxReads, settings, subs, members, sundays, rehearsals, absences, attendance, swaps, log] = await Promise.all([
+  const [inboxAll, inboxReads, settings, subs, members, sundays, calendar, rehearsals, absences, attendance, swaps, log] = await Promise.all([
     all('inbox_messages', (q) => q.gte('send_at', new Date(Date.now() - 60 * 864e5).toISOString())), all('inbox_reads'),
     all('settings'), all('push_subs'), all('members', (q) => q.eq('active', true)),
     all('sundays', (q) => q.gte('date', addDays(today, -1)).lte('date', addDays(today, 30))),
+    db.from('calendar_entries').select('*').eq('church_id', CHURCH).eq('remind', true).then((r) => r.data || []),
     all('rehearsals', (q) => q.gte('date', addDays(today, -1)).lte('date', addDays(today, 14))),
     all('absences', (q) => q.gte('end_date', today)), all('attendance'),
     all('swap_requests', (q) => q.gte('created_at', new Date(Date.now() - 30 * 864e5).toISOString())),
@@ -344,6 +391,22 @@ async function runChurch(server: webpush.ApplicationServer, now: ReturnType<type
         const coming = a ? a.status !== 'no' : m.reliable;
         if (!coming || absences.some((x) => x.member_id === m.id && x.start_date <= h.date && x.end_date >= h.date)) continue;
         await send('rehearsal_today', m.id, h.id, fill(t.text, { time: h.time, place: h.place ? ', ' + h.place : '' }), '#/roster/attend');
+      }
+    }
+  }
+
+  // Church calendar: entries with "Remind everyone", and upcoming events
+  const cal = R.calendar;
+  if (cal.on) {
+    const date = [0, 1].map((n) => addDays(today, cal.when.days - n)).find((d) => due(addDays(d, -cal.when.days), cal.when.time));
+    if (date) {
+      const coming = sundays.filter((s) => s.kind === 'event' && s.date === date).map((s) => ({ ref: s.id, title: s.title || 'Event', time: s.time, place: s.place, url: `#/sunday/${s.id}` }));
+      for (const e of calendar)
+        if (!(e.visible_from && e.visible_from > today) && occurrences(e, date, date).some((o) => o.start === date))
+          coming.push({ ref: e.id + date, title: e.title, time: e.time, place: e.place, url: `#/calendar/${date}` });
+      for (const c of coming) {
+        const body = fill(cal.text, { title: c.title, day: dayLabel(date), time: c.time ? ', ' + c.time : '', place: c.place ? ', ' + c.place : '' });
+        for (const key of ['admin', ...withRoles(cal.roles).map((m) => m.id)]) await send('calendar', key, c.ref, body, c.url);
       }
     }
   }
