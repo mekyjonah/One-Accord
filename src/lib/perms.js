@@ -5,11 +5,13 @@ export const PERMS = [
   ['rehearsals', 'Plan rehearsals and answer for others'],
   ['songs', 'Edit, approve and import songs'],
   ['members', 'Add and edit members'],
+  ['report', 'See the faithfulness report and tick who was there'],
+  ['calendar', 'Edit the church calendar (entries, sermons, moderators, announcements)'],
   ['moderate', 'Moderate: prepare every service (running order, scripts, announcements)'],
 ];
 export const ALL_PERMS = PERMS.map((p) => p[0]);
-// Rights that open Leader tools (moderating alone does not).
-export const isStaffPerm = (p) => p !== 'moderate';
+// Rights that open Leader tools (moderating or the calendar alone do not).
+export const isStaffPerm = (p) => p !== 'moderate' && p !== 'calendar';
 
 // Roles (views) a person may use. Only the admin and leaders with the members right give them (Admin › Members).
 export const ROLE_NAMES = { choir: 'Choir', media: 'Media', band: 'Band', moderator: 'Moderator', pastor: 'Pastor' };

@@ -10,9 +10,10 @@ import { Plus, Up, Down } from '../components/Icons.jsx';
 import { useTimersOn, setTimersOn } from '../lib/programme.js';
 import { useAlerts } from '../lib/alerts.js';
 import { dayLabel } from '../lib/dates.js';
+import Report from './Report.jsx';
 import AdminNotify from './AdminNotify.jsx';
 
-const TABS = [['alerts', 'Attention', 'roster'], ['sundays', 'Services', 'services'], ['members', 'Members', 'members'], ['leaders', 'Leaders', 'admin'], ['template', 'Service parts', 'admin'], ['pending', 'New songs', 'songs'], ['import', 'Import songs', 'songs'], ['notify', 'Notifications', 'admin'], ['storage', 'Free space', 'admin'], ['settings', 'Name & passwords', 'admin'], ['backup', 'Backup', 'admin']];
+const TABS = [['alerts', 'Attention', 'roster'], ['sundays', 'Services', 'services'], ['members', 'Members', 'members'], ['leaders', 'Leaders', 'admin'], ['report', 'Faithfulness', 'report'], ['template', 'Service parts', 'admin'], ['pending', 'New songs', 'songs'], ['import', 'Import songs', 'songs'], ['notify', 'Notifications', 'admin'], ['storage', 'Free space', 'admin'], ['settings', 'Name & passwords', 'admin'], ['backup', 'Backup', 'admin']];
 
 export default function Admin({ ctx, tab: wanted }) {
   const tabs = TABS.filter(([, , need]) => (need === 'admin' ? ctx.admin : ctx.can(need)));
@@ -28,6 +29,7 @@ export default function Admin({ ctx, tab: wanted }) {
         {tab === 'sundays' && <Sundays />}
         {tab === 'members' && <Members ctx={ctx} />}
         {tab === 'leaders' && <Leaders />}
+        {tab === 'report' && <Report ctx={ctx} />}
         {tab === 'template' && <Template />}
         {tab === 'pending' && <Pending />}
         {tab === 'import' && <Import ctx={ctx} />}
@@ -470,7 +472,7 @@ function Settings() {
 }
 
 
-const BACKUP_TABLES = ['settings', 'songs', 'template_parts', 'sundays', 'sunday_parts', 'sunday_songs', 'members', 'rehearsals', 'attendance', 'absences', 'swap_requests', 'programme_items', 'programme_scripts', 'announcements', 'sermons', 'moderator_notes', 'song_week', 'part_audio'];
+const BACKUP_TABLES = ['settings', 'songs', 'template_parts', 'sundays', 'sunday_parts', 'sunday_songs', 'members', 'rehearsals', 'attendance', 'absences', 'swap_requests', 'programme_items', 'programme_scripts', 'calendar_entries', 'announcements', 'sermons', 'moderator_notes', 'song_week', 'part_audio', 'roll_call'];
 function Backup() {
   const [msg, setMsg] = useState('');
   const download = async () => {

@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { refreshPushOwner } from './lib/push.js';
 import { currentSession, signOut, DEMO, seedDemo, rpc } from './lib/db.js';
-import { useHashRoute, useLocal, go, useRows } from './lib/useData.js';
+import { useHashRoute, useLocal, go, useRows, openAt } from './lib/useData.js';
 import { demoSeed } from './lib/seed.js';
 import Login, { MemberLogin } from './pages/Login.jsx';
 import Settings from './pages/Settings.jsx';
@@ -12,7 +12,9 @@ import Home from './pages/Home.jsx';
 import Services from './pages/Services.jsx';
 import AudioPage from './pages/AudioPage.jsx';
 import MySongs from './pages/MySongs.jsx';
+import Vocal from './pages/Vocal.jsx';
 import EventsPage from './pages/Events.jsx';
+import CalendarPage from './pages/Calendar.jsx';
 import Roster from './pages/Roster.jsx';
 import Shell from './pages/Shell.jsx';
 import SundayPage from './pages/SundayPage.jsx';
@@ -35,7 +37,7 @@ document.documentElement.dataset.topbar = 'glass';
 try {
   if (!sessionStorage.getItem('oa-opened')) {
     sessionStorage.setItem('oa-opened', '1');
-    if (!/^#\/(stage|prompter|present)\b/.test(window.location.hash) && window.location.hash.replace(/^#\/?/, '')) window.history.replaceState(null, '', window.location.pathname + window.location.search + '#/');
+    if (!/^#\/(stage|prompter|present)\b/.test(window.location.hash) && window.location.hash.replace(/^#\/?/, '')) openAt('#/');
   }
 } catch { /* private mode: nothing to remember */ }
 
@@ -95,11 +97,13 @@ function AppInner() {
   if (route[0] === 'schedule') page = <Roster ctx={ctx} sub="attend" />;
   else if (route[0] === 'settings' || route[0] === 'roles') page = <Settings ctx={ctx} />;
   else if (route[0] === 'events') page = <EventsPage ctx={ctx} />;
+  else if (route[0] === 'calendar') page = <CalendarPage ctx={ctx} startDay={route[1]} />;
   else if (route[0] === 'bible') page = <Bible ctx={ctx} />;
   else if (route[0] === 'services') page = <Services ctx={ctx} />;
   else if (route[0] === 'mysongs' || route[0] === 'mynotes') page = <MySongs ctx={ctx} />;
   else if (route[0] === 'inbox') page = <Inbox ctx={ctx} />;
   else if (route[0] === 'audio') page = <AudioPage ctx={ctx} />;
+  else if (route[0] === 'vocal') page = <Vocal ctx={ctx} lesson={route[1]} />;
   else if (route[0] === 'loops') page = <AudioPage ctx={ctx} openLoops />;
   else if (route[0] === 'roster') page = <Roster ctx={ctx} sub={route[1]} />;
   else if (route[0] === 'present') page = <Presenter ctx={ctx} sundayId={route[1]} />;

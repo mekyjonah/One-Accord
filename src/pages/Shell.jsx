@@ -5,7 +5,7 @@ import { defaultSunday } from '../lib/sundays.js';
 import UndoBar from '../components/UndoBar.jsx';
 import { useInbox } from '../lib/inbox.js';
 import { useTodo } from '../lib/todo.js';
-import { Cross, Book, Gear, Out, Users, Back, Star, Calendar, Up, Down, Home, More, Audio } from '../components/Icons.jsx';
+import { Cross, Book, Gear, Out, Users, Back, Star, Calendar, Up, Down, Home, More, Audio, Mic } from '../components/Icons.jsx';
 
 const initials = (n = '') => n.trim().split(/\s+/).slice(0, 2).map((w) => w[0]).join('').toUpperCase() || '•';
 export default function Shell({ ctx, route, children }) {
@@ -72,13 +72,16 @@ export default function Shell({ ctx, route, children }) {
           <a className={'nav area-home' + (section === '' ? ' on' : '')} href="#/"><Home />Home</a>
           <a className={'nav area-home' + (section === 'inbox' ? ' on' : '')} href="#/inbox"><Star />Inbox{unread > 0 && <span className="count">{unread}</span>}</a>
           <a className={'nav area-sched' + (section === 'services' ? ' on' : '')} href="#/services"><Calendar />Schedule</a>
+          <a className={'nav area-events' + (section === 'calendar' ? ' on' : '')} href="#/calendar"><Calendar />Church calendar</a>
           <a className={'nav area-roster' + (section === 'roster' || section === 'schedule' ? ' on' : '')} href="#/roster"><Calendar />Roster &amp; attendance</a>
           <a className={'nav area-songs' + (section === 'mysongs' ? ' on' : '')} href="#/mysongs"><Star />My notes</a>
+          <a className={'nav area-songs' + (section === 'vocal' ? ' on' : '')} href="#/vocal"><Mic />Vocal training</a>
           <a className={'nav area-songs' + (section === 'audio' ? ' on' : '')} href="#/audio"><Audio />My audio</a>
           <a className={'nav area-songs' + (section === 'library' ? ' on' : '')} href="#/library"><Book />Song library</a>
           <a className={'nav area-bible' + (section === 'bible' ? ' on' : '')} href="#/bible"><Cross />Bible</a>
           <a className={'nav area-events' + (section === 'events' ? ' on' : '')} href="#/events"><Star />Upcoming events</a>
-          {ctx.staff && <a className={'nav' + (section === 'admin' ? ' on' : '')} href="#/admin"><Gear />{ctx.admin ? 'Admin tools' : 'Leader tools'}</a>}
+          {ctx.staff && <a className={'nav' + (section === 'admin' && route[1] !== 'report' ? ' on' : '')} href="#/admin"><Gear />{ctx.admin ? 'Admin tools' : 'Leader tools'}</a>}
+          {ctx.can('report') && <a className={'nav' + (section === 'admin' && route[1] === 'report' ? ' on' : '')} href="#/admin/report"><Users />Faithfulness report</a>}
         </div>
         <div className="menu-months">
           <div className="row" style={{ justifyContent: 'space-between', padding: '0 4px 6px 10px', flexWrap: 'nowrap' }}>
@@ -123,7 +126,7 @@ export default function Shell({ ctx, route, children }) {
         <nav className="tabbar" aria-label="Main sections">
           <a className={'area-home' + (section === '' ? ' on' : '')} href="#/"><Home width={22} height={22} /><span>Home</span></a>
           <a className={'area-sched' + (section === 'services' ? ' on' : '')} href="#/services"><Calendar width={22} height={22} /><span>Schedule</span></a>
-          <a className={'tab-sunday' + (section === 'sunday' ? ' on' : '')} href={next ? '#/sunday/' + next.id : '#/sunday'} aria-label={next?.date === today ? 'Today’s service' : 'Next Sunday'}><span className="tab-sunday-disc"><SundayIcon /></span><span>{next?.date === today ? 'Today' : 'Sunday'}</span></a>
+          <a className={'tab-sunday' + (section === 'sunday' ? ' on' : '')} href={next ? '#/sunday/' + next.id : '#/sunday'} aria-label={next?.date === today ? 'Today’s service' : 'Next service'}><span className="tab-sunday-disc"><SundayIcon /></span><span>{next?.date === today ? 'Today' : 'Service'}</span></a>
           <a className={'area-roster' + (section === 'roster' || section === 'schedule' ? ' on' : '')} href="#/roster"><Users width={22} height={22} /><span>Roster</span></a>
           <a className={'area-bible' + (section === 'bible' ? ' on' : '')} href="#/bible"><Cross width={22} height={22} /><span>Bible</span></a>
           
