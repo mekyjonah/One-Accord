@@ -40,6 +40,7 @@ export function buildReport({ members, sundays, rehearsals, parts, entries, atte
     .filter((x) => x.date >= from && x.date <= to && x.deadline < today)
     .sort((a, b) => a.date.localeCompare(b.date));
   // Vocal training: every full week since the training started in this church. A week belongs to the month of its Monday.
+  // The very first week can have started in the middle, so it only counts for those who did it.
   const firstWeek = vocal.reduce((min, v) => (!min || v.week < min ? v.week : min), '');
   const doneWeeks = new Set(vocal.filter((v) => v.done_at).map((v) => v.member_key + '|' + v.week));
   const weeks = [];
@@ -64,7 +65,7 @@ export function buildReport({ members, sundays, rehearsals, parts, entries, atte
       return { id: x.part.id, date: x.date, part: x.part.name, at, status: !has ? 'missing' : !at ? 'unknown' : at <= until ? 'ontime' : 'late' };
     }).filter(Boolean);
     const training = (m.roles || []).includes('choir')
-      ? weeks.filter((w) => addDays(w, 6) >= joined).map((w) => ({ week: w, status: doneWeeks.has(m.id + '|' + w) ? 'done' : addDays(w, 6) < today ? 'missed' : 'open' })).filter((w) => w.status !== 'open')
+      ? weeks.filter((w) => addDays(w, 6) >= joined).map((w) => ({ week: w, status: doneWeeks.has(m.id + '|' + w) ? 'done' : addDays(w, 6) < today ? 'missed' : 'open' })).filter((w) => w.status === 'done' || (w.status === 'missed' && w.week > firstWeek))
       : [];
     const count = (rows, ok) => ({ done: rows.filter((r) => r.status === ok).length, all: rows.length });
     const totals = {
