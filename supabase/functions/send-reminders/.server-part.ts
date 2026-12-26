@@ -207,6 +207,19 @@ async function runChurch(server: webpush.ApplicationServer, now: ReturnType<type
     if (id === 'song_week') await send(id, 'admin', monday, body, '#/');
   }
 
+  // Weekly vocal training: only to singers who have not finished a lesson this week
+  for (const id of ['vocal', 'vocal_2', 'vocal_3']) {
+    const v = R[id];
+    if (!v.on) continue;
+    const last = addDays(today, -((dow(today) - v.when.day + 7) % 7));
+    if (last < monday || !due(last, v.when.time)) continue;
+    const { data: finished, error } = await db.from('vocal_sessions').select('member_key').eq('church_id', CHURCH).eq('week', monday).not('done_at', 'is', null);
+    if (error) { console.error('vocal', error.message); continue; }
+    const ok = new Set((finished || []).map((x: any) => x.member_key));
+    const lesson = ['Breath and warm-up', 'Five-note scale', 'Full scale', 'Jumps', 'Hit the note'][(Math.floor(toMin(monday) / 10080) + 2) % 5]; // same as lessonOfWeek in src/lib/vocal.js
+    for (const m of withRoles(v.roles)) if (!ok.has(m.id)) await send(id, m.id, monday, fill(v.text, { title: lesson }), '#/vocal');
+  }
+
   // Rehearsals
   for (const h of rehearsals) {
     const r = R.rehearsal;

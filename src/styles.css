@@ -1234,3 +1234,63 @@ html[data-theme="dark"] .nav-pill button.np-back { background: linear-gradient(1
 .notify-gate-msg { color: var(--danger); font-size: 14px; }
 .storage-bar { height: 12px; border-radius: 99px; background: var(--soft); overflow: hidden; }
 .storage-bar span { display: block; height: 100%; border-radius: 99px; }
+
+/* ===== Weekly vocal training ===== */
+.vt { display: flex; flex-direction: column; gap: 18px; max-width: 760px; }
+.vt h1 { margin: 0; font-size: 30px; line-height: 1.1; color: var(--accent-ink); }
+html[data-theme=dark] .vt h1, html[data-theme=contrast] .vt h1 { color: var(--ink); }
+.vt p { margin: 0; line-height: 1.5; }
+.vt p.small { margin-top: 8px; font-size: 14px; }
+.vt-status { padding: 12px 16px; border-radius: 14px; background: var(--warn-soft); color: var(--warn-ink); font-weight: 600; }
+.vt-status.done { background: var(--ok-soft); color: var(--ok-ink); }
+.vt-ok { color: var(--ok-ink); font-weight: 700; }
+.vt-no { color: var(--danger); font-weight: 700; }
+.vt-lessons { display: grid; gap: 10px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); margin-top: 10px; }
+.vt-lesson { display: flex; flex-direction: column; gap: 10px; padding: 16px; border: 1px solid var(--line); border-radius: 18px; background: var(--card); box-shadow: var(--shadow); }
+.vt-lesson.main { border-color: var(--gold); padding: 20px; }
+.vt-lesson p { color: var(--ink2); font-size: 15px; flex: 1; }
+.vt-lesson-head { display: flex; justify-content: space-between; gap: 10px; align-items: baseline; }
+.vt-lesson-head b { font-family: var(--serif); font-size: 19px; font-weight: 600; }
+.vt-lesson.main .vt-lesson-head b { font-size: 25px; }
+.vt-lesson-head .muted { white-space: nowrap; font-size: 14px; }
+.vt-bar { height: 8px; border-radius: 99px; background: var(--soft); overflow: hidden; }
+.vt-bar span { display: block; height: 100%; background: var(--gold); }
+.vt-week { display: flex; flex-direction: column; }
+.vt-week-row { display: grid; grid-template-columns: 1fr 90px 110px; gap: 8px; padding: 9px 0; border-top: 1px solid var(--line2); font-size: 15px; }
+.vt-week-row:first-child { border-top: 0; }
+.vt-week-row .muted { text-align: right; font-size: 14px; }
+/* While singing, the lesson fills the whole screen (menus come back with Stop for now). */
+.vt-run { gap: 14px; position: fixed; inset: 0; z-index: 900; max-width: none; background: var(--bg); overflow-y: auto; padding-top: max(20px, env(safe-area-inset-top)); padding-bottom: max(24px, env(safe-area-inset-bottom)); }
+.vt-run > * { width: 100%; max-width: 680px; margin-left: auto; margin-right: auto; flex: none; }
+.vt-top { display: flex; justify-content: space-between; gap: 10px; align-items: baseline; }
+.vt-clock { font-variant-numeric: tabular-nums; font-weight: 700; white-space: nowrap; }
+.vt-sets { display: grid; grid-template-columns: repeat(5, 1fr); gap: 5px; }
+.vt-sets span { height: 7px; border-radius: 99px; background: var(--soft); overflow: hidden; }
+.vt-sets i { display: block; height: 100%; background: var(--gold); }
+.vt-what { min-height: 86px; }
+.vt-what p { color: var(--ink2); margin-top: 6px; }
+.vt-stage { border: 1px solid var(--line); border-radius: 22px; background: var(--card); box-shadow: var(--shadow); padding: 14px; display: flex; flex-direction: column; gap: 8px; align-items: center; }
+.vt-stage.sing { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent-line); }
+.vt-phase { font-family: var(--serif); font-size: 24px; font-weight: 600; min-height: 32px; }
+.vt-stage.sing .vt-phase { color: var(--accent); }
+.vt-ladder { width: 100%; max-width: 560px; height: auto; display: block; }
+.vt-note rect { fill: var(--soft); stroke: var(--border); stroke-width: 1; }
+.vt-note text { font-size: 14px; font-weight: 700; fill: var(--ink); }
+.vt-note text.sign { font-size: 13px; }
+.vt-note.now rect { stroke: var(--gold); stroke-width: 3; fill: var(--gold-soft); }
+.vt-note.hit rect { fill: #1F7A57; stroke: #1F7A57; }
+.vt-note.miss rect { fill: #B3262C; stroke: #B3262C; }
+.vt-note.hit text:not(.sign), .vt-note.miss text:not(.sign) { fill: #fff; }
+.vt-note.hit .sign { fill: var(--ok-ink); } .vt-note.miss .sign { fill: var(--danger); }
+.vt-note.silent rect { stroke-dasharray: 4 3; }
+.vt-now { stroke: var(--gold); stroke-width: 1.5; }
+.vt-voice { opacity: .85; stroke: var(--card); stroke-width: 2; fill: var(--danger); } .vt-voice.hit { fill: var(--ok); }
+.vt-key { font-size: 14px; }
+.vt-legend { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 13px; justify-content: center; }
+.vt-legend .ok { color: var(--ok-ink); } .vt-legend .bad { color: var(--danger); } .vt-legend .no { color: var(--muted); }
+.vt-err { color: var(--danger); font-weight: 600; }
+.vt-actions { gap: 10px; align-items: center; }
+.vt-end { align-items: center; text-align: center; padding-top: 48px; }
+.vt-end-tick { width: 84px; height: 84px; border-radius: 50%; background: #1F7A57; color: #fff; font-size: 44px; display: grid; place-items: center; }
+.vt-end-score { display: flex; flex-direction: column; }
+.vt-end-score b { font-family: var(--serif); font-size: 56px; line-height: 1; }

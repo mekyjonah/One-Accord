@@ -6,10 +6,11 @@ import { isMine } from '../lib/alerts.js';
 import { dayLabel, longLabel, todayISO } from '../lib/dates.js';
 import { fold } from '../lib/sheet.js';
 import { useBibleIndex, parseRef, formatRef, defaultVersion } from '../lib/bible.js';
-import { Search, Music, Calendar, Cross, Star, Users, Away, Audio } from '../components/Icons.jsx';
+import { Search, Music, Calendar, Cross, Star, Users, Away, Audio, Mic } from '../components/Icons.jsx';
 import HomeHero from '../components/HomeHero.jsx';
 import SongOfWeek from '../components/SongOfWeek.jsx';
 import NotifyCard from '../components/NotifyCard.jsx';
+import { useVocalWeek } from '../lib/vocalWeek.js';
 import { useTodo } from '../lib/todo.js';
 
 // Home: what this person needs next, in plain words. One search box finds everything.
@@ -45,6 +46,7 @@ export default function Home({ ctx }) {
   const [done, setDone] = useLocal('choir-todo-done', {});
   const openTodo = todo.filter((t) => t.auto || !done[t.key]);
   const myAway = ctx.me ? (abs || []).filter((a) => a.member_id === ctx.me.id && a.end_date >= today).sort((a, b) => a.start_date.localeCompare(b.start_date))[0] : null;
+  const vocal = useVocalWeek(ctx);
   const isSunday = next && next.date === today;
 
   return (
@@ -84,6 +86,7 @@ export default function Home({ ctx }) {
             <div className="home-roles">
               <a className="home-role role-notes" href="#/mysongs"><Star width={22} height={22} /><b>My notes</b><small>Song ideas, favourites, voice notes</small></a>
               <a className="home-role role-roster" href="#/roster/mine"><Calendar width={22} height={22} /><b>When do I serve?</b><small>{myNext ? `Next: ${dayLabel(myNext.s.date)}, ${myNext.part.name}` : 'My roster'}</small></a>
+              <a className="home-role role-vocal" href="#/vocal"><Mic width={22} height={22} /><b>Vocal training</b><small>{vocal.done ? 'Done this week ✓' : vocal.due ? 'Still to do this week' : 'Exercises for your voice'}</small></a>
               <a className="home-role role-bible" href="#/bible"><Cross width={22} height={22} /><b>Bible</b><small>Read, search and mark verses</small></a>
               <a className="home-role role-away" href="#/roster/attend/away"><Away width={22} height={22} /><b>My absence</b><small>{myAway ? `Away ${shortRange(myAway)}` : 'Tell the choir when you’re away'}</small></a>
               <a className="home-role role-events" href="#/events"><Star width={22} height={22} /><b>Upcoming events</b><small>{nextEvent ? `${nextEvent.title || 'Event'} · ${dayLabel(nextEvent.date)}` : 'Nothing planned yet'}</small></a>
@@ -95,6 +98,7 @@ export default function Home({ ctx }) {
             <div className="home-links">
               <a href="#/services"><Calendar /><span>Schedule</span></a>
               <a href="#/library"><Music /><span>Song library</span></a>
+              <a href="#/vocal"><Mic /><span>Vocal training</span></a>
               <a href="#/audio"><Audio /><span>My audio</span></a>
               <a href="#/roster"><Users /><span>Roster &amp; attendance</span></a>
               <a href="#/bible"><Cross /><span>Bible</span></a>

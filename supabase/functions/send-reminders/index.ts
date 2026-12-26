@@ -30,6 +30,12 @@ const NOTIFY_RULES: any[] = [
     text: '', help: 'A short personal word with the person’s name and a Bible verse, a different one each week. Comes as a notification, a pop-up and in their Inbox.' },
   { id: 'encourage_missing', title: 'Admin: plan the Monday encouragement (only while the automatic one is off)', group: 'Admin and leaders', when: { mode: 'weekly', day: 0, time: '18:00' },
     text: 'No encouraging message is planned for tomorrow. Open the Inbox to write one.', help: 'Only when nothing is planned for the coming Monday.' },
+  { id: 'vocal', title: 'Weekly vocal training', group: 'Singers who have not done it yet', roles: ['choir'], when: { mode: 'weekly', day: 2, time: '18:00' },
+    text: 'Time for your vocal training this week: {title}, 20 minutes. Find a quiet place and tap to start.', help: 'Every week. Only to people who have not finished a lesson this week.' },
+  { id: 'vocal_2', title: 'Vocal training: second reminder', group: 'Singers who have not done it yet', roles: ['choir'], when: { mode: 'weekly', day: 4, time: '18:00' },
+    text: 'Your vocal training for this week is still open. It takes 20 minutes. Tap to start.', help: 'Only if this week’s lesson is not finished.' },
+  { id: 'vocal_3', title: 'Vocal training: last reminder', group: 'Singers who have not done it yet', roles: ['choir'], when: { mode: 'weekly', day: 6, time: '10:00' },
+    text: 'Last call: please do your vocal training before Sunday. Tap to start.', help: 'Only if this week’s lesson is not finished.' },
   // Extra ideas
   { id: 'serve_today', title: 'Today you serve', group: 'Everyone planned', extra: true, when: { mode: 'before', days: 0, time: '07:30' },
     text: 'Today you serve: {parts}. God bless your ministration!', help: 'Morning of the service, to everyone planned.' },
@@ -48,7 +54,7 @@ const NOTIFY_RULES: any[] = [
   { id: 'rehearsal_today', title: 'Rehearsal today', group: 'People coming', extra: true, when: { mode: 'hours', hours: 3 },
     text: 'Rehearsal today at {time}{place}. See you there!', help: 'To everyone who said yes or maybe.' },
 ];
-const DEFAULT_ON = ['inbox', 'auto_encourage', 'encourage_missing', 'song_week', 'song_week_2', 'song_week_3', 'list', 'list_again', 'list_third', 'absent_swap', 'rehearsal', 'mod_prepare', 'mod_swap', 'serve_today', 'swap_asked', 'swap_answer', 'leader_empty'];
+const DEFAULT_ON = ['inbox', 'vocal', 'vocal_2', 'vocal_3', 'auto_encourage', 'encourage_missing', 'song_week', 'song_week_2', 'song_week_3', 'list', 'list_again', 'list_third', 'absent_swap', 'rehearsal', 'mod_prepare', 'mod_swap', 'serve_today', 'swap_asked', 'swap_answer', 'leader_empty'];
 const PLACEHOLDERS = { song: 'song title', part: 'part name', day: 'date', time: 'time', parts: 'list of parts', count: 'number', from: 'name', to: 'name', answer: 'accepted / declined', title: 'event or message title', place: 'place' };
 const DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 
@@ -325,6 +331,19 @@ async function runChurch(server: webpush.ApplicationServer, now: ReturnType<type
     const body = fill(sw.text, { song: song?.title || '' });
     for (const m of withRoles(sw.roles)) if (id === 'song_week' || !done2.has(m.id)) await send(id, m.id, monday, body, '#/');
     if (id === 'song_week') await send(id, 'admin', monday, body, '#/');
+  }
+
+  // Weekly vocal training: only to singers who have not finished a lesson this week
+  for (const id of ['vocal', 'vocal_2', 'vocal_3']) {
+    const v = R[id];
+    if (!v.on) continue;
+    const last = addDays(today, -((dow(today) - v.when.day + 7) % 7));
+    if (last < monday || !due(last, v.when.time)) continue;
+    const { data: finished, error } = await db.from('vocal_sessions').select('member_key').eq('church_id', CHURCH).eq('week', monday).not('done_at', 'is', null);
+    if (error) { console.error('vocal', error.message); continue; }
+    const ok = new Set((finished || []).map((x: any) => x.member_key));
+    const lesson = ['Breath and warm-up', 'Five-note scale', 'Full scale', 'Jumps', 'Hit the note'][(Math.floor(toMin(monday) / 10080) + 2) % 5]; // same as lessonOfWeek in src/lib/vocal.js
+    for (const m of withRoles(v.roles)) if (!ok.has(m.id)) await send(id, m.id, monday, fill(v.text, { title: lesson }), '#/vocal');
   }
 
   // Rehearsals

@@ -12,6 +12,7 @@ import Home from './pages/Home.jsx';
 import Services from './pages/Services.jsx';
 import AudioPage from './pages/AudioPage.jsx';
 import MySongs from './pages/MySongs.jsx';
+import Vocal from './pages/Vocal.jsx';
 import EventsPage from './pages/Events.jsx';
 import Roster from './pages/Roster.jsx';
 import Shell from './pages/Shell.jsx';
@@ -100,6 +101,7 @@ function AppInner() {
   else if (route[0] === 'mysongs' || route[0] === 'mynotes') page = <MySongs ctx={ctx} />;
   else if (route[0] === 'inbox') page = <Inbox ctx={ctx} />;
   else if (route[0] === 'audio') page = <AudioPage ctx={ctx} />;
+  else if (route[0] === 'vocal') page = <Vocal ctx={ctx} />;
   else if (route[0] === 'loops') page = <AudioPage ctx={ctx} openLoops />;
   else if (route[0] === 'roster') page = <Roster ctx={ctx} sub={route[1]} />;
   else if (route[0] === 'present') page = <Presenter ctx={ctx} sundayId={route[1]} />;

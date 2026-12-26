@@ -14,7 +14,7 @@ export const CHOIR_EMAIL = 'choir@newlife-choir.app';
 export const DEMO = !URL || !KEY;
 export const FUNCTIONS_URL = URL ? URL + '/functions/v1' : '';
 
-const TABLES = ['songs', 'template_parts', 'sundays', 'sunday_parts', 'sunday_songs', 'members', 'rehearsals', 'attendance', 'swap_requests', 'absences', 'settings', 'programme_items', 'programme_scripts', 'moderator_notes', 'announcements', 'live_notes', 'service_live', 'sermons', 'bible_marks', 'my_items', 'part_audio', 'song_week', 'song_week_learned', 'inbox_messages', 'inbox_reads'];
+const TABLES = ['songs', 'template_parts', 'sundays', 'sunday_parts', 'sunday_songs', 'members', 'rehearsals', 'attendance', 'swap_requests', 'absences', 'settings', 'programme_items', 'programme_scripts', 'moderator_notes', 'announcements', 'live_notes', 'service_live', 'sermons', 'bible_marks', 'my_items', 'part_audio', 'song_week', 'song_week_learned', 'inbox_messages', 'inbox_reads', 'vocal_sessions'];
 const listeners = new Set();
 // Changes are announced in small batches, so adding a whole year doesn't reload the lists hundreds of times.
 const pendingTables = new Set(); let emitTimer = null;
@@ -68,6 +68,7 @@ const DEFAULTS = {
   part_audio: { title: '', url: '', path: '', size: 0, mime: '', author: '', author_name: '' },
   my_items: { title: '', note: '', song_key: '', link: '', song_id: null, part_id: null, song_ids: [], audio: '', status: '' },
   service_live: { timers: {} },
+  vocal_sessions: { voice: '', seconds: 0, notes: 0, heard: 0, hits: 0, done_at: null },
 };
 const uid = () => (crypto.randomUUID ? crypto.randomUUID() : String(Math.random()).slice(2));
 const LS = 'choir-demo-db-v7';
@@ -174,7 +175,7 @@ async function rawRemove(table, id) {
 // ---------- Undo / redo (this phone, since the app was opened) ----------
 // Every change made through insert/update/remove is remembered with a way to take it back.
 // Changes made within a moment of each other (one tap that saves several rows) undo together.
-const NO_UNDO = new Set(['service_live', 'part_audio', 'song_week_learned', 'inbox_reads']); // audio: the file itself is gone after a delete
+const NO_UNDO = new Set(['service_live', 'part_audio', 'song_week_learned', 'inbox_reads', 'vocal_sessions']); // audio: the file itself is gone after a delete
 const NO_UNDO_REMOVE = new Set(['sundays', 'members', 'songs']); // big deletes: they ask first and cascade widely
 const CHILDREN = { sunday_parts: [['sunday_songs', 'part_id']], programme_items: [['programme_scripts', 'item_id']], rehearsals: [['attendance', 'event_id']] };
 const NULLED = { sunday_parts: [['programme_items', 'part_id']] };

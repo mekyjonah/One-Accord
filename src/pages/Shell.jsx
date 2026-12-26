@@ -5,7 +5,7 @@ import { defaultSunday } from '../lib/sundays.js';
 import UndoBar from '../components/UndoBar.jsx';
 import { useInbox } from '../lib/inbox.js';
 import { useTodo } from '../lib/todo.js';
-import { Cross, Book, Gear, Out, Users, Back, Star, Calendar, Up, Down, Home, More, Audio } from '../components/Icons.jsx';
+import { Cross, Book, Gear, Out, Users, Back, Star, Calendar, Up, Down, Home, More, Audio, Mic } from '../components/Icons.jsx';
 
 const initials = (n = '') => n.trim().split(/\s+/).slice(0, 2).map((w) => w[0]).join('').toUpperCase() || '•';
 export default function Shell({ ctx, route, children }) {
@@ -74,6 +74,7 @@ export default function Shell({ ctx, route, children }) {
           <a className={'nav area-sched' + (section === 'services' ? ' on' : '')} href="#/services"><Calendar />Schedule</a>
           <a className={'nav area-roster' + (section === 'roster' || section === 'schedule' ? ' on' : '')} href="#/roster"><Calendar />Roster &amp; attendance</a>
           <a className={'nav area-songs' + (section === 'mysongs' ? ' on' : '')} href="#/mysongs"><Star />My notes</a>
+          <a className={'nav area-songs' + (section === 'vocal' ? ' on' : '')} href="#/vocal"><Mic />Vocal training</a>
           <a className={'nav area-songs' + (section === 'audio' ? ' on' : '')} href="#/audio"><Audio />My audio</a>
           <a className={'nav area-songs' + (section === 'library' ? ' on' : '')} href="#/library"><Book />Song library</a>
           <a className={'nav area-bible' + (section === 'bible' ? ' on' : '')} href="#/bible"><Cross />Bible</a>

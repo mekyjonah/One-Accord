@@ -6,6 +6,7 @@ import { fold } from './sheet.js';
 import { isMine, absenceOf, statusOf, splitNames } from './alerts.js';
 import { authorKey } from './db.js';
 import { weekOf } from '../components/SongOfWeek.jsx';
+import { useVocalWeek } from './vocalWeek.js';
 import { useInbox } from './inbox.js';
 
 const C = { blue: 'var(--blue)', red: 'var(--danger)', gold: 'var(--gold)', green: '#1F8A6B', plum: 'var(--accent)' };
@@ -29,6 +30,7 @@ export function useTodo(ctx) {
   const { rows: learned } = useRows('song_week_learned', { song_week_id: pick?.id || '__none__' });
   const { rows: library } = useRows('songs');
   const inbox = useInbox(ctx);
+  const vocal = useVocalWeek(ctx);
   if (!sundays || !parts || !songs || !att || !abs || !swaps || !rehearsals || !sermons || !sow || !learned) return null;
 
   const me = ctx.me;
@@ -69,6 +71,8 @@ export function useTodo(ctx) {
     const songOfWeek = pick && (library || []).find((x) => x.id === pick.song_id);
     if (songOfWeek && (roles.includes('choir') || roles.includes('band')) && !learned.some((l) => l.member_key === authorKey(ctx)))
       add('sow' + pick.id, C.green, `Listen and learn the song of the week: ${songOfWeek.title}`, '#/');
+    // 5b. Weekly vocal training: stays here until a lesson is really finished
+    if (vocal.due) add('voc' + week, C.red, vocal.minutes ? `Finish your vocal training for this week (${vocal.minutes} of 20 minutes done)` : 'Do your vocal training for this week (20 minutes)', '#/vocal');
     // 6. Moderator, pastor, media: prepare (next turn within 7 days)
     mine.filter(({ s }) => s.date <= addDays(today, 7)).forEach(({ part, s }) => {
       if (statusOf(me, s, att, abs) === 'no') return;
