@@ -5,6 +5,7 @@ export const PERMS = [
   ['rehearsals', 'Plan rehearsals and answer for others'],
   ['songs', 'Edit, approve and import songs'],
   ['members', 'Add and edit members'],
+  ['report', 'See the faithfulness report and tick who was there'],
   ['moderate', 'Moderate: prepare every service (running order, scripts, announcements)'],
 ];
 export const ALL_PERMS = PERMS.map((p) => p[0]);

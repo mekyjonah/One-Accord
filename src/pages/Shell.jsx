@@ -79,7 +79,8 @@ export default function Shell({ ctx, route, children }) {
           <a className={'nav area-songs' + (section === 'library' ? ' on' : '')} href="#/library"><Book />Song library</a>
           <a className={'nav area-bible' + (section === 'bible' ? ' on' : '')} href="#/bible"><Cross />Bible</a>
           <a className={'nav area-events' + (section === 'events' ? ' on' : '')} href="#/events"><Star />Upcoming events</a>
-          {ctx.staff && <a className={'nav' + (section === 'admin' ? ' on' : '')} href="#/admin"><Gear />{ctx.admin ? 'Admin tools' : 'Leader tools'}</a>}
+          {ctx.staff && <a className={'nav' + (section === 'admin' && route[1] !== 'report' ? ' on' : '')} href="#/admin"><Gear />{ctx.admin ? 'Admin tools' : 'Leader tools'}</a>}
+          {ctx.can('report') && <a className={'nav' + (section === 'admin' && route[1] === 'report' ? ' on' : '')} href="#/admin/report"><Users />Faithfulness report</a>}
         </div>
         <div className="menu-months">
           <div className="row" style={{ justifyContent: 'space-between', padding: '0 4px 6px 10px', flexWrap: 'nowrap' }}>

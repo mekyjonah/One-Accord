@@ -1298,3 +1298,19 @@ html[data-theme=dark] .vt h1, html[data-theme=contrast] .vt h1 { color: var(--in
 .vt-end-tick { width: 84px; height: 84px; border-radius: 50%; background: #1F7A57; color: #fff; font-size: 44px; display: grid; place-items: center; }
 .vt-end-score { display: flex; flex-direction: column; }
 .vt-end-score b { font-family: var(--serif); font-size: 56px; line-height: 1; }
+/* Faithfulness report */
+.report-period { margin: 0; min-width: 190px; text-align: center; font-size: 22px; }
+.report-top { display: flex; align-items: center; gap: 12px; width: 100%; }
+.report-pct { margin-left: auto; font-size: 20px; color: var(--accent); font-variant-numeric: tabular-nums; }
+.report-top .report-pct + .member-caret { margin-left: 0; }
+.report-bar { width: 100%; height: 8px; }
+.report-nums { display: flex; flex-wrap: wrap; gap: 4px 18px; font-size: 14px; color: var(--muted); }
+.report-nums b { color: var(--ink); font-variant-numeric: tabular-nums; }
+.report-line { justify-content: space-between; padding: 8px 0; border-bottom: 1px solid var(--line2); font-size: 14px; }
+.report-tag { font-size: 12px; font-weight: 700; padding: 3px 10px; border-radius: 999px; background: var(--soft); color: var(--ink2); white-space: nowrap; }
+.report-tag.ok { background: var(--ok-soft); color: var(--ok-ink); }
+.report-tag.warn { background: var(--warn-soft); color: var(--warn-ink); }
+.report-tag.bad { background: var(--danger-soft); color: var(--danger-ink); }
+.report-names { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 4px 14px; }
+.report-names label { min-height: 44px; cursor: pointer; }
+.report-help { display: flex; flex-direction: column; gap: 10px; margin-top: 12px; font-size: 14px; color: var(--muted); }

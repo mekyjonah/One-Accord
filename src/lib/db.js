@@ -14,7 +14,7 @@ export const CHOIR_EMAIL = 'choir@newlife-choir.app';
 export const DEMO = !URL || !KEY;
 export const FUNCTIONS_URL = URL ? URL + '/functions/v1' : '';
 
-const TABLES = ['songs', 'template_parts', 'sundays', 'sunday_parts', 'sunday_songs', 'members', 'rehearsals', 'attendance', 'swap_requests', 'absences', 'settings', 'programme_items', 'programme_scripts', 'moderator_notes', 'announcements', 'live_notes', 'service_live', 'sermons', 'bible_marks', 'my_items', 'part_audio', 'song_week', 'song_week_learned', 'inbox_messages', 'inbox_reads', 'vocal_sessions'];
+const TABLES = ['songs', 'template_parts', 'sundays', 'sunday_parts', 'sunday_songs', 'members', 'rehearsals', 'attendance', 'swap_requests', 'absences', 'settings', 'programme_items', 'programme_scripts', 'moderator_notes', 'announcements', 'live_notes', 'service_live', 'sermons', 'bible_marks', 'my_items', 'part_audio', 'song_week', 'song_week_learned', 'inbox_messages', 'inbox_reads', 'vocal_sessions', 'roll_call', 'list_times'];
 const listeners = new Set();
 // Changes are announced in small batches, so adding a whole year doesn't reload the lists hundreds of times.
 const pendingTables = new Set(); let emitTimer = null;
@@ -125,6 +125,8 @@ async function rawInsert(table, rows) {
   const now = new Date().toISOString();
   const made = arr.map((r) => ({ id: uid(), created_at: now, ...(DEFAULTS[table] || {}), ...r }));
   local[table] = [...(local[table] || []), ...made];
+  // The database notes by itself when a song list gets its first song.
+  if (table === 'sunday_songs') made.forEach((r) => { if (!(local.list_times || []).some((x) => x.part_id === r.part_id)) local.list_times = [...(local.list_times || []), { id: uid(), part_id: r.part_id, first_at: now }]; });
   saveLocal(); emit(table);
   return made;
 }
@@ -244,6 +246,19 @@ export async function upsertAttendance(row) {
     },
     redo: () => rawUpsertAttendance(row),
   });
+}
+
+// Who was really there: one row per person and day, saved together (Admin › Faithfulness).
+export async function saveRollCall(rows) {
+  if (supa) {
+    const { error } = await supa.from('roll_call').upsert(rows.map((r) => ({ ...r, marked_at: new Date().toISOString() })), { onConflict: 'member_id,event_id' });
+    if (error) throw error;
+  } else {
+    const same = (a, b) => a.member_id === b.member_id && a.event_id === b.event_id;
+    local.roll_call = [...(local.roll_call || []).filter((x) => !rows.some((r) => same(r, x))), ...rows.map((r) => ({ id: uid(), ...r }))];
+    saveLocal();
+  }
+  emit('roll_call');
 }
 
 export async function remove(table, id) {
@@ -402,7 +417,7 @@ export async function saveField(table, id, field, orig, value) {
 
 // Load a backup file back in. Everything in the file comes back as it was then;
 // things added after the backup are kept.
-const RESTORE_ORDER = ['settings', 'members', 'songs', 'template_parts', 'sundays', 'sunday_parts', 'sunday_songs', 'rehearsals', 'attendance', 'absences', 'swap_requests', 'programme_items', 'programme_scripts', 'announcements', 'sermons', 'moderator_notes', 'song_week', 'part_audio'];
+const RESTORE_ORDER = ['settings', 'members', 'songs', 'template_parts', 'sundays', 'sunday_parts', 'sunday_songs', 'rehearsals', 'attendance', 'absences', 'swap_requests', 'programme_items', 'programme_scripts', 'announcements', 'sermons', 'moderator_notes', 'song_week', 'part_audio', 'roll_call'];
 export async function restoreBackup(data) {
   let n = 0;
   for (const t of RESTORE_ORDER) {
@@ -410,7 +425,7 @@ export async function restoreBackup(data) {
     if (!rows.length) continue;
     if (supa) {
       for (let i = 0; i < rows.length; i += 200) {
-        const { error } = await supa.from(t).upsert(rows.slice(i, i + 200), { onConflict: t === 'attendance' ? 'member_id,event_id' : t === 'settings' ? 'church_id,id' : 'id' });
+        const { error } = await supa.from(t).upsert(rows.slice(i, i + 200), { onConflict: t === 'attendance' || t === 'roll_call' ? 'member_id,event_id' : t === 'settings' ? 'church_id,id' : 'id' });
         if (error) throw new Error(`${t}: ${error.message}`);
       }
     } else {
