@@ -14,6 +14,7 @@ import AudioPage from './pages/AudioPage.jsx';
 import MySongs from './pages/MySongs.jsx';
 import Vocal from './pages/Vocal.jsx';
 import EventsPage from './pages/Events.jsx';
+import CalendarPage from './pages/Calendar.jsx';
 import Roster from './pages/Roster.jsx';
 import Shell from './pages/Shell.jsx';
 import SundayPage from './pages/SundayPage.jsx';
@@ -96,6 +97,7 @@ function AppInner() {
   if (route[0] === 'schedule') page = <Roster ctx={ctx} sub="attend" />;
   else if (route[0] === 'settings' || route[0] === 'roles') page = <Settings ctx={ctx} />;
   else if (route[0] === 'events') page = <EventsPage ctx={ctx} />;
+  else if (route[0] === 'calendar') page = <CalendarPage ctx={ctx} startDay={route[1]} />;
   else if (route[0] === 'bible') page = <Bible ctx={ctx} />;
   else if (route[0] === 'services') page = <Services ctx={ctx} />;
   else if (route[0] === 'mysongs' || route[0] === 'mynotes') page = <MySongs ctx={ctx} />;

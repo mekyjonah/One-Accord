@@ -34,6 +34,8 @@ export const NOTIFY_RULES = [
     text: 'Your vocal training for this week is still open. It takes 20 minutes. Tap to start.', help: 'Only if this week’s lesson is not finished.' },
   { id: 'vocal_3', title: 'Vocal training: last reminder', group: 'Singers who have not done it yet', roles: ['choir'], when: { mode: 'weekly', day: 6, time: '10:00' },
     text: 'Last call: please do your vocal training before Sunday. Tap to start.', help: 'Only if this week’s lesson is not finished.' },
+  { id: 'calendar', title: 'Church calendar: something is coming up', group: 'Everyone', roles: [], when: { mode: 'before', days: 1, time: '18:00' },
+    text: '{title}: {day}{time}{place}', help: 'For calendar entries with “Remind everyone” ticked and for Upcoming events.' },
   // Extra ideas
   { id: 'serve_today', title: 'Today you serve', group: 'Everyone planned', extra: true, when: { mode: 'before', days: 0, time: '07:30' },
     text: 'Today you serve: {parts}. God bless your ministration!', help: 'Morning of the service, to everyone planned.' },
@@ -52,7 +54,7 @@ export const NOTIFY_RULES = [
   { id: 'rehearsal_today', title: 'Rehearsal today', group: 'People coming', extra: true, when: { mode: 'hours', hours: 3 },
     text: 'Rehearsal today at {time}{place}. See you there!', help: 'To everyone who said yes or maybe.' },
 ];
-export const DEFAULT_ON = ['inbox', 'vocal', 'vocal_2', 'vocal_3', 'auto_encourage', 'encourage_missing', 'song_week', 'song_week_2', 'song_week_3', 'list', 'list_again', 'list_third', 'absent_swap', 'rehearsal', 'mod_prepare', 'mod_swap', 'serve_today', 'swap_asked', 'swap_answer', 'leader_empty'];
+export const DEFAULT_ON = ['inbox', 'vocal', 'vocal_2', 'vocal_3', 'auto_encourage', 'encourage_missing', 'song_week', 'song_week_2', 'song_week_3', 'list', 'list_again', 'list_third', 'absent_swap', 'rehearsal', 'mod_prepare', 'mod_swap', 'serve_today', 'swap_asked', 'swap_answer', 'leader_empty', 'calendar'];
 export const PLACEHOLDERS = { song: 'song title', part: 'part name', day: 'date', time: 'time', parts: 'list of parts', count: 'number', from: 'name', to: 'name', answer: 'accepted / declined', title: 'event or message title', place: 'place' };
 export const DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 

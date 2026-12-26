@@ -77,10 +77,11 @@ async function run() {
 }
 async function runChurch(server: webpush.ApplicationServer, now: ReturnType<typeof berlinNow>) {
   const today = now.date;
-  const [inboxAll, inboxReads, settings, subs, members, sundays, rehearsals, absences, attendance, swaps, log] = await Promise.all([
+  const [inboxAll, inboxReads, settings, subs, members, sundays, calendar, rehearsals, absences, attendance, swaps, log] = await Promise.all([
     all('inbox_messages', (q) => q.gte('send_at', new Date(Date.now() - 60 * 864e5).toISOString())), all('inbox_reads'),
     all('settings'), all('push_subs'), all('members', (q) => q.eq('active', true)),
     all('sundays', (q) => q.gte('date', addDays(today, -1)).lte('date', addDays(today, 30))),
+    db.from('calendar_entries').select('*').eq('church_id', CHURCH).eq('remind', true).then((r) => r.data || []),
     all('rehearsals', (q) => q.gte('date', addDays(today, -1)).lte('date', addDays(today, 14))),
     all('absences', (q) => q.gte('end_date', today)), all('attendance'),
     all('swap_requests', (q) => q.gte('created_at', new Date(Date.now() - 30 * 864e5).toISOString())),
@@ -237,6 +238,22 @@ async function runChurch(server: webpush.ApplicationServer, now: ReturnType<type
         const coming = a ? a.status !== 'no' : m.reliable;
         if (!coming || absences.some((x) => x.member_id === m.id && x.start_date <= h.date && x.end_date >= h.date)) continue;
         await send('rehearsal_today', m.id, h.id, fill(t.text, { time: h.time, place: h.place ? ', ' + h.place : '' }), '#/roster/attend');
+      }
+    }
+  }
+
+  // Church calendar: entries with "Remind everyone", and upcoming events
+  const cal = R.calendar;
+  if (cal.on) {
+    const date = [0, 1].map((n) => addDays(today, cal.when.days - n)).find((d) => due(addDays(d, -cal.when.days), cal.when.time));
+    if (date) {
+      const coming = sundays.filter((s) => s.kind === 'event' && s.date === date).map((s) => ({ ref: s.id, title: s.title || 'Event', time: s.time, place: s.place, url: `#/sunday/${s.id}` }));
+      for (const e of calendar)
+        if (!(e.visible_from && e.visible_from > today) && occurrences(e, date, date).some((o) => o.start === date))
+          coming.push({ ref: e.id + date, title: e.title, time: e.time, place: e.place, url: `#/calendar/${date}` });
+      for (const c of coming) {
+        const body = fill(cal.text, { title: c.title, day: dayLabel(date), time: c.time ? ', ' + c.time : '', place: c.place ? ', ' + c.place : '' });
+        for (const key of ['admin', ...withRoles(cal.roles).map((m) => m.id)]) await send('calendar', key, c.ref, body, c.url);
       }
     }
   }
