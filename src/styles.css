@@ -1273,6 +1273,12 @@ html[data-theme=dark] .vt h1, html[data-theme=contrast] .vt h1 { color: var(--in
 .vt-stage.sing { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent-line); }
 .vt-phase { font-family: var(--serif); font-size: 24px; font-weight: 600; min-height: 32px; }
 .vt-stage.sing .vt-phase { color: var(--accent); }
+.vt-mic { display: flex; align-items: center; gap: 10px; font-size: 15px; color: var(--muted); }
+.vt-mic i { width: 110px; height: 8px; border-radius: 9px; background: var(--soft); border: 1px solid var(--line); overflow: hidden; }
+.vt-mic i span { display: block; height: 100%; background: var(--muted); transition: width .08s linear; }
+.vt-mic > span { min-width: 120px; }
+.vt-mic.heard { color: var(--ok-ink); font-weight: 600; }
+.vt-mic.heard i span { background: var(--ok); }
 .vt-ladder { width: 100%; max-width: 560px; height: auto; display: block; }
 .vt-note rect { fill: var(--soft); stroke: var(--border); stroke-width: 1; }
 .vt-note text { font-size: 14px; font-weight: 700; fill: var(--ink); }
