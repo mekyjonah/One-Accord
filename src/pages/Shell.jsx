@@ -126,7 +126,7 @@ export default function Shell({ ctx, route, children }) {
         <nav className="tabbar" aria-label="Main sections">
           <a className={'area-home' + (section === '' ? ' on' : '')} href="#/"><Home width={22} height={22} /><span>Home</span></a>
           <a className={'area-sched' + (section === 'services' ? ' on' : '')} href="#/services"><Calendar width={22} height={22} /><span>Schedule</span></a>
-          <a className={'tab-sunday' + (section === 'sunday' ? ' on' : '')} href={next ? '#/sunday/' + next.id : '#/sunday'} aria-label={next?.date === today ? 'Today’s service' : 'Next Sunday'}><span className="tab-sunday-disc"><SundayIcon /></span><span>{next?.date === today ? 'Today' : 'Sunday'}</span></a>
+          <a className={'tab-sunday' + (section === 'sunday' ? ' on' : '')} href={next ? '#/sunday/' + next.id : '#/sunday'} aria-label={next?.date === today ? 'Today’s service' : 'Next service'}><span className="tab-sunday-disc"><SundayIcon /></span><span>{next?.date === today ? 'Today' : 'Service'}</span></a>
           <a className={'area-roster' + (section === 'roster' || section === 'schedule' ? ' on' : '')} href="#/roster"><Users width={22} height={22} /><span>Roster</span></a>
           <a className={'area-bible' + (section === 'bible' ? ' on' : '')} href="#/bible"><Cross width={22} height={22} /><span>Bible</span></a>
           
