@@ -99,6 +99,14 @@ export function planRound(lessonId, setIndex, turn, voiceId) {
 
 // ---------- Listening ----------
 const RATE = 24000; // calculations run on about 24 kHz, enough for singing
+const QUIET = 0.0008; // softer than this is silence; humming with closed lips is only a little louder on many phones
+// How loud a voice must be to count: clearly above the noise of the room, measured while everybody is silent.
+// Never stricter than 0.004, so a noisy moment before the round can't shut a normal voice out.
+export function voiceGate(quietLevels) {
+  if (quietLevels.length < 5) return QUIET;
+  const mid = quietLevels.slice().sort((a, b) => a - b)[quietLevels.length >> 1];
+  return Math.min(0.004, Math.max(QUIET, mid * 2));
+}
 // Pitch of a short piece of sound (YIN method). Returns { midi, level } ; midi is null when nobody sings a clear note.
 export function detectPitch(buf, sampleRate) {
   const q = Math.max(1, Math.round(sampleRate / RATE));
@@ -112,7 +120,7 @@ export function detectPitch(buf, sampleRate) {
   let energy = 0;
   for (let i = 0; i < n; i++) { x[i] -= mean; energy += x[i] * x[i]; }
   const level = Math.sqrt(energy / n);
-  if (level < 0.004) return { midi: null, level };
+  if (level < QUIET) return { midi: null, level };
   const maxTau = Math.min(Math.floor(sr / 75), n >> 1), minTau = Math.floor(sr / 1200), W = n - maxTau;
   const d = new Float32Array(maxTau + 1);
   let run = 0; d[0] = 1;

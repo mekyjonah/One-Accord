@@ -9,7 +9,8 @@ import { startTraining } from '../lib/vocalEngine.js';
 // every note turns green (right) or red (not right). A week is done when one lesson is finished.
 const mmss = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
 const PAUSED = {
-  silent: 'I couldn’t hear you, so the clock stopped. Hold the phone closer, sing a little louder, then go on.',
+  silent: 'I couldn’t hear you, so the clock stopped. Hold the phone about a hand away from your mouth and sing when it says “Sing now”. Then tap Play.',
+  mute: 'Your phone sends no sound from the microphone. Close other apps that use it (a call, a recorder), check that One Accord may use the microphone, then tap Play.',
   sound: 'The sound was interrupted. Tap to go on.',
   hidden: 'Paused because you left the app. Tap to go on.',
 };
@@ -214,6 +215,10 @@ function Training({ ctx, wk, lesson, voice, tempo, setTempo, row, onClose }) {
       </div>
       <div className={'vt-stage ' + phase}>
         <div className="vt-phase" role="status">{label}</div>
+        {view && <div className={'vt-mic' + (phase === 'sing' ? (view.midi !== null ? ' heard' : ' wait') : '')} role="presentation">
+          <i><span style={{ width: (phase === 'sing' && view.level ? Math.max(4, Math.min(100, (Math.log10(view.level / 0.0005) / 2.3) * 100)) : 0) + '%' }} /></i>
+          <span>{phase !== 'sing' ? 'Don’t sing yet' : view.midi !== null ? 'I hear you' : 'I can’t hear you'}</span>
+        </div>}
         {view && <Ladder view={view} live={phase === 'sing'} listening={phase === 'listen'} />}
         {view && <div className="vt-key muted"><span>Key</span> <b data-no-translate="">{view.plan.key}</b> <span>{view.plan.going === 'up' ? '↑ going up' : '↓ going down'}</span></div>}
       </div>
