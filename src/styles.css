@@ -1267,7 +1267,7 @@ html[data-theme=dark] .vt h1, html[data-theme=contrast] .vt h1 { color: var(--in
 .vt-sets { display: grid; grid-template-columns: repeat(5, 1fr); gap: 5px; }
 .vt-sets span { height: 7px; border-radius: 99px; background: var(--soft); overflow: hidden; }
 .vt-sets i { display: block; height: 100%; background: var(--gold); }
-.vt-what { min-height: 86px; }
+.vt-what { min-height: 78px; }
 .vt-what p { color: var(--ink2); margin-top: 6px; }
 .vt-stage { border: 1px solid var(--line); border-radius: 22px; background: var(--card); box-shadow: var(--shadow); padding: 14px; display: flex; flex-direction: column; gap: 8px; align-items: center; }
 .vt-stage.sing { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent-line); }
@@ -1289,6 +1289,10 @@ html[data-theme=dark] .vt h1, html[data-theme=contrast] .vt h1 { color: var(--in
 .vt-legend { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 13px; justify-content: center; }
 .vt-legend .ok { color: var(--ok-ink); } .vt-legend .bad { color: var(--danger); } .vt-legend .no { color: var(--muted); }
 .vt-err { color: var(--danger); font-weight: 600; }
+.vt-tempo { display: flex; flex-wrap: wrap; gap: 6px; }
+.vt-run .vt-tempo { justify-content: center; }
+.vt-tempo .chip { min-height: 38px; }
+.vt-play { min-width: 132px; min-height: 52px; font-size: 16px; }
 .vt-actions { gap: 10px; align-items: center; }
 .vt-end { align-items: center; text-align: center; padding-top: 48px; }
 .vt-end-tick { width: 84px; height: 84px; border-radius: 50%; background: #1F7A57; color: #fff; font-size: 44px; display: grid; place-items: center; }

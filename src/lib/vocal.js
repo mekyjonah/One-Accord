@@ -69,6 +69,19 @@ export function lessonOfWeek(monday) {
   return LESSONS[(Math.floor(Date.UTC(y, m - 1, d) / 6048e5) + 2) % 5];
 }
 
+// How fast the notes come. The singer chooses; "Slow" to begin with.
+export const TEMPOS = [
+  { id: 'veryslow', name: 'Very slow', f: 0.4 },
+  { id: 'slow', name: 'Slow', f: 0.6 },
+  { id: 'medium', name: 'Medium', f: 0.8 },
+  { id: 'fast', name: 'Fast', f: 1 },
+];
+const LONGEST = 7; // seconds: no single note is longer than a comfortable breath
+export function beatSeconds(set, tempoId) {
+  const f = (TEMPOS.find((t) => t.id === tempoId) || TEMPOS[1]).f;
+  return Math.min(60 / (set.bpm * f), LONGEST / Math.max(...set.notes.map((n) => n.beats)));
+}
+
 export const setIndexAt = (seconds) => Math.min(4, Math.floor(seconds / SET_SECONDS));
 
 // One round: the notes in the key for this turn. The key climbs by half steps to the top of the voice, then comes back.
@@ -123,11 +136,29 @@ export function offBy(midi, target) { return ((((midi - target + 6) % 12) + 12) 
 export const TOLERANCE = 0.5; // half steps: closer to this note than to any neighbour
 
 // frames: [{ t, midi }] taken while the note lasted. 'hit' green, 'low'/'high' red, 'silent' grey.
+// Green when the note was held for about half of the time; sliding into it is fine.
 export function judgeNote(frames, target) {
   const voiced = frames.filter((f) => f.midi !== null).map((f) => offBy(f.midi, target)).sort((a, b) => a - b);
   if (voiced.length < 3 || voiced.length < frames.length * 0.25) return { result: 'silent', off: 0 };
   const off = voiced[Math.floor(voiced.length / 2)];
-  return { result: Math.abs(off) <= TOLERANCE ? 'hit' : off < 0 ? 'low' : 'high', off };
+  const held = voiced.filter((x) => Math.abs(x) <= TOLERANCE).length / voiced.length;
+  return { result: held >= 0.45 || Math.abs(off) <= TOLERANCE ? 'hit' : off < 0 ? 'low' : 'high', off };
+}
+// The voice always arrives a little after the picture: people react, and phones need time to pass on the sound.
+// slots: [[start, end]] of each note. The start of a note may slide, so its first quarter is not judged.
+export function judgeRound(frames, slots, targets, lag) {
+  return slots.map(([a, b], i) => judgeNote(frames.filter((f) => f.t >= a + lag + (b - a) * 0.25 && f.t < b + lag), targets[i]));
+}
+// Finds how late this singer is (up to 0.7 seconds, never more than 60% of the shortest note).
+export function bestLag(frames, slots, targets, now) {
+  const most = Math.min(0.7, 0.6 * Math.min(...slots.map(([a, b]) => b - a)));
+  let best = { lag: Math.min(now, most), hits: -1 };
+  best.hits = judgeRound(frames, slots, targets, best.lag).filter((r) => r.result === 'hit').length;
+  for (let lag = 0.05; lag <= most; lag += 0.05) {
+    const hits = judgeRound(frames, slots, targets, lag).filter((r) => r.result === 'hit').length;
+    if (hits > best.hits) best = { lag, hits };
+  }
+  return best.lag;
 }
 // A round counts only when the voice was heard on at least half of its notes.
 export const roundCounts = (results) => results.filter((r) => r !== 'silent').length * 2 >= results.length;

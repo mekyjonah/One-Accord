@@ -38,32 +38,79 @@ export function useLocal(key, initial) {
   return [v, set];
 }
 
-// In-app history so a Back button always returns to the previous place.
-const stack = [window.location.hash || '#/'];
+// In-app history. Every page the person opens gets a number in the browser's own history, so the Back button
+// on the screen and the Back button of the phone do exactly the same, and each page remembers where it was scrolled to.
+const readTrail = () => { try { return JSON.parse(sessionStorage.getItem('oa-trail')) || []; } catch { return []; } };
+const saveTrail = () => { try { sessionStorage.setItem('oa-trail', JSON.stringify(trail)); } catch { /* private mode */ } };
+const hashNow = () => window.location.hash || '#/';
+let at = window.history.state?.oa ?? 0;
+let trail = window.history.state?.oa != null ? readTrail() : []; // [{ h: address, y: scroll }]
+trail[at] = { y: 0, ...trail[at], h: hashNow() };
+window.history.replaceState({ ...window.history.state, oa: at }, '', window.location.pathname + window.location.search + hashNow());
+if ('scrollRestoration' in window.history) window.history.scrollRestoration = 'manual';
 const backListeners = new Set();
+let leaving = 0; // a Back is on its way (a double tap must not go back twice)
+
+// Return to the same spot. Lists load a moment later, so keep trying shortly, unless the person scrolls.
+let settle = null;
+function scrollBackTo(y) {
+  clearInterval(settle);
+  const t0 = Date.now();
+  const stop = () => { clearInterval(settle); settle = null; ['touchstart', 'wheel', 'keydown', 'pointerdown'].forEach((e) => window.removeEventListener(e, stop)); };
+  ['touchstart', 'wheel', 'keydown', 'pointerdown'].forEach((e) => window.addEventListener(e, stop, { passive: true }));
+  const step = () => {
+    const there = Math.abs(window.scrollY - y) < 2;
+    if (!there) window.scrollTo(0, y);
+    if (Date.now() - t0 > (there ? 1200 : 3000)) stop();
+  };
+  settle = setInterval(step, 40);
+}
+window.addEventListener('scroll', () => { if (!settle && trail[at]?.h === hashNow()) trail[at].y = window.scrollY; }, { passive: true });
+window.addEventListener('pagehide', saveTrail);
+
+// Tapping a link to the page that is already open wipes the browser's note of the number: write it again.
+const restamp = () => { if (window.history.state?.oa == null && trail[at]?.h === hashNow()) window.history.replaceState({ oa: at }, ''); };
+window.addEventListener('popstate', restamp);
+window.addEventListener('click', restamp, true);
 window.addEventListener('hashchange', () => {
-  const h = window.location.hash || '#/';
-  if (stack.length > 1 && stack[stack.length - 2] === h) stack.pop();
-  else if (stack[stack.length - 1] !== h) stack.push(h);
-  backListeners.forEach((fn) => fn(stack.length));
+  leaving = 0;
+  const known = window.history.state?.oa;
+  if (known != null) { // back or forward to a page that was open before
+    at = known;
+    trail[at] = { y: 0, ...trail[at], h: hashNow() };
+    scrollBackTo(trail[at].y);
+  } else {
+    at += 1;
+    trail = [...trail.slice(0, at), { h: hashNow(), y: 0 }];
+    window.history.replaceState({ oa: at }, '');
+    clearInterval(settle); settle = null;
+    window.scrollTo(0, 0);
+  }
+  saveTrail();
+  backListeners.forEach((fn) => fn(at));
 });
+// Show another address without a new step in the history (used when the app opens).
+export function openAt(hash) {
+  window.history.replaceState({ oa: at }, '', window.location.pathname + window.location.search + hash);
+  trail[at] = { h: hash, y: 0 };
+}
 const inAdmin = (h) => /^#\/admin(\/|$)/.test(h || '');
 export function useCanGoBack() {
-  const [n, setN] = useState(stack.length);
+  const [n, setN] = useState(at);
   useEffect(() => { backListeners.add(setN); return () => backListeners.delete(setN); }, []);
-  return n > 1 || inAdmin(window.location.hash);
+  return n > 0 || hashNow() !== '#/';
 }
 // Back from any Admin tab leaves Admin tools (to the page before them), not to the previous tab.
 // After leaving Admin tools with Back, the menu opens so the person can go straight to another place.
 let menuAfterBack = false;
 export function takeMenuAfterBack() { const v = menuAfterBack; menuAfterBack = false; return v; }
 export function goBack() {
-  let i = stack.length - 2;
-  if (inAdmin(stack[stack.length - 1])) { menuAfterBack = true; while (i >= 0 && inAdmin(stack[i])) i--; }
-  const target = i >= 0 ? stack[i] : '#/';
-  stack.splice(Math.max(i, 0) + 1);
-  if (i < 0) stack[0] = target;
-  window.location.hash = target;
+  if (Date.now() - leaving < 600) return;
+  let i = at - 1;
+  if (inAdmin(hashNow())) { menuAfterBack = true; while (i >= 0 && inAdmin(trail[i]?.h)) i--; }
+  leaving = Date.now();
+  if (i >= 0) window.history.go(i - at);
+  else window.location.hash = '#/';
 }
 
 // One chosen year for the whole app: stays the same on every page until someone picks another year.

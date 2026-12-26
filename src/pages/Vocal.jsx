@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { insert, update, select, authorKey, DEMO } from '../lib/db.js';
-import { useLocal } from '../lib/useData.js';
+import { useLocal, go, goBack } from '../lib/useData.js';
 import { useVocalWeek } from '../lib/vocalWeek.js';
-import { LESSONS, LESSON_SECONDS, SET_SECONDS, VOICES, lessonById, lessonOfWeek, voiceOfSection, setIndexAt, offBy } from '../lib/vocal.js';
+import { LESSONS, LESSON_SECONDS, SET_SECONDS, VOICES, TEMPOS, lessonById, lessonOfWeek, voiceOfSection, setIndexAt, offBy } from '../lib/vocal.js';
 import { startTraining } from '../lib/vocalEngine.js';
 
 // Weekly vocal training: five lessons of 20 minutes. The piano plays, the person sings,
@@ -14,14 +14,19 @@ const PAUSED = {
   hidden: 'Paused because you left the app. Tap to go on.',
 };
 
-export default function Vocal({ ctx }) {
+export default function Vocal({ ctx, lesson: running }) {
   const wk = useVocalWeek(ctx);
   const suggested = lessonOfWeek(wk.week);
   const [voice, setVoice] = useLocal('choir-voice', voiceOfSection(ctx.me?.section));
-  const [running, setRunning] = useState(null); // lesson id
+  const [tempo, setTempo] = useLocal('choir-vocal-tempo', 'slow');
   const openRow = (id) => wk.mine.filter((r) => r.lesson === id && !r.done_at).sort((a, b) => b.seconds - a.seconds)[0];
 
-  if (running) return <Training ctx={ctx} wk={wk} lesson={lessonById(running)} voice={voice} row={openRow(running)} onClose={() => { setRunning(null); wk.reload(); }} />;
+  // A lesson is a page of its own (#/vocal/five), so Back leads here again.
+  const lesson = lessonById(running);
+  useEffect(() => { if (!lesson) wk.reload(); }, [running]); // eslint-disable-line
+  if (lesson && voice) return wk.ready || wk.off
+    ? <Training key={lesson.id} ctx={ctx} wk={wk} lesson={lesson} voice={voice} tempo={tempo} setTempo={setTempo} row={openRow(lesson.id)} onClose={goBack} />
+    : <div className="content muted">Loading…</div>;
 
   const card = (l, main) => {
     const open = openRow(l.id);
@@ -32,7 +37,7 @@ export default function Vocal({ ctx }) {
         <p>{l.why}</p>
         {open?.seconds > 0 && <div className="vt-bar" role="img" aria-label={`${Math.floor(open.seconds / 60)} of 20 minutes done`}><span style={{ width: Math.min(100, (open.seconds / LESSON_SECONDS) * 100) + '%' }} /></div>}
         <div className="row" style={{ gap: 10, alignItems: 'center' }}>
-          <button className={'btn' + (main ? ' primary' : ' small')} disabled={!voice} onClick={() => setRunning(l.id)}>{open?.seconds > 0 ? 'Go on' : done ? 'Do it again' : 'Start'}</button>
+          <button className={'btn' + (main ? ' primary' : ' small')} disabled={!voice} onClick={() => go('vocal/' + l.id)}>{open?.seconds > 0 ? 'Go on' : done ? 'Do it again' : 'Start'}</button>
           {open?.seconds > 0 ? <span className="muted">{mmss(open.seconds)} / 20:00</span> : done && <span className="vt-ok">✓ Done this week</span>}
         </div>
       </div>
@@ -57,6 +62,12 @@ export default function Vocal({ ctx }) {
       </section>
 
       <section>
+        <h2 className="home-h">Tempo</h2>
+        <Tempo value={tempo} onChange={setTempo} />
+        <p className="muted small">Slower means you hold every note longer. You can change it while you sing.</p>
+      </section>
+
+      <section>
         <h2 className="home-h">This week’s lesson</h2>
         {card(suggested, true)}
       </section>
@@ -67,6 +78,14 @@ export default function Vocal({ ctx }) {
       </section>
       <p className="muted small">Your phone checks your voice while you sing. Nothing is recorded. The admin sees whether you finished and how many notes were right.</p>
       {(ctx.admin || ctx.can('report')) && wk.ready && <WeekList ctx={ctx} rows={wk.rows} />}
+    </div>
+  );
+}
+
+function Tempo({ value, onChange }) {
+  return (
+    <div className="vt-tempo" role="group" aria-label="Tempo">
+      {TEMPOS.map((x) => <button key={x.id} className={'chip' + (value === x.id ? ' on' : '')} aria-pressed={value === x.id} onClick={() => onChange(x.id)}>{x.name}</button>)}
     </div>
   );
 }
@@ -96,7 +115,7 @@ function WeekList({ ctx, rows }) {
   );
 }
 
-function Training({ ctx, wk, lesson, voice, row, onClose }) {
+function Training({ ctx, wk, lesson, voice, tempo, setTempo, row, onClose }) {
   const [view, setView] = useState(null);
   const [state, setState] = useState('starting'); // starting | on | paused | done
   const [note, setNote] = useState('');
@@ -110,6 +129,8 @@ function Training({ ctx, wk, lesson, voice, row, onClose }) {
   const savedAt = useRef(0);
   const run = useRef(null);
   const alive = useRef(true);
+  const tempoNow = useRef(tempo);
+  const changeTempo = (id) => { tempoNow.current = id; setTempo(id); run.current?.setTempo(id); };
 
   // Totals are saved every minute, at every pause and at the end. Saves run one after the other.
   const save = () => {
@@ -134,7 +155,7 @@ function Training({ ctx, wk, lesson, voice, row, onClose }) {
     if (!rowId.current) save(); // the lesson is marked as started before the first note
     try {
       const h = await startTraining({
-        lesson: lesson.id, voice, seconds: sum.current.seconds, target: LESSON_SECONDS,
+        lesson: lesson.id, voice, tempo: tempoNow.current, seconds: sum.current.seconds, target: LESSON_SECONDS,
         onView: (v) => { if (alive.current) setView(v); },
         onRound: (r) => {
           if (r.counts) {
@@ -200,8 +221,12 @@ function Training({ ctx, wk, lesson, voice, row, onClose }) {
       {last && !last.counts && state === 'on' && <p className="vt-err" role="status">I hardly heard you in that round, so it didn’t count. Sing a little louder.</p>}
       {note && <p className="vt-err" role="alert">{note}</p>}
       {saveErr && <div className="row" style={{ gap: 8 }}><span className="vt-err" role="alert">{saveErr}</span><button className="btn small" onClick={save}>Save again</button></div>}
+      <Tempo value={tempo} onChange={changeTempo} />
       <div className="row vt-actions">
-        {state === 'paused' ? <button className="btn primary" onClick={begin}>Go on</button> : <button className="btn" disabled={state !== 'on'} onClick={pause}>Pause</button>}
+        <button className="btn primary vt-play" disabled={state === 'starting'} onClick={state === 'paused' ? begin : pause}>
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">{state === 'paused' ? <path d="M7 4l13 8-13 8z" /> : <path d="M6 4h4v16H6zM14 4h4v16h-4z" />}</svg>
+          <span>{state === 'paused' ? 'Play' : 'Pause'}</span>
+        </button>
         <button className="btn ghost" onClick={onClose}>Stop for now</button>
         {tot.heard > 0 && <span className="muted">{pct}% ✓</span>}
       </div>

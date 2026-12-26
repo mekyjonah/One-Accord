@@ -3,6 +3,13 @@
 // anything inside data-no-translate are never changed.
 const WORDS = {
   // Vocal training
+  "Slower means you hold every note longer. You can change it while you sing.": ["Plus lent : tu tiens chaque note plus longtemps. Tu peux changer pendant que tu chantes.", "Langsamer heißt: Du hältst jeden Ton länger. Du kannst es beim Singen ändern."],
+  "Play": ["Lecture", "Abspielen"],
+  "Fast": ["Rapide", "Schnell"],
+  "Medium": ["Moyen", "Mittel"],
+  "Slow": ["Lent", "Langsam"],
+  "Very slow": ["Très lent", "Sehr langsam"],
+  "Tempo": ["Tempo", "Tempo"],
   "Vocal training": ["Exercices de chant", "Stimmtraining"],
   "Done this week ✓": ["Fait cette semaine ✓", "Diese Woche erledigt ✓"],
   "Still to do this week": ["Encore à faire cette semaine", "Diese Woche noch offen"],
