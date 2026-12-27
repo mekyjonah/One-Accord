@@ -1,9 +1,9 @@
 import { singers, activeMembers } from '../lib/alerts.js';
 import { isSongPart, rosterScope } from '../lib/sundays.js';
-import { SingerInput } from '../components/LiveInput.jsx';
+import { NameBox } from '../components/NamePicker.jsx';
 import { useEffect, useRef, useState } from 'react';
 import { useRows, useLocal, useYear } from '../lib/useData.js';
-import { update, insert, remove } from '../lib/db.js';
+import { insert, remove } from '../lib/db.js';
 import { dayLabel, todayISO, MONTH_COLORS } from '../lib/dates.js';
 import { createService, partFromTemplate } from '../lib/sundays.js';
 import { fold } from '../lib/sheet.js';
@@ -144,22 +144,22 @@ function RosterCards({ ctx, tabs, byPerson }) {
                   {ctx.can('roster') && !!twice.length && <div style={{ fontSize: 14, color: 'var(--danger-ink)', background: 'var(--danger-soft)', borderRadius: 8, padding: '8px 10px', marginBottom: 8 }}>{twice.join(', ')} {twice.length === 1 ? 'is' : 'are'} planned twice in this service.</div>}
                   <div className="row" style={{ justifyContent: 'space-between', marginBottom: 6 }}>
                     <a href={'#/sunday/' + s.id} className="btn ghost small">Go to song list »</a>
-                    {(ctx.can('roster') || ctx.can('parts')) && <button className={'btn small' + (isEditing ? ' primary' : '')} onClick={() => setEditing(isEditing ? null : s.id)}>{isEditing ? 'Done' : 'Edit'}</button>}
+                    {ctx.can('parts') && <button className={'btn small' + (isEditing ? ' primary' : '')} onClick={() => setEditing(isEditing ? null : s.id)}>{isEditing ? 'Done' : 'Add or remove parts'}</button>}
                   </div>
                   {isEditing ? (
                     <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
                       {allPartsOf(s.id).map((p, i) => (
-                        <label key={p.id} className="row" style={{ gap: 10, fontSize: 14, padding: '4px 6px', borderRadius: 8, background: i % 2 ? 'var(--zebra)' : 'var(--card)' }}>
+                        <div key={p.id} className="row" style={{ gap: 10, fontSize: 14, flexWrap: 'nowrap', padding: '4px 6px', borderRadius: 8, background: i % 2 ? 'var(--zebra)' : 'var(--card)' }}>
                           <span className="roster-part" style={{ width: 120, color: p.color, fontWeight: 600, display: 'flex', alignItems: 'center', gap: 8 }}><span className="dot" style={{ background: p.color }} />{short(p.name)}</span>
-                          {ctx.can('roster') ? <SingerInput part={p} members={ctx.members} list={!isSongPart(p) ? 'all-member-names' : 'member-names'} style={{ flex: 1, minHeight: 38, padding: '6px 10px', fontSize: 14 }} placeholder="Name" /> : <span style={{ flex: 1 }}>{p.singer}</span>}
+                          {ctx.can('roster') ? <span style={{ flex: 1, minWidth: 0 }}><NameBox part={p} service={s} dayParts={allPartsOf(s.id)} members={ctx.members} /></span> : <span style={{ flex: 1 }}>{p.singer}</span>}
                           {ctx.can('parts') && <button type="button" className="tiny" aria-label={'Remove ' + p.name + ' from this day'} title="Remove from this day" onClick={(e) => { e.preventDefault(); if (window.confirm(`Remove “${p.name}” from ${dayLabel(s.date)}? Its songs on this day are removed too.`)) remove('sunday_parts', p.id); }}><X width={16} /></button>}
-                        </label>
+                        </div>
                       ))}
                       {ctx.can('parts') && <AddDayPart sunday={s} parts={allPartsOf(s.id)} template={template || []} />}
                     </div>
                   ) : (
                     <>
-                      {filled.map((p, i) => {
+                      {(ctx.can('roster') ? ps : filled).map((p, i) => {
                         const mine = isMine(p.singer, ctx.me);
                         const pend = s.date >= today ? swaps.filter((w) => w.part_id === p.id) : []; // after the day, unanswered requests expire
                         const canCancel = pend.some((w) => (ctx.me && fold(w.from_name) === fold(ctx.me.name)) || ctx.can('roster'));
@@ -168,6 +168,16 @@ function RosterCards({ ctx, tabs, byPerson }) {
                         const pendTo = pend.map((w) => ctx.members.find((m) => m.id === w.to_member_id)?.name || '?');
                         return (
                           <div key={p.id} style={{ borderRadius: 8, background: i % 2 ? 'var(--zebra)' : 'var(--card)' }}>
+                            {ctx.can('roster') ? (
+                              <div className="name-line">
+                                <span className="roster-part" style={{ color: p.color }}><span className="dot" style={{ background: p.color }} />{short(p.name)}</span>
+                                <span className="name-line-box">
+                                  <NameBox part={p} service={s} dayParts={allPartsOf(s.id)} members={ctx.members} className={mine ? 'mine' : ''} />
+                                  {!!pend.length && <span style={{ color: 'var(--danger)', fontSize: 13, fontWeight: 600 }}>→ {pendTo.join(', ')} <span style={{ fontSize: 12, fontWeight: 500 }}>(pending)</span></span>}
+                                </span>
+                                {actionable && <button className="btn ghost small" aria-expanded={showing} onClick={() => setDetail(showing ? null : p.id)}>{pend.length ? 'See' : 'Swap'}{showing ? <Up width={14} /> : <Down width={14} />}</button>}
+                              </div>
+                            ) : (
                             <button onClick={() => actionable && setDetail(showing ? null : p.id)} aria-expanded={actionable ? showing : undefined}
                               style={{ width: '100%', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10, border: 0, background: 'transparent', padding: '8px 8px', fontSize: 15, textAlign: 'left', cursor: actionable ? 'pointer' : 'default' }}>
                               <span className="roster-part" style={{ display: 'flex', alignItems: 'center', gap: 8, color: p.color, fontWeight: 600 }}><span className="dot" style={{ background: p.color }} />{short(p.name)}</span>
@@ -179,6 +189,7 @@ function RosterCards({ ctx, tabs, byPerson }) {
                                 {actionable && (showing ? <Up width={14} /> : <Down width={14} />)}
                               </span>
                             </button>
+                            )}
                             {showing && (
                               <div style={{ padding: '0 8px 10px' }}>
                                 {pend.map((w, j) => (
@@ -200,8 +211,8 @@ function RosterCards({ ctx, tabs, byPerson }) {
                           </div>
                         );
                       })}
-                      {!filled.length && <div className="muted" style={{ fontSize: 14, padding: '4px 8px' }}>Nobody planned yet</div>}
-                      {!!open.length && !!filled.length && <div style={{ fontSize: 13, color: 'var(--faint)', padding: '8px 8px 0', borderTop: '1px solid var(--line2)', marginTop: 6 }}>Still open: {open.map((p) => short(p.name)).join(', ')}</div>}
+                      {!filled.length && !ctx.can('roster') && <div className="muted" style={{ fontSize: 14, padding: '4px 8px' }}>Nobody planned yet</div>}
+                      {!!open.length && !!filled.length && !ctx.can('roster') && <div style={{ fontSize: 13, color: 'var(--faint)', padding: '8px 8px 0', borderTop: '1px solid var(--line2)', marginTop: 6 }}>Still open: {open.map((p) => short(p.name)).join(', ')}</div>}
                     </>
                   )}
                   </div>
@@ -222,8 +233,6 @@ function RosterCards({ ctx, tabs, byPerson }) {
             <button className="btn primary small" onClick={async () => { if (sorted.some((s) => s.date === newDate)) return; await createService(newDate, newLabel); setNewLabel(''); setYear(Number(newDate.slice(0, 4))); setMonth(Number(newDate.slice(5, 7))); }}><Plus width={16} />Add</button>
           </div>
         )}
-        <datalist id="member-names">{singers(ctx.members).map((m) => <option key={m.id} value={m.name} />)}</datalist>
-        <datalist id="all-member-names">{activeMembers(ctx.members).map((m) => <option key={m.id} value={m.name} />)}</datalist>
       </div>
     </>
   );

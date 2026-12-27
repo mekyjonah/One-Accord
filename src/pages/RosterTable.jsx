@@ -1,9 +1,7 @@
-import { singers, activeMembers } from '../lib/alerts.js';
-import { isSongPart, rosterScope } from '../lib/sundays.js';
-import { SingerInput } from '../components/LiveInput.jsx';
+import { rosterScope } from '../lib/sundays.js';
+import { NameBox } from '../components/NamePicker.jsx';
 import { Fragment, useState } from 'react';
 import { useRows, useYear, useLocal } from '../lib/useData.js';
-import { update } from '../lib/db.js';
 import { dayLabel, todayISO, MONTH_COLORS } from '../lib/dates.js';
 import { createService } from '../lib/sundays.js';
 import { Plus } from '../components/Icons.jsx';
@@ -34,6 +32,7 @@ export default function RosterTable({ ctx, tabs }) {
   const hasMonth = (m) => sorted.some((s) => s.date.startsWith(`${year}-${String(m).padStart(2, '0')}`));
   const names = [...new Set(parts.slice().sort((a, b) => a.position - b.position).map((p) => p.name))];
   const cell = (sid, name) => parts.find((p) => p.sunday_id === sid && p.name === name);
+  const dayParts = (sid) => allParts.filter((p) => p.sunday_id === sid);
   const myTurns = nextOnes.flatMap((s) => parts.filter((p) => p.sunday_id === s.id && isMine(p.singer, ctx.me)).map((p) => ({ s, p }))).slice(0, 1);
 
   return (
@@ -102,12 +101,20 @@ export default function RosterTable({ ctx, tabs }) {
                     <td style={{ padding: '10px 16px', borderBottom: '1px solid var(--line2)', whiteSpace: 'nowrap', position: 'sticky', left: 0, zIndex: 1, background: 'var(--card)' }}><a href={'#/sunday/' + s.id} style={{ fontWeight: 600, textDecoration: 'none' }}>{dayLabel(s.date)}</a>{s.subtitle && <div className="sub">{s.subtitle}</div>}</td>
                     {names.map((n) => {
                       const p = cell(s.id, n);
-                      if (!p) return <td key={n} style={{ borderBottom: '1px solid var(--line2)' }} />;
+                      // Not on this day yet (e.g. Thanksgiving on a second Sunday): whoever may change the parts can still add a name.
+                      if (!p) {
+                        const like = parts.find((x) => x.name === n);
+                        return (
+                          <td key={n} style={{ padding: '6px 8px', borderBottom: '1px solid var(--line2)' }}>
+                            {ctx.can('roster') && ctx.can('parts') && <NameBox part={{ name: n, color: like.color, position: like.position, kind: like.kind, singer: '' }} service={s} dayParts={dayParts(s.id)} members={ctx.members} />}
+                          </td>
+                        );
+                      }
                       const mine = isMine(p.singer, ctx.me);
                       return (
                         <td key={n} style={{ padding: '6px 8px', borderBottom: '1px solid var(--line2)', minWidth: 130, background: mine ? 'var(--accent-soft)' : undefined }}>
                           {ctx.can('roster')
-                            ? <SingerInput part={p} members={ctx.members} list={!isSongPart(p) ? 'all-member-names' : 'member-names'} style={{ minHeight: 36, padding: '4px 8px', fontSize: 14 }} aria-label={`${dayLabel(s.date)} ${n} singer`} />
+                            ? <NameBox part={p} service={s} dayParts={dayParts(s.id)} members={ctx.members} />
                             : <span style={{ fontWeight: mine ? 700 : 400, color: p.singer ? 'var(--ink)' : 'var(--faint)' }}>{p.singer || '—'}</span>}
                         </td>
                       );
@@ -128,9 +135,7 @@ export default function RosterTable({ ctx, tabs }) {
             <span className="muted" style={{ fontSize: 13 }}>Any day of the week. It also gets its own song list page.</span>
           </div>
         )}
-        <datalist id="member-names">{singers(ctx.members).map((m) => <option key={m.id} value={m.name} />)}</datalist>
-        <datalist id="all-member-names">{activeMembers(ctx.members).map((m) => <option key={m.id} value={m.name} />)}</datalist>
-        {ctx.can('roster') && <div className="muted no-print" style={{ fontSize: 13 }}>Type a name or pick one from the member list. Two singers: “Sandra & Violet”.</div>}
+        {ctx.can('roster') && <div className="muted no-print" style={{ fontSize: 13 }}>Tap a name to change it, or “Add name” where nobody is planned.</div>}
       </div>
     </>
   );
