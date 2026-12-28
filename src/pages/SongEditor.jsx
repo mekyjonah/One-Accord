@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { update, insert, remove, select } from '../lib/db.js';
 import { useRows } from '../lib/useData.js';
 import SongSheet from '../components/SongSheet.jsx';
+import { t } from '../lib/i18n.js';
 import { firstLyric } from '../lib/sheet.js';
 
 const LANGS = ['English', 'German', 'French', 'Igbo', 'Yoruba', 'Twi', 'Lingala', 'Swahili', 'Other'];
@@ -12,20 +13,25 @@ export const SHEET_HELP = 'Numbers or chords on the line above the words. Bracke
 export default function SongEditor({ ctx, song, onDone }) {
   const [f, setF] = useState(song || { title: '', version_label: '', language: 'English', default_key: '', sheet: '', notes: '' });
   const [err, setErr] = useState('');
+  const [busy, setBusy] = useState(false);
   const [preview, setPreview] = useState('choir');
   const [mergeInto, setMergeInto] = useState('');
   const { rows: songs } = useRows('songs');
   const set = (k) => (e) => setF({ ...f, [k]: e.target.value });
 
+  const start = song || { title: '', version_label: '', language: 'English', default_key: '', sheet: '', notes: '' };
+  const changed = ['title', 'version_label', 'language', 'default_key', 'sheet', 'notes'].some((k) => (f[k] || '') !== (start[k] || ''));
+  const cancel = () => { if (!changed || window.confirm(t('Leave without saving? Your changes to this song will be lost.'))) onDone(); };
   const save = async (approve) => {
-    setErr('');
+    if (busy) return; // a double tap must not add the song twice
+    setErr(''); setBusy(true);
     const data = { title: f.title.trim() || firstLyric(f.sheet) || 'Untitled song', version_label: f.version_label, language: f.language, default_key: f.default_key, sheet: f.sheet, notes: f.notes || '' };
     if (ctx.can('songs') && approve) data.status = 'ready';
     try {
       if (song) await update('songs', song.id, data);
       else await insert('songs', { ...data, status: ctx.can('songs') ? 'ready' : 'pending' });
       onDone();
-    } catch (e) { setErr(e.message || String(e)); }
+    } catch (e) { setErr(e.message || String(e)); setBusy(false); }
   };
   const del = async () => {
     const uses = await select('sunday_songs', { song_id: song.id });
@@ -49,7 +55,7 @@ export default function SongEditor({ ctx, song, onDone }) {
       <div className="row" style={{ justifyContent: 'space-between', marginBottom: 18 }}>
         <h1 style={{ margin: 0, fontSize: 24 }}>{song ? 'Edit song' : 'Add a song'}</h1>
         <div className="row">
-          <button className="btn" onClick={() => onDone()}>Cancel</button>
+          <button className="btn" onClick={cancel}>Cancel</button>
           {ctx.can('songs') && song?.status === 'pending' && <button className="btn" onClick={() => save(true)}>Save and approve</button>}
           <button className="btn primary" onClick={() => save(false)}>Save</button>
         </div>

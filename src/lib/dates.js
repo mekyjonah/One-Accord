@@ -6,6 +6,7 @@ export const monthName = (key) => parseDate(key + '-01').toLocaleDateString(getL
 export const dayLabel = (d) => parseDate(d).toLocaleDateString(getLocale(), { weekday: 'short', day: 'numeric', month: 'long' }).replace(',', '');
 export const longLabel = (d) => parseDate(d).toLocaleDateString(getLocale(), { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
 export const todayISO = () => { const t = new Date(); t.setMinutes(t.getMinutes() - t.getTimezoneOffset()); return t.toISOString().slice(0, 10); };
+export const serviceName = (d) => (parseDate(d).getDay() === 0 ? 'Sunday service' : 'Service');
 export function nextSundayISO(from = todayISO()) {
   const d = parseDate(from); d.setDate(d.getDate() + ((7 - d.getDay()) % 7));
   return d.toISOString().slice(0, 10);

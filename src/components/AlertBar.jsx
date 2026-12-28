@@ -32,7 +32,7 @@ export default function AlertBar({ ctx }) {
     <div key={'swap-' + x.swap.id} style={box('var(--info-soft)', 'var(--info-ink)')} role="alert">
       <span><b>{x.swap.from_name} asks you to take over {x.part.name}</b> on {dayLabel(x.service.date)}.</span>
       <span className="row" style={{ gap: 6, flexWrap: 'nowrap' }}>
-        <button className="btn small primary" onClick={() => rpc('accept_swap', { p_id: x.swap.id }).catch(() => {})}>Accept</button>
+        <button className="btn small primary" onClick={() => rpc('accept_swap', { p_id: x.swap.id })}>Accept</button>
         <button className="btn small" onClick={() => update('swap_requests', x.swap.id, { status: 'declined' })}>Decline</button>
       </span>
     </div>));

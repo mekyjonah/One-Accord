@@ -21,13 +21,14 @@ export default function HomeHero({ next, parts, myNext, isSunday }) {
   const m = Math.floor(left / 6e4); left -= m * 6e4;
   const sec = Math.floor(left / 1000);
   const started = start.getTime() <= now;
+  const over = now - start.getTime() > 4 * 36e5; // nobody writes down when a service ends
   const people = [...new Set((parts || []).filter((p) => p.singer).flatMap((p) => p.singer.split(/,|&|\/| and /i).map((x) => x.trim()).filter(Boolean)))];
   const mine = myNext && myNext.s.id === next.id ? myNext : null;
   return (
     <a className="hero-card" href={'#/sunday/' + next.id}>
       <span className="hero-glow g1" /><span className="hero-glow g2" /><span className="hero-glow g3" />
       <div className="hero-in">
-        <div className="hero-eyebrow">{started ? <><span className="pulse">●</span> SERVICE IS ON</> : isSunday ? 'TODAY' : next.kind === 'event' ? 'NEXT EVENT' : 'NEXT SERVICE'}</div>
+        <div className="hero-eyebrow">{started && !over ? <><span className="pulse">●</span> SERVICE IS ON</> : isSunday ? 'TODAY' : next.kind === 'event' ? 'NEXT EVENT' : 'NEXT SERVICE'}</div>
         <div className="hero-title">{next.kind === 'event' && next.title ? next.title : longLabel(next.date)}</div>
         {next.kind === 'event' && next.title && <div className="hero-sub">{longLabel(next.date)}</div>}
         {!started && (
