@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { useRows } from '../lib/useData.js';
 import { useProgramme, useTemplate, plannedTimes, hhmm } from '../lib/programme.js';
 import { useBibleIndex, formatRef, usePassage } from '../lib/bible.js';
-import { dayLabel, todayISO } from '../lib/dates.js';
+import { dayLabel, todayISO, serviceName } from '../lib/dates.js';
 import SongSheet from '../components/SongSheet.jsx';
 import { Screen } from '../components/Icons.jsx';
 
@@ -100,7 +100,7 @@ export default function MediaView({ sunday, parts, byPart, songById }) {
           {upcoming.map((s) => (
             <a key={s.id} href={'#/sunday/' + s.id} className="pl-up">
               <span className="pl-up-date">{dayLabel(s.date)}</span>
-              <span>{s.kind === 'event' ? '★ ' + (s.title || 'Event') : 'Sunday service'}{s.time ? ' · ' + s.time : ''}{s.place ? ' · ' + s.place : ''}</span>
+              <span>{s.kind === 'event' ? '★ ' + (s.title || 'Event') : serviceName(s.date)}{s.time ? ' · ' + s.time : ''}{s.place ? ' · ' + s.place : ''}</span>
             </a>
           ))}
         </section>

@@ -73,7 +73,7 @@ export default function Home({ ctx }) {
               <div key={t.key} className={'todo-item' + (isDone ? ' done' : '')}>
                 {t.auto ? <span className="todo-check must" title="Goes away by itself once it is done" style={{ borderColor: t.color, background: t.color }}>!</span>
                   : <button className="todo-check" aria-pressed={isDone} aria-label={isDone ? 'Mark as not done' : 'Mark as done'} onClick={() => setDone({ ...done, [t.key]: !isDone })} style={{ borderColor: t.color }}>{isDone ? '✓' : ''}</button>}
-                <a href={t.href}><span>{t.text}</span><b>›</b></a>
+                <a href={t.href} onClick={t.href === '#/' ? (e) => { e.preventDefault(); document.querySelector('.sow')?.scrollIntoView({ behavior: 'smooth', block: 'center' }); } : undefined}><span>{t.text}</span><b>›</b></a>
               </div>
             ); })}
           </section>

@@ -8,7 +8,8 @@ import { longLabel, nextSundayISO, addDays, todayISO } from '../lib/dates.js';
 import { splitImport, fold, firstTwoLines } from '../lib/sheet.js';
 import { Plus, Up, Down } from '../components/Icons.jsx';
 import { useTimersOn, setTimersOn } from '../lib/programme.js';
-import { useAlerts } from '../lib/alerts.js';
+import { t } from '../lib/i18n.js';
+import { useAlerts, isMine } from '../lib/alerts.js';
 import { dayLabel } from '../lib/dates.js';
 import Report from './Report.jsx';
 import AdminNotify from './AdminNotify.jsx';
@@ -55,11 +56,11 @@ function Sundays() {
   const [showYear, setShowYear] = useYear();
   if (!sundays || !template) return <p className="muted">Loading…</p>;
   const have = new Set(sundays.map((s) => s.date));
-  const add = async (d) => { if (have.has(d)) { setMsg('That Sunday already exists.'); return; } await createService(d, label); setLabel(''); setMsg('Added ' + longLabel(d) + '.'); };
+  const add = async (d) => { if (have.has(d)) { setMsg('There is already a service or event on this day.'); return; } await createService(d, label); setLabel(''); setMsg('Added ' + longLabel(d) + '.'); };
   const addFour = async () => {
-    const last = [...sundays].sort((a, b) => b.date.localeCompare(a.date))[0];
-    let d = last ? addDays(last.date, 7) : nextSundayISO();
-    for (let i = 0; i < 4; i++) { if (!have.has(d)) await createService(d); d = addDays(d, 7); }
+    // The next 4 Sundays from today that have no service yet (an event on a weekday must not shift them)
+    let d = nextSundayISO(); let n = 0;
+    while (n < 4) { if (!have.has(d)) { await createService(d); n += 1; } d = addDays(d, 7); }
     setMsg('Added the next 4 Sundays.');
   };
   const addYear = async () => {
@@ -181,19 +182,26 @@ function Alerts({ ctx }) {
   );
 }
 
+const SAME_NAME = 'Someone with this name is already a member. Please add a second name or letter, so the app can tell them apart.';
 const SECTIONS = ['Soprano', 'Alto', 'Tenor', 'Bass', 'Band', 'Media', 'Not singing', ''];
-// Renaming someone also renames them in the coming services, so their reminders keep working.
+// Renaming someone also renames them in the roster (old services too, the faithfulness report reads those), so nothing gets lost.
 async function renameMember(m, newName, canRoster) {
   await update('members', m.id, { name: newName });
   if (!canRoster) return;
-  const today = todayISO();
-  const future = new Set((await select('sundays')).filter((s) => s.date >= today).map((s) => s.id));
   const esc = m.name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
   for (const p of await select('sunday_parts')) {
-    if (!future.has(p.sunday_id) || !p.singer) continue;
+    if (!p.singer) continue;
     const next = p.singer.replace(new RegExp('(^|[,&/]\\s*|\\band\\s+)' + esc + '(?=\\s*([,&/]|\\band\\b|$))', 'gi'), (all, pre) => pre + newName);
     if (next !== p.singer) await update('sunday_parts', p.id, { singer: next });
   }
+  for (const w of await select('swap_requests', { status: 'pending' })) if (fold(w.from_name) === fold(m.name)) await update('swap_requests', w.id, { from_name: newName });
+}
+
+// How often someone is still planned from today on. Taking them out of the list doesn't take them out of the roster.
+async function comingTurns(m) {
+  const today = todayISO();
+  const coming = new Set((await select('sundays')).filter((s) => s.date >= today).map((s) => s.id));
+  return (await select('sunday_parts')).filter((p) => coming.has(p.sunday_id) && isMine(p.singer, m)).length;
 }
 
 function Members({ ctx }) {
@@ -210,7 +218,18 @@ function Members({ ctx }) {
   const [openId, setOpenId] = useState(null);
   if (!rows) return <p className="muted">Loading…</p>;
   const list = [...rows].sort((a, b) => (a.section || 'z').localeCompare(b.section || 'z') || a.name.localeCompare(b.name));
-  const add = async (e) => { e.preventDefault(); if (!name.trim()) return; await insert('members', { name: name.trim(), section, active: true }); setName(''); };
+  const taken = (n, but) => rows.some((m) => m.id !== but && fold(m.name) === fold(n));
+  const rename = (m, el) => {
+    const n = el.value.trim();
+    if (!n || n === m.name) return;
+    if (taken(n, m.id)) { window.alert(t(SAME_NAME)); el.value = m.name; return; }
+    renameMember(m, n, ctx.can('roster'));
+  };
+  const leave = async (m, question) => {
+    const n = await comingTurns(m);
+    return window.confirm(t(question) + (n ? '\n\n' + t('Still planned in the roster on coming days, please replace them there:') + ' ' + n : ''));
+  };
+  const add = async (e) => { e.preventDefault(); if (!name.trim()) return; if (taken(name)) { window.alert(t(SAME_NAME)); return; } await insert('members', { name: name.trim(), section, active: true }); setName(''); };
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 18, maxWidth: 720 }}>
       <form className="card row" onSubmit={add}>
@@ -239,7 +258,7 @@ function Members({ ctx }) {
             {isOpen && (
               <div className="member-body">
                 <label className="field"><span>Name</span>
-                  <input className="input" defaultValue={m.name} key={m.name} aria-label="Name" onBlur={(e) => e.target.value.trim() && e.target.value.trim() !== m.name && renameMember(m, e.target.value.trim(), ctx.can('roster'))} />
+                  <input className="input" defaultValue={m.name} key={m.name} aria-label="Name" onBlur={(e) => rename(m, e.target)} />
                 </label>
                 <label className="field"><span>Section</span>
                   <select className="input" value={m.section} onChange={(e) => update('members', m.id, { section: e.target.value })} aria-label="Section">{SECTIONS.map((x) => <option key={x} value={x}>{x || 'No section'}</option>)}</select>
@@ -259,8 +278,8 @@ function Members({ ctx }) {
                     ? <span style={{ fontSize: 13, background: 'var(--accent-soft)', color: 'var(--accent)', borderRadius: 8, padding: '6px 10px' }}>Code for {m.name}: <b style={{ fontSize: 16, letterSpacing: '0.15em' }}>{codes[m.id]}</b></span>
                     : <button className="btn small" onClick={() => makeCode(m)}>New sign-in code</button>}
                   {out[m.id] ? <span className="muted" style={{ fontSize: 13 }}>{out[m.id]}</span> : <button className="btn small" title="Lost phone? Sign this person out everywhere" onClick={() => signOutPhones(m)}>Sign out phones</button>}
-                  <button className="btn small" onClick={() => update('members', m.id, { active: m.active === false })}>{m.active === false ? 'Back in choir' : 'Not active'}</button>
-                  <button className="btn small danger" onClick={() => window.confirm(`Remove ${m.name} and their attendance answers?`) && remove('members', m.id)}>Remove</button>
+                  <button className="btn small" onClick={async () => { if (m.active === false || await leave(m, 'Set this person to “Not active”? They can no longer open the app.')) update('members', m.id, { active: m.active === false }); }}>{m.active === false ? 'Back in choir' : 'Not active'}</button>
+                  <button className="btn small danger" onClick={async () => { if (await leave(m, 'Remove this person and their attendance answers?')) remove('members', m.id); }}>Remove</button>
                 </div>
               </div>
             )}
@@ -279,7 +298,7 @@ function Template() {
   return (
     <div className="card" style={{ maxWidth: 720, display: 'flex', flexDirection: 'column', gap: 10 }}>
       <b>Service parts for new Sundays</b>
-      <div className="muted" style={{ fontSize: 14 }}>Changes here are used for Sundays you add from now on. To change one existing Sunday, open it and use “Admin: change the service parts” at the bottom.</div>
+      <div className="muted" style={{ fontSize: 14 }}>Changes here are used for Sundays you add from now on. To change one existing Sunday, open it and use “Change the parts (boxes) of this day” at the bottom.</div>
       {parts.map((p, i) => (
         <div key={p.id} className="row">
           <input type="color" aria-label="Colour" value={p.color} onChange={(e) => update('template_parts', p.id, { color: e.target.value })} style={{ width: 44, height: 44, border: 0, background: 'none' }} />

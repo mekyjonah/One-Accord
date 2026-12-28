@@ -47,6 +47,40 @@ if (supa) {
   });
 }
 
+// ---------- When something goes wrong ----------
+// Every failed save gets a sentence people understand. "notSaved" lets the app show it by itself (see Notices.jsx)
+// on pages that don't show the error next to the button.
+const OFFLINE = /failed to fetch|load failed|networkerror|network request failed|fetch failed|^No internet/i;
+export const isOffline = (e) => navigator.onLine === false || e?.name === 'AuthRetryableFetchError' || OFFLINE.test(e?.message || String(e || ''));
+const NO_RIGHT = 'You don’t have the right to change this, so it was not saved. Ask the admin.';
+const DAY_TAKEN = 'There is already a service or event on this day. Choose another day, or put it in the Church calendar.';
+function notSaved(error) {
+  let msg = error?.message || String(error);
+  if (isOffline(error)) msg = 'No internet, so this was not saved. Please try again when you are online.';
+  else if (error?.code === '23505' && /sundays_church_date_key/.test(msg)) msg = DAY_TAKEN;
+  else if (error?.code === '42501' || /row-level security/i.test(msg)) msg = NO_RIGHT;
+  return Object.assign(new Error(msg), { notSaved: true, code: error?.code });
+}
+// The database answers "fine, 0 rows changed" when a rule refuses a change or the row is gone. Say so instead of nothing.
+async function checkChanged(table, id, data, gone) {
+  if (data?.length) return;
+  const { data: still, error } = await supa.from(table).select('id').eq('id', id);
+  if (error) throw notSaved(error);
+  if (still.length) throw notSaved({ message: NO_RIGHT });
+  if (gone) throw notSaved({ message: 'Someone else has deleted this in the meantime, so your change was not saved.' });
+}
+// Phones miss live changes while they sleep or have no internet: read everything again when they are back.
+if (supa) {
+  let hiddenAt = 0;
+  const reloadAll = () => TABLES.forEach(emit);
+  window.addEventListener('online', reloadAll);
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) hiddenAt = Date.now();
+    else if (hiddenAt && Date.now() - hiddenAt > 15000) reloadAll();
+  });
+}
+export const reloadEverything = () => TABLES.forEach(emit);
+
 // ---------- Local demo backend ----------
 // Same empty values the real database fills in, so the demo behaves the same.
 const DEFAULTS = {
@@ -119,10 +153,11 @@ async function rawInsert(table, rows) {
   const arr = Array.isArray(rows) ? rows : [rows];
   if (supa) {
     const { data, error } = await supa.from(table).insert(arr).select();
-    if (error) throw error;
+    if (error) throw notSaved(error);
     emit(table);
     return data;
   }
+  if (table === 'sundays' && arr.some((r) => local.sundays.some((x) => x.date === r.date))) throw notSaved({ message: DAY_TAKEN });
   const now = new Date().toISOString();
   const made = arr.map((r) => ({ id: uid(), created_at: now, ...(DEFAULTS[table] || {}), ...r }));
   local[table] = [...(local[table] || []), ...made];
@@ -134,11 +169,13 @@ async function rawInsert(table, rows) {
 
 async function rawUpdate(table, id, patch) {
   if (supa) {
-    const { error } = await supa.from(table).update(patch).eq('id', id);
-    if (error) throw error;
+    const { data, error } = await supa.from(table).update(patch).eq('id', id).select('id');
+    if (error) throw notSaved(error);
+    await checkChanged(table, id, data, true);
     emit(table);
     return;
   }
+  if (table === 'sundays' && patch.date && local.sundays.some((x) => x.id !== id && x.date === patch.date)) throw notSaved({ message: DAY_TAKEN });
   local[table] = (local[table] || []).map((r) => (r.id === id ? { ...r, ...patch } : r));
   saveLocal(); emit(table);
 }
@@ -146,7 +183,7 @@ async function rawUpdate(table, id, patch) {
 async function rawUpsertAttendance(row) {
   if (supa) {
     const { error } = await supa.from('attendance').upsert({ ...row, updated_at: new Date().toISOString() }, { onConflict: 'member_id,event_id' });
-    if (error) throw error;
+    if (error) throw notSaved(error);
     emit('attendance');
     return;
   }
@@ -158,8 +195,9 @@ async function rawUpsertAttendance(row) {
 
 async function rawRemove(table, id) {
   if (supa) {
-    const { error } = await supa.from(table).delete().eq('id', id);
-    if (error) throw error;
+    const { data, error } = await supa.from(table).delete().eq('id', id).select('id');
+    if (error) throw notSaved(error);
+    await checkChanged(table, id, data, false);
     TABLES.forEach(emit);
     return;
   }
@@ -254,7 +292,7 @@ export async function upsertAttendance(row) {
 export async function saveRollCall(rows) {
   if (supa) {
     const { error } = await supa.from('roll_call').upsert(rows.map((r) => ({ ...r, marked_at: new Date().toISOString() })), { onConflict: 'member_id,event_id' });
-    if (error) throw error;
+    if (error) throw notSaved(error);
   } else {
     const same = (a, b) => a.member_id === b.member_id && a.event_id === b.event_id;
     local.roll_call = [...(local.roll_call || []).filter((x) => !rows.some((r) => same(r, x))), ...rows.map((r) => ({ id: uid(), ...r }))];
@@ -292,7 +330,7 @@ export async function remove(table, id) {
 export async function rpc(fn, args) {
   if (supa) {
     const { data, error } = await supa.rpc(fn, args);
-    if (error) throw new Error(error.message);
+    if (error) throw notSaved(error);
     if (fn !== 'my_member') TABLES.forEach(emit);
     return data;
   }
@@ -350,6 +388,7 @@ export async function signIn(isAdmin, password, code = '') {
   code = (code || 'newlife').trim().toLowerCase();
   if (supa) {
     const { error } = await supa.auth.signInWithPassword({ email: loginEmail(code, isAdmin), password });
+    if (error && isOffline(error)) throw new Error('No internet. Please check your connection and try again.');
     if (error) throw new Error('That church code or password is not right.');
     store.set('oa-church', code); myChurchId = null;
     return;
@@ -373,7 +412,8 @@ export async function registerChurch({ name, code, email, adminPassword, members
 
 export async function currentSession() {
   if (supa) {
-    const { data } = await supa.auth.getSession();
+    const { data, error } = await supa.auth.getSession();
+    if (error && isOffline(error)) throw error; // still signed in, only no internet
     const email = data.session?.user?.email;
     if (!email) return null;
     if (email === ADMIN_EMAIL) return { admin: true };
@@ -386,7 +426,9 @@ export async function currentSession() {
 
 export async function signOut() {
   myChurchId = null;
-  if (supa) await supa.auth.signOut();
+  // "local" = only this phone. Without it, one person signing out would sign out everybody,
+  // because all members of a church share one sign-in.
+  if (supa) await supa.auth.signOut({ scope: 'local' });
   store.del('choir-demo-session');
 }
 
@@ -408,7 +450,8 @@ export function seedDemo(seed) {
 // Save one box, but first check that nobody else changed it while you were typing.
 const plain = (v) => String(v || '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
 export async function saveField(table, id, field, orig, value) {
-  const [row] = await select(table, { id });
+  if (navigator.onLine === false) throw notSaved(new Error('No internet'));
+  const [row] = await select(table, { id }).catch((e) => { throw notSaved(e); });
   const cur = row ? row[field] ?? '' : '';
   if ((cur || '') !== (orig || '') && (cur || '') !== (value || '')) {
     const keepMine = window.confirm(`Someone else changed this box while you were typing.\n\nTheir version: “${plain(cur) || '(empty)'}”\nYour version: “${plain(value) || '(empty)'}”\n\nOK = keep yours · Cancel = keep theirs`);

@@ -20,6 +20,7 @@ export default function Vocal({ ctx, lesson: running }) {
   const suggested = lessonOfWeek(wk.week);
   const [voice, setVoice] = useLocal('choir-voice', voiceOfSection(ctx.me?.section));
   const [tempo, setTempo] = useLocal('choir-vocal-tempo', 'slow');
+  const [asking, setAsking] = useState(null); // lesson that waits for a voice
   const openRow = (id) => wk.mine.filter((r) => r.lesson === id && !r.done_at).sort((a, b) => b.seconds - a.seconds)[0];
 
   // A lesson is a page of its own (#/vocal/five), so Back leads here again.
@@ -38,7 +39,7 @@ export default function Vocal({ ctx, lesson: running }) {
         <p>{l.why}</p>
         {open?.seconds > 0 && <div className="vt-bar" role="img" aria-label={`${Math.floor(open.seconds / 60)} of 20 minutes done`}><span style={{ width: Math.min(100, (open.seconds / LESSON_SECONDS) * 100) + '%' }} /></div>}
         <div className="row" style={{ gap: 10, alignItems: 'center' }}>
-          <button className={'btn' + (main ? ' primary' : ' small')} disabled={!voice} onClick={() => go('vocal/' + l.id)}>{open?.seconds > 0 ? 'Go on' : done ? 'Do it again' : 'Start'}</button>
+          <button className={'btn' + (main ? ' primary' : ' small')} onClick={() => (voice ? go('vocal/' + l.id) : setAsking(l.id))}>{open?.seconds > 0 ? 'Go on' : done ? 'Do it again' : 'Start'}</button>
           {open?.seconds > 0 ? <span className="muted">{mmss(open.seconds)} / 20:00</span> : done && <span className="vt-ok">✓ Done this week</span>}
         </div>
       </div>
@@ -56,10 +57,11 @@ export default function Vocal({ ctx, lesson: running }) {
 
       <section>
         <h2 className="home-h">Your voice</h2>
+        {!voice && <p className="vt-status" style={{ margin: '0 0 12px' }}>Choose your voice first. The training can’t start without it.</p>}
         <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
           {VOICES.map((v) => <button key={v.id} className={'chip' + (voice === v.id ? ' on' : '')} aria-pressed={voice === v.id} onClick={() => setVoice(v.id)}>{v.name}</button>)}
         </div>
-        <p className="muted small">{voice ? 'The keys stay in the range of this voice.' : 'Pick your voice first, so the keys fit you.'}</p>
+        {voice && <p className="muted small">The keys stay in the range of this voice.</p>}
       </section>
 
       <section>
@@ -79,6 +81,18 @@ export default function Vocal({ ctx, lesson: running }) {
       </section>
       <p className="muted small">Your phone checks your voice while you sing. Nothing is recorded. The admin sees whether you finished and how many notes were right.</p>
       {(ctx.admin || ctx.can('report')) && wk.ready && <WeekList ctx={ctx} rows={wk.rows} />}
+      {asking && (
+        <div role="dialog" aria-modal="true" aria-labelledby="vt-ask" className="overlay" onClick={(e) => e.target === e.currentTarget && setAsking(null)}>
+          <div className="login cal-dialog">
+            <h2 id="vt-ask" style={{ margin: 0 }}>Which voice do you sing?</h2>
+            <p className="muted" style={{ margin: 0 }}>The training starts as soon as you choose. You can change it later.</p>
+            <div className="row" style={{ gap: 8 }}>
+              {VOICES.map((v) => <button key={v.id} className="btn" onClick={() => { setVoice(v.id); setAsking(null); go('vocal/' + asking); }}>{v.name}</button>)}
+            </div>
+            <button className="btn ghost" onClick={() => setAsking(null)}>Cancel</button>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

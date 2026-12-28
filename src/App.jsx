@@ -28,6 +28,7 @@ import Teleprompter from './pages/Teleprompter.jsx';
 import { usePrefs } from './lib/prefs.js';
 import { clearHistory } from './lib/db.js';
 import Splash from './components/Splash.jsx';
+import Notices, { NoConnection } from './components/Notices.jsx';
 
 seedDemo(demoSeed);
 // Look of the top bar: 'crest' (centred logo on ivory), 'ivory' (logo left on ivory) or 'night' (dark jewel band)
@@ -44,18 +45,21 @@ try {
 // Re-draw everything when the language changes (dates and day names follow the language).
 export default function App() {
   const { lang } = usePrefs();
-  return <><Splash /><AppInner key={lang} /></>;
+  return <><Splash /><AppInner key={lang} /><Notices /></>;
 }
 
 function AppInner() {
   const [session, setSession] = useState(undefined);
+  const [stuck, setStuck] = useState(false); // no internet while looking up who is signed in
   const [fs, setFs] = useLocal('choir-font-size', 16);
   const route = useHashRoute();
   const [me, setMe] = useLocal('choir-me', null);
-  const { rows: members, reload: reloadMembers } = useRows('members');
+  const { rows: members, error: membersError, reload: reloadMembers } = useRows('members');
   const { rows: settingsRows } = useRows('settings');
 
-  useEffect(() => { currentSession().then(setSession); }, []);
+  const findSession = () => currentSession().then((s) => { setSession(s); setStuck(false); }).catch(() => setStuck(true));
+  useEffect(() => { findSession(); }, []); // eslint-disable-line
+  useEffect(() => { if (!stuck) return undefined; window.addEventListener('online', findSession); return () => window.removeEventListener('online', findSession); }, [stuck]); // eslint-disable-line
   useEffect(() => { if (session) reloadMembers(); }, [session]); // eslint-disable-line
   // Check with the server that this phone still belongs to that person (signed out by the admin, or "Not active").
   useEffect(() => {
@@ -65,11 +69,11 @@ function AppInner() {
   useEffect(() => { document.documentElement.style.setProperty('--fs', fs + 'px'); }, [fs]);
   useEffect(() => { if (session && (session.admin || me)) refreshPushOwner(); }, [session, me]);
 
-  if (session === undefined) return null;
+  if (session === undefined) return stuck ? <NoConnection onRetry={findSession} /> : null;
   if (!session) return <Login onDone={() => currentSession().then(setSession)} />;
   if (route[0] === 'stage') return <Stage sundayId={route[1]} />;
   const logout = async () => { clearHistory(); await signOut(); setMe(null); setSession(null); go(''); };
-  if (!session.admin && !members) return null;
+  if (!session.admin && !members) return membersError ? <NoConnection onRetry={reloadMembers} /> : null;
   const meMember = members?.find((m) => m.id === me) || null;
   if (!session.admin && !meMember) {
     return <MemberLogin members={members} onDone={(m) => { setMe(m); go(''); }} onCancel={logout} />;

@@ -64,13 +64,16 @@ function Compose({ ctx, onDone }) {
   const [date, setDate] = useState(nextMonday('07:00'));
   const [time, setTime] = useState('07:00');
   const [msg, setMsg] = useState('');
+  const [busy, setBusy] = useState(false);
   const send = async () => {
+    if (busy) return; // a double tap must not send it twice
+    setBusy(true);
     const at = later ? new Date(`${date}T${time}:00`) : new Date();
     try {
       await insert('inbox_messages', { kind, title: title.trim(), body: body.trim(), roles, send_at: at.toISOString(), author_name: ctx.myName });
       setMsg(later ? `Planned for ${when(at.toISOString())}.` : 'Sent.'); setTitle(''); setBody('');
       setTimeout(onDone, 1200);
-    } catch (e) { setMsg(e.message); }
+    } catch (e) { setMsg(e.message); setBusy(false); }
   };
   return (
     <section className="card inbox-compose">
@@ -92,7 +95,7 @@ function Compose({ ctx, onDone }) {
       </div>
       <small className="muted">People get it as a phone notification, as a pop-up when they open the app, and it stays in their Inbox. You can plan several Mondays ahead.</small>
       <div className="row" style={{ gap: 8 }}>
-        <button className="btn primary" disabled={!body.trim()} onClick={send}>{later ? 'Plan it' : 'Send'}</button>
+        <button className="btn primary" disabled={busy || !body.trim()} onClick={send}>{later ? 'Plan it' : 'Send'}</button>
         <button className="btn ghost" onClick={onDone}>Cancel</button>
         {msg && <span role="status">{msg}</span>}
       </div>

@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { signIn, rpc, DEMO, churchCode, registerChurch } from '../lib/db.js';
+import { signIn, rpc, DEMO, isOffline, churchCode, registerChurch } from '../lib/db.js';
 import { useChoirName } from '../lib/useData.js';
 
 export default function Login({ onDone }) {
@@ -92,7 +92,7 @@ export function MemberLogin({ members, onDone, onCancel }) {
   const submit = async (e) => {
     e.preventDefault(); setErr(''); setBusy(true);
     try { const ok = await rpc('redeem_member_code', { p_member: sel, p_code: code.trim() }); if (ok === false) throw new Error('Wrong or expired code'); onDone(sel); }
-    catch { setErr('That code doesn’t match your name, or it was already used. Ask the admin for a new code.'); }
+    catch (x) { setErr(isOffline(x) ? 'No internet. Please check your connection and try again.' : 'That code doesn’t match your name, or it was already used. Ask the admin for a new code.'); }
     finally { setBusy(false); }
   };
   return (

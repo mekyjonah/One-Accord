@@ -230,7 +230,7 @@ function RosterCards({ ctx, tabs, byPerson }) {
             <b style={{ fontSize: 14 }}>Add a service day</b>
             <input type="date" className="input" style={{ width: 180 }} value={newDate} onChange={(e) => setNewDate(e.target.value)} aria-label="Date" />
             <input className="input" style={{ width: 220 }} placeholder="Name, e.g. Good Friday" value={newLabel} onChange={(e) => setNewLabel(e.target.value)} aria-label="Name of the service" />
-            <button className="btn primary small" onClick={async () => { if (sorted.some((s) => s.date === newDate)) return; await createService(newDate, newLabel); setNewLabel(''); setYear(Number(newDate.slice(0, 4))); setMonth(Number(newDate.slice(5, 7))); }}><Plus width={16} />Add</button>
+            <button className="btn primary small" onClick={async () => { await createService(newDate, newLabel); setNewLabel(''); setYear(Number(newDate.slice(0, 4))); setMonth(Number(newDate.slice(5, 7))); }}><Plus width={16} />Add</button>
           </div>
         )}
       </div>
