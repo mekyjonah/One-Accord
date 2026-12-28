@@ -14,9 +14,9 @@ function useReadingSlides(sundayId, first) {
   const idx = useBibleIndex();
   const readings = rows?.[0]?.readings || [];
   const key = JSON.stringify(readings) + (idx ? 1 : 0);
-  const [out, setOut] = useState({ groups: [], slides: [] });
+  const [out, setOut] = useState({ groups: [], slides: [], ready: false });
   useEffect(() => {
-    if (!idx || !readings.length) { setOut({ groups: [], slides: [] }); return undefined; }
+    if (!idx || !readings.length) { setOut({ groups: [], slides: [], ready: !!rows && !readings.length }); return undefined; }
     let on = true;
     Promise.all(readings.map((r) => getPassage(r.version || 'kjv', r).catch(() => []))).then((all) => {
       if (!on) return;
@@ -25,13 +25,13 @@ function useReadingSlides(sundayId, first) {
         const title = `${formatRef(readings[ri], idx)} (${(readings[ri].version || 'kjv').toUpperCase()})`;
         groups.push({ key: 'r' + ri, title, color: '#2E5C8A', name: 'Bible reading' });
         for (let i = 0; i < verses.length; i += 2) {
-          slides.push({ songIdx: first + ri, song: { title }, part: { name: 'Bible reading', color: '#2E5C8A' }, label: title, lines: [{ t: false, text: title }, ...verses.slice(i, i + 2).map((v) => ({ t: false, text: `${v.n} ${v.text}` }))] });
+          slides.push({ at: `r${ri}-${i / 2}`, songIdx: first + ri, song: { title }, part: { name: 'Bible reading', color: '#2E5C8A' }, label: title, lines: [{ t: false, text: title }, ...verses.slice(i, i + 2).map((v) => ({ t: false, text: `${v.n} ${v.text}` }))] });
         }
       });
-      setOut({ groups, slides });
+      setOut({ groups, slides, ready: true });
     });
     return () => { on = false; };
-  }, [key, first]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [key, first, !rows]); // eslint-disable-line react-hooks/exhaustive-deps
   return out;
 }
 
@@ -40,7 +40,10 @@ const MAX_LINES = 4;
 
 // One slide per part of each song, in running order.
 function buildSlides(order) {
-  const slides = [];
+  const list = [];
+  // Every slide has a fixed place (song + number), so songs added or moved during the service don't move the projector.
+  const count = {};
+  const slides = { push: (s) => { const id = order[s.songIdx].entry.id; count[id] = (count[id] ?? -1) + 1; list.push({ ...s, at: `${id}-${count[id]}` }); } };
   order.forEach((o, songIdx) => {
     const parts = parseSheet(o.song.sheet)
       .map((p) => ({ label: p.label, lines: p.lines.filter((l) => l.kind !== 'chords').map((l) => ({ t: l.kind === 'translation', text: l.kind === 'translation' ? l.text : cleanLyric(l.text) })) }))
@@ -57,7 +60,7 @@ function buildSlides(order) {
       chunks.forEach((lines, i) => slides.push({ songIdx, song: o.song, part: o.part, label: chunks.length > 1 ? `${p.label ? p.label + ' ' : ''}(${i + 1}/${chunks.length})` : p.label, lines }));
     });
   });
-  return slides;
+  return list;
 }
 
 function SlideText({ slide, trans }) {
@@ -70,7 +73,18 @@ export default function Presenter({ sundayId }) {
   const songSlides = useMemo(() => buildSlides(order), [order]);
   const bible = useReadingSlides(sundayId, order.length);
   const slides = useMemo(() => [...songSlides, ...bible.slides], [songSlides, bible.slides]);
-  const [idx, setIdx] = useState(0);
+  // Where we are: kept for this day, so a reload continues on the same slide.
+  const saveKey = 'choir-slide-' + sundayId;
+  const [pos, setPos] = useState(() => { try { const p = JSON.parse(store.get(saveKey)); return p && Date.now() - p.time < 6 * 36e5 ? p : { at: null, n: 0 }; } catch { return { at: null, n: 0 }; } });
+  const found = slides.findIndex((s) => s.at === pos.at);
+  const idx = found >= 0 ? found : Math.max(0, Math.min(pos.n, slides.length - 1)); // that slide was removed: stay near
+  const settled = !loading && (found >= 0 || !pos.at || bible.ready);
+  const setIdx = (to) => {
+    const n = typeof to === 'function' ? to(idx) : to;
+    if (!slides[n]) return;
+    const p = { at: slides[n].at, n, time: Date.now() };
+    setPos(p); store.set(saveKey, JSON.stringify(p));
+  };
   const [black, setBlack] = useState(false);
   const [trans, setTrans] = useState(true);
   const [full, setFull] = useState(false);
@@ -81,10 +95,11 @@ export default function Presenter({ sundayId }) {
 
   useEffect(() => { chan.current = new BroadcastChannel(CH); return () => chan.current.close(); }, []);
   useEffect(() => {
+    if (!settled) return; // still loading: leave the projector as it is
     const msg = { black, lines: cur ? cur.lines.filter((l) => trans || !l.t) : [] };
     chan.current?.postMessage(msg);
     store.set(CH, JSON.stringify(msg));
-  }, [cur, black, trans]);
+  }, [cur, black, trans, settled]);
   useEffect(() => {
     const on = (e) => {
       if (e.target.closest('input,textarea,[contenteditable]')) return;
@@ -94,7 +109,7 @@ export default function Presenter({ sundayId }) {
     };
     window.addEventListener('keydown', on);
     return () => window.removeEventListener('keydown', on);
-  }, [slides.length]);
+  });
   useEffect(() => {
     const on = () => setFull(!!document.fullscreenElement);
     document.addEventListener('fullscreenchange', on);

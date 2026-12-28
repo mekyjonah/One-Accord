@@ -20,6 +20,9 @@ export function statusOf(member, ev, attendance, absences = []) {
   return member.reliable ? 'yes' : null;
 }
 
+// A swap request only counts while the person who asked is still planned on that part (a leader may have changed it).
+export const swapOpen = (w, part) => w.status === 'pending' && !!part && splitNames(part.singer).includes(fold(w.from_name));
+
 // Everything the reminders and admin alerts need, live.
 export function useAlerts(ctx) {
   const { rows: sundays } = useRows('sundays');
@@ -56,9 +59,9 @@ export function useAlerts(ctx) {
     if (m && statusOf(m, byId[p.sunday_id], att, abs) === 'no') notComing.push({ member: m, part: p, service: byId[p.sunday_id], note: noteOf(m, byId[p.sunday_id]) });
   }));
   const pending = (songs || []).filter((s) => s.status === 'pending' && !s.archived).length;
-  const incoming = ctx.me ? swaps.filter((w) => w.to_member_id === ctx.me.id).map((w) => { const p = parts.find((x) => x.id === w.part_id); return p && { swap: w, part: p, service: byId[p.sunday_id] }; }).filter(Boolean) : [];
-  const openSwaps = swaps.filter((w) => parts.some((p) => p.id === w.part_id)).length; // only coming services: old requests expire
-  const declined = ctx.me ? allSwaps.filter((w) => w.status === 'declined' && fold(w.from_name) === fold(ctx.me.name)).map((w) => { const p = parts.find((x) => x.id === w.part_id); return p && { swap: w, part: p, service: byId[p.sunday_id], to: ctx.members.find((m) => m.id === w.to_member_id) }; }).filter(Boolean) : [];
+  const incoming = ctx.me ? swaps.filter((w) => w.to_member_id === ctx.me.id).map((w) => { const p = parts.find((x) => x.id === w.part_id); return swapOpen(w, p) && { swap: w, part: p, service: byId[p.sunday_id] }; }).filter(Boolean) : [];
+  const openSwaps = swaps.filter((w) => parts.some((p) => p.id === w.part_id && swapOpen(w, p))).length; // only coming services: old requests expire
+  const declined = ctx.me ? allSwaps.filter((w) => w.status === 'declined' && fold(w.from_name) === fold(ctx.me.name)).map((w) => { const p = parts.find((x) => x.id === w.part_id); return p && isMine(p.singer, ctx.me) && { swap: w, part: p, service: byId[p.sunday_id], to: ctx.members.find((m) => m.id === w.to_member_id) }; }).filter(Boolean) : [];
   return { myWeek, myClashes, doubles, notComing, pending, incoming, openSwaps, declined };
 }
 

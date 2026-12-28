@@ -216,7 +216,7 @@ export function makeZip(files) {
   const enc = new TextEncoder(); const chunks = []; const central = []; let offset = 0;
   const u16 = (v) => [v & 255, (v >>> 8) & 255]; const u32 = (v) => [v & 255, (v >>> 8) & 255, (v >>> 16) & 255, (v >>> 24) & 255];
   for (const f of files) {
-    const name = enc.encode(f.name); const data = enc.encode(f.text); const crc = crc32(data);
+    const name = enc.encode(f.name); const data = f.data || enc.encode(f.text); const crc = crc32(data);
     const head = [...u32(0x04034b50), ...u16(20), ...u16(0x0800), ...u16(0), ...u16(0), ...u16(0x21), ...u32(crc), ...u32(data.length), ...u32(data.length), ...u16(name.length), ...u16(0)];
     chunks.push(new Uint8Array(head), name, data);
     central.push(new Uint8Array([...u32(0x02014b50), ...u16(20), ...u16(20), ...u16(0x0800), ...u16(0), ...u16(0), ...u16(0x21), ...u32(crc), ...u32(data.length), ...u32(data.length), ...u16(name.length), ...u16(0), ...u16(0), ...u16(0), ...u16(0), ...u32(0), ...u32(offset)]), name);
@@ -227,6 +227,7 @@ export function makeZip(files) {
   return new Blob([...chunks, ...central, end], { type: 'application/zip' });
 }
 
+export const saveBlob = (blob, name) => download(blob, name);
 function download(blob, name) {
   const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name;
   document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000);

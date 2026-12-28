@@ -144,7 +144,7 @@ function Results({ results, q }) {
     <div className="home-results">
       {none && <p className="muted">Nothing found for “{q}”. Try fewer letters.</p>}
       {ref && <><h3 className="res-h res-bible">Bible</h3><button className="res" onClick={openBible}><span className="res-ic res-bible-bg"><Cross width={16} /></span><span>{ref.label}<small>Open in the Bible</small></span></button></>}
-      {!!people.length && <><h3 className="res-h res-people">People</h3>{people.map((m) => <a key={m.id} className="res" href="#/roster/person"><span className="res-ic res-people-bg">{m.name.slice(0, 1)}</span><span>{m.name}<small>See turns in By person</small></span></a>)}</>}
+      {!!people.length && <><h3 className="res-h res-people">People</h3>{people.map((m) => <a key={m.id} className="res" href={'#/roster/mine/' + m.id}><span className="res-ic res-people-bg">{m.name.slice(0, 1)}</span><span>{m.name}<small>See when this person serves</small></span></a>)}</>}
       {!!songs.length && <><h3 className="res-h res-songs">Songs</h3>{songs.map((s) => <a key={s.id} className="res" href={'#/library/' + s.id}><span className="res-ic res-songs-bg"><Music width={16} /></span><span>{s.title}<small>{[s.language, s.default_key && 'Key ' + s.default_key].filter(Boolean).join(' · ') || 'Song'}</small></span></a>)}</>}
       {!!days.length && <><h3 className="res-h res-roster">Sundays &amp; events</h3>{days.map((s) => <a key={s.id} className="res" href={'#/sunday/' + s.id}><span className="res-ic res-roster-bg"><Calendar width={16} /></span><span>{s.kind === 'event' ? s.title || 'Event' : longLabel(s.date)}<small>{s.kind === 'event' ? dayLabel(s.date) : 'Service'}</small></span></a>)}</>}
     </div>

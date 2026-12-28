@@ -3,7 +3,7 @@
 import { useRows } from './useData.js';
 import { todayISO, addDays, dayLabel } from './dates.js';
 import { fold } from './sheet.js';
-import { isMine, absenceOf, statusOf, splitNames } from './alerts.js';
+import { isMine, absenceOf, statusOf, splitNames, swapOpen } from './alerts.js';
 import { authorKey } from './db.js';
 import { weekOf } from '../components/SongOfWeek.jsx';
 import { useVocalWeek } from './vocalWeek.js';
@@ -49,7 +49,7 @@ export function useTodo(ctx) {
     // 1. Someone asks me to swap
     swaps.filter((w) => w.status === 'pending' && w.to_member_id === me.id).forEach((w) => {
       const p = parts.find((x) => x.id === w.part_id); const s = p && byId[p.sunday_id];
-      if (s) add('sw' + w.id, C.blue, `Answer ${w.from_name}: can you take ${p.name} on ${dayLabel(s.date)}?`, '#/roster');
+      if (s && swapOpen(w, p)) add('sw' + w.id, C.blue, `Answer ${w.from_name}: can you take ${p.name} on ${dayLabel(s.date)}?`, '#/roster');
     });
     // 2. Planned on a day I'm away: swap needed (all jobs: singing, moderating, media, pastor)
     mine.forEach(({ part, s }) => {

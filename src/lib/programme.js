@@ -28,11 +28,18 @@ export const DEFAULT_TEMPLATE = {
   ],
 };
 
-export function useTemplate() {
+// The usual start of a service ('11:00'), set in Admin › Services. Empty = nobody set it yet.
+export function useServiceTime() {
   const { rows } = useRows('settings');
+  return rows?.find((r) => r.id === 'service_time')?.value || '';
+}
+export const startOfDay = (s, usual) => s?.time || (s?.kind === 'event' ? '' : usual);
+export function useTemplate(day) {
+  const { rows } = useRows('settings');
+  const start = startOfDay(day, rows?.find((r) => r.id === 'service_time')?.value);
   const raw = rows?.find((r) => r.id === 'programme_template')?.value;
-  try { if (raw) return JSON.parse(raw); } catch { /* use the default */ }
-  return DEFAULT_TEMPLATE;
+  try { if (raw) { const tpl = JSON.parse(raw); return start ? { ...tpl, start } : tpl; } } catch { /* use the default */ }
+  return start ? { ...DEFAULT_TEMPLATE, start } : DEFAULT_TEMPLATE;
 }
 export async function saveTemplate(tpl) {
   const value = JSON.stringify(tpl);

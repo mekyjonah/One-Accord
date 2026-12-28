@@ -1,10 +1,11 @@
 import { useEffect, useState } from 'react';
+import { useServiceTime, startOfDay } from '../lib/programme.js';
 import { longLabel } from '../lib/dates.js';
 
 // Countdown hero: the next service in big letters with a live countdown.
 const pad = (n) => String(n).padStart(2, '0');
-function startOf(s) {
-  const m = /(\d{1,2})[:.h](\d{2})/.exec(s.time || '');
+function startOf(s, usual) {
+  const m = /(\d{1,2})[:.h](\d{2})/.exec(startOfDay(s, usual));
   return new Date(`${s.date}T${m ? pad(+m[1]) + ':' + m[2] : '10:00'}:00`);
 }
 const initials = (name) => name.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]).join('').toUpperCase();
@@ -13,8 +14,9 @@ const AV = ['#E2B867', '#9FB6E6', '#7FD1B9', '#F09AAE', '#C9A7E8'];
 export default function HomeHero({ next, parts, myNext, isSunday }) {
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => { const t = setInterval(() => setNow(Date.now()), 1000); return () => clearInterval(t); }, []);
+  const usual = useServiceTime();
   if (!next) return null;
-  const start = startOf(next);
+  const start = startOf(next, usual);
   let left = Math.max(0, start.getTime() - now);
   const d = Math.floor(left / 864e5); left -= d * 864e5;
   const h = Math.floor(left / 36e5); left -= h * 36e5;

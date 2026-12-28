@@ -12,7 +12,7 @@ const SERMON = /sermon|predigt|prédication|message|word/i;
 
 export default function MediaView({ sunday, parts, byPart, songById }) {
   const prog = useProgramme(sunday.id);
-  const tpl = useTemplate();
+  const tpl = useTemplate(sunday);
   const { rows: sermons } = useRows('sermons', { sunday_id: sunday.id });
   const { rows: sundays } = useRows('sundays');
   const sermon = sermons?.[0];

@@ -14,7 +14,7 @@ const KIND_LABEL = { part: 'Choir', announcements: 'Announcements' };
 // what to say for every item, announcements, personal notes, and the teleprompter.
 export default function ModeratorView({ ctx, sunday, parts, byPart, songById }) {
   const prog = useProgramme(sunday.id);
-  const tpl = useTemplate();
+  const tpl = useTemplate(sunday);
   const timersOn = useTimersOn();
   const [openItem, setOpenItem] = useState(null);
   const [busy, setBusy] = useState(false);

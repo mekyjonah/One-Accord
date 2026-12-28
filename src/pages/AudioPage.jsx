@@ -1,12 +1,12 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useRows } from '../lib/useData.js';
-import { deleteAudio, authorKey } from '../lib/db.js';
+import { deleteAudio, authorKey, select, DEMO } from '../lib/db.js';
 import { dayLabel, todayISO } from '../lib/dates.js';
 import { LoopPanel } from '../components/LoopShelf.jsx';
 
 // Every audio file of every song list in one place, so storage can be freed without opening each Sunday.
 const mb = (n) => (n / 1048576).toFixed(n < 10485760 ? 1 : 0) + ' MB';
-const FREE_MB = 1024; // Supabase free plan: 1 GB of file storage in all (flyers included)
+const FREE_MB = 1024; // until the church's own limit is read
 
 export default function AudioPage({ ctx, openLoops }) {
   const { rows: audio } = useRows('part_audio');
@@ -16,6 +16,8 @@ export default function AudioPage({ ctx, openLoops }) {
   const [sel, setSel] = useState(() => new Set());
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState('');
+  const [limitMb, setLimitMb] = useState(FREE_MB);
+  useEffect(() => { if (!DEMO) select('churches').then((r) => r[0] && setLimitMb(r[0].storage_limit_mb)).catch(() => {}); }, []);
   const me = authorKey(ctx);
   const canDelete = (r) => ctx.admin || ctx.can('services') || r.author === me;
   if (!audio || !sundays || !parts) return <div className="content muted">Loading…</div>;
@@ -41,7 +43,7 @@ export default function AudioPage({ ctx, openLoops }) {
       <header className="topbar"><div><div className="muted" style={{ fontSize: 13, marginBottom: 4 }}>All recordings from the song lists</div><h1>My audio</h1></div></header>
       <div className="content audio-page" style={{ display: 'flex', flexDirection: 'column', gap: 12, maxWidth: 860 }}>
         <div className="card" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-          <div className="aud-total"><b>{audio.length}</b> {audio.length === 1 ? 'file' : 'files'} · <b>{mb(total)}</b> used of about {FREE_MB / 1024} GB free storage</div>
+          <div className="aud-total"><b>{audio.length}</b> {audio.length === 1 ? 'file' : 'files'} · <b>{mb(total)}</b> used of {Math.round(limitMb / 1024 * 10) / 10} GB</div>
           <div className="row" style={{ gap: 8 }}>
             <button className="btn small" disabled={!mine.length} onClick={() => setSel(new Set(mine.map((a) => a.id)))}>Select all{ctx.admin || ctx.can('services') ? '' : ' of mine'}</button>
             {!!sel.size && <button className="btn small ghost" onClick={() => setSel(new Set())}>Clear selection</button>}

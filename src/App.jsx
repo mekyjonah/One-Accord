@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { refreshPushOwner } from './lib/push.js';
-import { currentSession, signOut, DEMO, seedDemo, rpc } from './lib/db.js';
+import { currentSession, signOut, DEMO, seedDemo, rpc, forgetSavedLists, gatherForOffline } from './lib/db.js';
 import { useHashRoute, useLocal, go, useRows, openAt } from './lib/useData.js';
 import { demoSeed } from './lib/seed.js';
 import Login, { MemberLogin } from './pages/Login.jsx';
@@ -64,10 +64,10 @@ function AppInner() {
   // Check with the server that this phone still belongs to that person (signed out by the admin, or "Not active").
   useEffect(() => {
     if (!session || session.admin || !me) return;
-    rpc('my_member').then((id) => { if (id !== me) setMe(null); }).catch(() => {});
+    rpc('my_member').then((id) => { if (id !== me) { setMe(null); forgetSavedLists(); } }).catch(() => {});
   }, [session, me, members]); // eslint-disable-line
   useEffect(() => { document.documentElement.style.setProperty('--fs', fs + 'px'); }, [fs]);
-  useEffect(() => { if (session && (session.admin || me)) refreshPushOwner(); }, [session, me]);
+  useEffect(() => { if (session && (session.admin || me)) { refreshPushOwner(); gatherForOffline(); } }, [session, me]);
 
   if (session === undefined) return stuck ? <NoConnection onRetry={findSession} /> : null;
   if (!session) return <Login onDone={() => currentSession().then(setSession)} />;
@@ -109,7 +109,7 @@ function AppInner() {
   else if (route[0] === 'audio') page = <AudioPage ctx={ctx} />;
   else if (route[0] === 'vocal') page = <Vocal ctx={ctx} lesson={route[1]} />;
   else if (route[0] === 'loops') page = <AudioPage ctx={ctx} openLoops />;
-  else if (route[0] === 'roster') page = <Roster ctx={ctx} sub={route[1]} />;
+  else if (route[0] === 'roster') page = <Roster ctx={ctx} sub={route[1]} who={route[2]} />;
   else if (route[0] === 'present') page = <Presenter ctx={ctx} sundayId={route[1]} />;
   else if (route[0] === 'library') page = route[1] ? <SongPage ctx={ctx} songId={route[1]} /> : <Library ctx={ctx} />;
   else if (route[0] === 'admin' && ctx.staff) page = <Admin ctx={ctx} tab={route[1] || 'alerts'} />;

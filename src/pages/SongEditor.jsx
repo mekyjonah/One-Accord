@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { update, insert, remove, select } from '../lib/db.js';
 import { useRows } from '../lib/useData.js';
 import SongSheet from '../components/SongSheet.jsx';
@@ -9,9 +9,14 @@ const LANGS = ['English', 'German', 'French', 'Igbo', 'Yoruba', 'Twi', 'Lingala'
 
 export const SHEET_HELP = 'Numbers or chords on the line above the words. Brackets ( ) for landing chords. One empty line starts a new part. [Chorus] on its own line names a part. Start a line with > for the English translation.';
 
+const EMPTY = { title: '', version_label: '', language: 'English', default_key: '', sheet: '', notes: '' };
+const draftKey = (song) => 'oa-song-draft-' + (song?.id || 'new');
+const readDraft = (song) => { try { return JSON.parse(sessionStorage.getItem(draftKey(song))); } catch { return null; } };
+
 // song = existing song, or null for a new one
-export default function SongEditor({ ctx, song, onDone }) {
-  const [f, setF] = useState(song || { title: '', version_label: '', language: 'English', default_key: '', sheet: '', notes: '' });
+export default function SongEditor({ ctx, song, onDone: done }) {
+  const [draft] = useState(() => readDraft(song));
+  const [f, setF] = useState(draft || song || EMPTY);
   const [err, setErr] = useState('');
   const [busy, setBusy] = useState(false);
   const [preview, setPreview] = useState('choir');
@@ -19,8 +24,11 @@ export default function SongEditor({ ctx, song, onDone }) {
   const { rows: songs } = useRows('songs');
   const set = (k) => (e) => setF({ ...f, [k]: e.target.value });
 
-  const start = song || { title: '', version_label: '', language: 'English', default_key: '', sheet: '', notes: '' };
+  const start = song || EMPTY;
   const changed = ['title', 'version_label', 'language', 'default_key', 'sheet', 'notes'].some((k) => (f[k] || '') !== (start[k] || ''));
+  // Leaving with Back must not lose the words: they wait on this phone until the song is opened for editing again.
+  useEffect(() => { try { if (changed) sessionStorage.setItem(draftKey(song), JSON.stringify(f)); else sessionStorage.removeItem(draftKey(song)); } catch { /* private mode */ } }, [f, changed]); // eslint-disable-line
+  const onDone = (x) => { try { sessionStorage.removeItem(draftKey(song)); } catch { /* private mode */ } done(x); };
   const cancel = () => { if (!changed || window.confirm(t('Leave without saving? Your changes to this song will be lost.'))) onDone(); };
   const save = async (approve) => {
     if (busy) return; // a double tap must not add the song twice
@@ -60,6 +68,7 @@ export default function SongEditor({ ctx, song, onDone }) {
           <button className="btn primary" onClick={() => save(false)}>Save</button>
         </div>
       </div>
+      {draft && changed && <p className="card" role="status">These are your words from before that were not saved yet. Tap Save to keep them, or Cancel to drop them.</p>}
       {err && <p className="error">{err}</p>}
       {!ctx.can('songs') && <p className="muted">New songs are marked “new” until the admin checks them.</p>}
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))', gap: 24 }}>
