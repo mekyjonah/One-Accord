@@ -297,6 +297,35 @@ button, a { -webkit-tap-highlight-color: transparent; }
 .rtable-wrap th { box-shadow: inset 0 -1px 0 var(--line); }
 @media print { .rtable-wrap { max-height: none; overflow: visible; } }
 
+/* Names in the roster: a box as wide and as tall as the names need; tap to change */
+.name-box { display: inline-flex; align-items: center; gap: 6px; width: 100%; min-width: 130px; min-height: 40px; padding: 7px 10px; border: 1px solid var(--border); border-radius: 10px; background: var(--card); color: var(--ink); font: inherit; font-size: 14px; line-height: 1.3; text-align: left; cursor: pointer; overflow-wrap: anywhere; }
+.name-box:hover, .name-box:focus-visible { border-color: var(--accent); }
+.name-box.mine { font-weight: 700; background: var(--accent-soft); }
+.name-box.empty { border-style: dashed; color: var(--accent); font-weight: 600; }
+.name-box.empty.extra { border-color: transparent; background: transparent; color: var(--muted); font-weight: 400; }
+.name-box.unknown { border-color: var(--danger); }
+.name-box svg { flex: none; }
+.rtable-wrap .name-box > span { white-space: nowrap; }
+.name-unknown { display: block; font-size: 12px; color: var(--danger); margin-top: 2px; }
+.name-line { display: flex; align-items: center; gap: 10px; padding: 4px 8px; font-size: 15px; }
+.name-line > .roster-part { flex: 0 0 122px; display: flex; align-items: center; gap: 8px; font-weight: 600; }
+.name-line-box { flex: 1; min-width: 0; }
+.name-line .name-box { font-size: 15px; min-width: 0; }
+.name-line .btn { flex: none; padding: 0 6px; }
+.name-picker { display: flex; flex-direction: column; gap: 14px; }
+.np-list { max-height: 42vh; overflow-y: auto; }
+.np-chips, .np-chosen { display: flex; flex-wrap: wrap; gap: 8px; }
+.np-chosen { min-height: 40px; align-items: center; }
+.np-name { display: inline-flex; align-items: center; gap: 8px; min-height: 40px; padding: 0 12px; border: 0; border-radius: 10px; background: var(--accent); color: var(--on-accent); font: inherit; font-size: 15px; font-weight: 600; cursor: pointer; }
+.np-chip { display: inline-flex; flex-direction: column; justify-content: center; min-height: 44px; padding: 4px 14px; border: 1px solid var(--border); border-radius: 12px; background: var(--card); color: var(--ink); font: inherit; font-size: 15px; text-align: left; cursor: pointer; }
+.np-chip.on { border-color: var(--accent); background: var(--accent-soft); color: var(--accent); font-weight: 700; }
+.np-chip small { font-size: 12px; font-weight: 400; color: var(--muted); }
+.np-chip small.bad { color: var(--danger); }
+@media print {
+  button.name-box { display: inline !important; border: 0 !important; background: none !important; padding: 0 !important; }
+  button.name-box.empty { display: none !important; }
+}
+
 .me-sub { display: flex; flex-direction: column; gap: 2px; margin: 0 0 4px 18px; padding-left: 8px; border-left: 2px solid var(--line); }
 @media (max-width: 900px) { .me-sub { flex-direction: row; flex-wrap: wrap; width: 100%; margin: 0 0 4px; } }
 

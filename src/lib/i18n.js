@@ -2,6 +2,15 @@
 // words on screen (buttons, menus, help texts) using the list below. Song words, names and
 // anything inside data-no-translate are never changed.
 const WORDS = {
+  // Changing names in the roster
+  "Add name": ["Ajouter un nom", "Name hinzufügen"],
+  "Add or remove parts": ["Ajouter ou retirer des parties", "Teile hinzufügen oder entfernen"],
+  "Nobody yet. Tap a name below.": ["Encore personne. Touchez un nom ci-dessous.", "Noch niemand. Tippe unten auf einen Namen."],
+  "Everyone else": ["Tous les autres", "Alle anderen"],
+  "Another name…": ["Un autre nom…", "Ein anderer Name…"],
+  "Another name": ["Un autre nom", "Ein anderer Name"],
+  "On the mixer": ["À la console", "Am Mischpult"],
+  "Tap a name to change it, or “Add name” where nobody is planned.": ["Touchez un nom pour le changer, ou « Ajouter un nom » là où personne n’est prévu.", "Tippe auf einen Namen, um ihn zu ändern, oder auf „Name hinzufügen“, wo niemand eingeplant ist."],
   // Vocal training
   "Slower means you hold every note longer. You can change it while you sing.": ["Plus lent : tu tiens chaque note plus longtemps. Tu peux changer pendant que tu chantes.", "Langsamer heißt: Du hältst jeden Ton länger. Du kannst es beim Singen ändern."],
   "Play": ["Lecture", "Abspielen"],
@@ -707,7 +716,6 @@ const WORDS = {
   "Tomorrow": ["Demain", "Morgen"],
   "Tu": ["Ma", "Di"],
   "Tuesday": ["mardi", "Dienstag"],
-  "Type a name or pick one from the member list. Two singers: “Sandra & Violet”.": ["Tapez un nom ou choisissez dans la liste. Deux chanteurs : « Sandra & Violet ».", "Gib einen Namen ein oder wähle aus der Liste. Zwei Sänger: „Sandra & Violet“."],
   "Underline": ["Souligner", "Unterstreichen"],
   "Untitled": ["Sans titre", "Ohne Titel"],
   "Untitled song": ["Chant sans titre", "Lied ohne Titel"],
