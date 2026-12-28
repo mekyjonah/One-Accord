@@ -1,4 +1,5 @@
 import { store } from './store.js';
+import { keep, recall, forget } from './offline.js';
 // Small data layer. Uses Supabase when configured, otherwise a local demo store in the browser.
 import { createClient } from '@supabase/supabase-js';
 
@@ -15,10 +16,12 @@ export const DEMO = !URL || !KEY;
 export const FUNCTIONS_URL = URL ? URL + '/functions/v1' : '';
 
 const TABLES = ['songs', 'template_parts', 'sundays', 'sunday_parts', 'sunday_songs', 'members', 'rehearsals', 'attendance', 'swap_requests', 'absences', 'settings', 'programme_items', 'programme_scripts', 'moderator_notes', 'announcements', 'live_notes', 'service_live', 'sermons', 'bible_marks', 'my_items', 'part_audio', 'song_week', 'song_week_learned', 'inbox_messages', 'inbox_reads', 'vocal_sessions', 'roll_call', 'list_times', 'calendar_entries'];
+const late = new Map(); // answers that came after the copy on this phone was shown (see readList)
 const listeners = new Set();
 // Changes are announced in small batches, so adding a whole year doesn't reload the lists hundreds of times.
 const pendingTables = new Set(); let emitTimer = null;
 const emit = (table) => {
+  for (const key of late.keys()) if (key.startsWith(table + '{')) late.delete(key);
   pendingTables.add(table);
   if (emitTimer) return;
   emitTimer = setTimeout(() => { const ts = [...pendingTables]; pendingTables.clear(); emitTimer = null; ts.forEach((t) => listeners.forEach((fn) => fn(t))); }, 120);
@@ -54,10 +57,12 @@ const OFFLINE = /failed to fetch|load failed|networkerror|network request failed
 export const isOffline = (e) => navigator.onLine === false || e?.name === 'AuthRetryableFetchError' || OFFLINE.test(e?.message || String(e || ''));
 const NO_RIGHT = 'You don’t have the right to change this, so it was not saved. Ask the admin.';
 const DAY_TAKEN = 'There is already a service or event on this day. Choose another day, or put it in the Church calendar.';
+const SERVICE_TAKEN = 'There is already a service on this day. A second meeting on the same day can be added as an event.';
 function notSaved(error) {
   let msg = error?.message || String(error);
   if (isOffline(error)) msg = 'No internet, so this was not saved. Please try again when you are online.';
   else if (error?.code === '23505' && /sundays_church_date_key/.test(msg)) msg = DAY_TAKEN;
+  else if (error?.code === '23505' && /sundays_one_service_a_day/.test(msg)) msg = SERVICE_TAKEN;
   else if (error?.code === '42501' || /row-level security/i.test(msg)) msg = NO_RIGHT;
   return Object.assign(new Error(msg), { notSaved: true, code: error?.code });
 }
@@ -123,7 +128,50 @@ if (DEMO) {
   window.addEventListener('storage', (e) => { if (e.key === LS) { local = loadLocal(); TABLES.forEach(emit); } });
 }
 
-export async function select(table, match = {}) {
+// Reading lists: from the internet; when that fails or takes very long, the copy on this phone.
+const SLOW = 5000;
+let netFailed = false;
+const tellNet = (ok) => { if (ok && !netFailed) return; netFailed = !ok; window.dispatchEvent(new Event(ok ? 'oa-net-ok' : 'oa-net-failed')); };
+async function readList(table, match) {
+  const key = table + JSON.stringify(match);
+  if (late.has(key)) return late.get(key);
+  const copy = async (e) => { const rows = await recall(table, match); if (!rows) throw e; return rows; };
+  if (navigator.onLine === false) { tellNet(false); return copy(notSaved(new Error('No internet'))); }
+  let shown = false; // the copy is on the screen already
+  const net = fetchList(table, match).then((rows) => {
+    keep(table, match, rows); tellNet(true);
+    if (shown) { late.set(key, rows); listeners.forEach((fn) => fn(table, key)); setTimeout(() => late.delete(key), 3000); } // only the list that asked, otherwise the lists of one table keep waking each other
+    return rows;
+  });
+  const slow = new Promise((ok) => { setTimeout(ok, netFailed ? 250 : SLOW, 'slow'); }); // once it is slow, the next lists don't wait again
+  try {
+    const first = await Promise.race([net, slow]);
+    if (first !== 'slow') return first;
+    const rows = await recall(table, match);
+    if (!rows) return await net;
+    shown = true; tellNet(false); net.catch(() => tellNet(false));
+    return rows;
+  } catch (e) {
+    if (!isOffline(e)) throw e;
+    tellNet(false);
+    return copy(e);
+  }
+}
+
+// Save the songs and every song list on this phone a moment after opening, also those the person has not looked at yet.
+let gathered = false;
+export function gatherForOffline() {
+  if (!supa || gathered) return;
+  gathered = true;
+  setTimeout(async () => {
+    for (const table of ['sundays', 'sunday_parts', 'sunday_songs', 'songs', 'programme_items']) {
+      try { keep(table, {}, await fetchList(table, {})); } catch { gathered = false; return; } // next time
+    }
+  }, 4000);
+}
+
+// fresh: never the copy on this phone (for the backup and before saving)
+export async function select(table, match = {}, { fresh = false } = {}) {
   if (supa) {
     // '__none__' is a stand-in for "nothing yet" (not a real id): ask the database nothing for it.
     const m = {};
@@ -132,21 +180,24 @@ export async function select(table, match = {}) {
       if (vv === '__none__' || vv == null || (Array.isArray(vv) && !vv.length)) return [];
       m[k] = vv;
     }
-    // The database hands out at most 1000 rows per request, so bigger tables are read page by page.
-    const PAGE = 1000;
-    const out = [];
-    for (let from = 0; ; from += PAGE) {
-      let q = supa.from(table).select('*');
-      Object.entries(m).forEach(([k, v]) => { q = Array.isArray(v) ? q.in(k, v) : q.eq(k, v); });
-      const { data, error } = await q.order('id').range(from, from + PAGE - 1);
-      if (error) throw error;
-      out.push(...data);
-      if (data.length < PAGE) break;
-    }
-    return out;
+    return fresh ? fetchList(table, m) : readList(table, m);
   }
   if (!local[table]) local[table] = [];
   return (local[table] || []).filter((r) => Object.entries(match).every(([k, v]) => (Array.isArray(v) ? v.includes(r[k]) : r[k] === v)));
+}
+// The database hands out at most 1000 rows per request, so bigger tables are read page by page.
+async function fetchList(table, m) {
+  const PAGE = 1000;
+  const out = [];
+  for (let from = 0; ; from += PAGE) {
+    let q = supa.from(table).select('*');
+    Object.entries(m).forEach(([k, v]) => { q = Array.isArray(v) ? q.in(k, v) : q.eq(k, v); });
+    const { data, error } = await q.order('id').range(from, from + PAGE - 1);
+    if (error) throw error;
+    out.push(...data);
+    if (data.length < PAGE) break;
+  }
+  return out;
 }
 
 async function rawInsert(table, rows) {
@@ -157,7 +208,7 @@ async function rawInsert(table, rows) {
     emit(table);
     return data;
   }
-  if (table === 'sundays' && arr.some((r) => local.sundays.some((x) => x.date === r.date))) throw notSaved({ message: DAY_TAKEN });
+  if (table === 'sundays' && arr.some((r) => (r.kind || 'service') === 'service' && local.sundays.some((x) => x.date === r.date && (x.kind || 'service') === 'service'))) throw notSaved({ message: SERVICE_TAKEN });
   const now = new Date().toISOString();
   const made = arr.map((r) => ({ id: uid(), created_at: now, ...(DEFAULTS[table] || {}), ...r }));
   local[table] = [...(local[table] || []), ...made];
@@ -175,7 +226,6 @@ async function rawUpdate(table, id, patch) {
     emit(table);
     return;
   }
-  if (table === 'sundays' && patch.date && local.sundays.some((x) => x.id !== id && x.date === patch.date)) throw notSaved({ message: DAY_TAKEN });
   local[table] = (local[table] || []).map((r) => (r.id === id ? { ...r, ...patch } : r));
   saveLocal(); emit(table);
 }
@@ -410,11 +460,16 @@ export async function registerChurch({ name, code, email, adminPassword, members
   await signIn(true, adminPassword, data.code || code);
 }
 
+// The sign-in kept on this phone. Only used to show the saved lists; the database checks every real request itself.
+function storedUser() {
+  try { return JSON.parse(localStorage.getItem(`sb-${new window.URL(URL).hostname.split('.')[0]}-auth-token`)).user; } catch { return null; }
+}
 export async function currentSession() {
   if (supa) {
-    const { data, error } = await supa.auth.getSession();
-    if (error && isOffline(error)) throw error; // still signed in, only no internet
-    const email = data.session?.user?.email;
+    // Very slow internet: don't keep people waiting in front of an empty page
+    const { data, error } = await Promise.race([supa.auth.getSession(), new Promise((ok) => { setTimeout(ok, SLOW, { data: { session: { user: storedUser() } } }); })]);
+    const email = (error && isOffline(error) ? storedUser() : data.session?.user)?.email; // no internet: still signed in
+    if (!email && error && isOffline(error)) throw error;
     if (!email) return null;
     if (email === ADMIN_EMAIL) return { admin: true };
     if (email === CHOIR_EMAIL) return { admin: false };
@@ -424,13 +479,18 @@ export async function currentSession() {
   return s ? { admin: s === 'admin' } : null;
 }
 
+export const forgetSavedLists = () => { gathered = false; return forget(); };
 export async function signOut() {
   myChurchId = null;
   // "local" = only this phone. Without it, one person signing out would sign out everybody,
   // because all members of a church share one sign-in.
   if (supa) await supa.auth.signOut({ scope: 'local' });
   store.del('choir-demo-session');
+  await forgetSavedLists();
 }
+
+// The password all members share. Phones that are signed in stay signed in.
+export const changeMembersPassword = (pw) => rpc('set_members_password', { p_password: pw });
 
 export async function changeOwnPassword(pw) {
   if (!supa) return;
@@ -451,7 +511,7 @@ export function seedDemo(seed) {
 const plain = (v) => String(v || '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
 export async function saveField(table, id, field, orig, value) {
   if (navigator.onLine === false) throw notSaved(new Error('No internet'));
-  const [row] = await select(table, { id }).catch((e) => { throw notSaved(e); });
+  const [row] = await select(table, { id }, { fresh: true }).catch((e) => { throw notSaved(e); });
   const cur = row ? row[field] ?? '' : '';
   if ((cur || '') !== (orig || '') && (cur || '') !== (value || '')) {
     const keepMine = window.confirm(`Someone else changed this box while you were typing.\n\nTheir version: “${plain(cur) || '(empty)'}”\nYour version: “${plain(value) || '(empty)'}”\n\nOK = keep yours · Cancel = keep theirs`);
@@ -463,7 +523,10 @@ export async function saveField(table, id, field, orig, value) {
 
 // Load a backup file back in. Everything in the file comes back as it was then;
 // things added after the backup are kept.
-const RESTORE_ORDER = ['settings', 'members', 'songs', 'template_parts', 'sundays', 'sunday_parts', 'sunday_songs', 'rehearsals', 'attendance', 'absences', 'swap_requests', 'programme_items', 'programme_scripts', 'calendar_entries', 'announcements', 'sermons', 'moderator_notes', 'song_week', 'part_audio', 'roll_call'];
+// People write these only for themselves, so the database has its own function to bring them back.
+const EXTRA = ['list_times', 'inbox_messages', 'inbox_reads', 'song_week_learned', 'vocal_sessions'];
+const RESTORE_ORDER = ['settings', 'members', 'songs', 'template_parts', 'sundays', 'sunday_parts', 'list_times', 'sunday_songs', 'rehearsals', 'attendance', 'absences', 'swap_requests', 'programme_items', 'programme_scripts', 'calendar_entries', 'announcements', 'sermons', 'moderator_notes', 'song_week', 'song_week_learned', 'part_audio', 'roll_call', 'inbox_messages', 'inbox_reads', 'vocal_sessions'];
+export const BACKUP_TABLES = RESTORE_ORDER;
 export async function restoreBackup(data) {
   let n = 0;
   for (const t of RESTORE_ORDER) {
@@ -471,6 +534,7 @@ export async function restoreBackup(data) {
     if (!rows.length) continue;
     if (supa) {
       for (let i = 0; i < rows.length; i += 200) {
+        if (EXTRA.includes(t)) { await rpc('restore_extra', { p_table: t, p_rows: rows.slice(i, i + 200) }); continue; }
         const { error } = await supa.from(t).upsert(rows.slice(i, i + 200), { onConflict: t === 'attendance' || t === 'roll_call' ? 'member_id,event_id' : t === 'settings' ? 'church_id,id' : 'id' });
         if (error) throw new Error(`${t}: ${error.message}`);
       }
@@ -532,6 +596,12 @@ export async function deleteAudio(rows) {
     for (let i = 0; i < paths.length; i += 100) { const { error } = await supa.storage.from('audio').remove(paths.slice(i, i + 100)); if (error) throw new Error(error.message); }
   }
   for (const r of rows) await remove('part_audio', r.id);
+}
+// Delete a voice note and its file, so the space is really free again.
+export async function deleteVoice(row) {
+  const path = supa && (row.audio || '').split('/object/public/audio/')[1];
+  if (path) { const { error } = await supa.storage.from('audio').remove([decodeURIComponent(path)]); if (error) throw notSaved(error); }
+  await rawRemove('my_items', row.id); // no undo: the file is gone
 }
 // Remove an old flyer file from storage (hosted version only; in the demo it lives inside the event).
 export async function deleteFlyer(url) {

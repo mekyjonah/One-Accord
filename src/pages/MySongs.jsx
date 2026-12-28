@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import { useRows } from '../lib/useData.js';
-import { insert, update, remove, authorKey, uploadAudio } from '../lib/db.js';
+import { insert, update, remove, authorKey, uploadAudio, deleteVoice } from '../lib/db.js';
+import { t } from '../lib/i18n.js';
 import AddMedia from '../components/AddMedia.jsx';
 import { isMine } from '../lib/alerts.js';
 import { isSongPart } from '../lib/sundays.js';
@@ -213,7 +214,7 @@ function Voice({ me, notes }) {
           <li key={n.id}>
             <input className="input" defaultValue={n.title} aria-label="Name of the voice note" onBlur={(e) => e.target.value !== n.title && update('my_items', n.id, { title: e.target.value })} />
             <audio controls src={n.audio} preload="none" />
-            <button className="tiny" aria-label="Delete voice note" onClick={() => { if (window.confirm('Delete this voice note?')) remove('my_items', n.id); }}><X width={16} /></button>
+            <button className="tiny" aria-label="Delete voice note" onClick={() => { if (window.confirm(t('Delete this voice note? This can’t be undone.'))) deleteVoice(n); }}><X width={16} /></button>
           </li>
         ))}
       </ul>

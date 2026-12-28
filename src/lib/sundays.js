@@ -3,7 +3,7 @@ export function defaultSunday(sundays) {
   if (!sundays || !sundays.length) return null;
   // Services, and events where the choir sings (e.g. Crossover, First Sunday Service)
   const services = sundays.filter((s) => s.kind !== 'event' || s.choir_sings !== false);
-  const sorted = [...(services.length ? services : sundays)].sort((a, b) => a.date.localeCompare(b.date));
+  const sorted = [...(services.length ? services : sundays)].sort((a, b) => a.date.localeCompare(b.date) || (a.kind === 'event') - (b.kind === 'event') || (a.time || '').localeCompare(b.time || ''));
   return sorted.find((s) => s.date >= todayISO()) || sorted[sorted.length - 1];
 }
 

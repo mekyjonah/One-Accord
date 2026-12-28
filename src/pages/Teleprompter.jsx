@@ -14,7 +14,7 @@ const mmss = (s) => `${s < 0 ? '-' : ''}${Math.floor(Math.abs(s) / 60)}:${String
 export default function Teleprompter({ ctx, sundayId }) {
   const { sunday, parts, byPart, songById, loading } = useSunday(sundayId);
   const prog = useProgramme(sunday?.id);
-  const tpl = useTemplate();
+  const tpl = useTemplate(sunday);
   const [fs, setFs] = useLocal('prompter-font', 34);
   const [idx, setIdx] = useState(0);
   const [started, setStarted] = useState(() => Date.now());

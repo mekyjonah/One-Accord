@@ -10,16 +10,15 @@ export default function Notices() {
   const [msg, setMsg] = useState('');
   useEffect(() => {
     const failed = (e) => { if (e.reason?.notSaved) { e.preventDefault(); setMsg(e.reason.message); } else if (isOffline(e.reason)) setOffline(true); };
-    const load = (e) => { if (e.detail) setOffline(true); };
     const on = () => setOffline(false); const off = () => setOffline(true);
     window.addEventListener('unhandledrejection', failed);
-    window.addEventListener('oa-load-failed', load);
-    window.addEventListener('oa-load-ok', on);
+    window.addEventListener('oa-net-failed', off);
+    window.addEventListener('oa-net-ok', on);
     window.addEventListener('online', on); window.addEventListener('offline', off);
     return () => {
       window.removeEventListener('unhandledrejection', failed);
-      window.removeEventListener('oa-load-failed', load);
-      window.removeEventListener('oa-load-ok', on);
+      window.removeEventListener('oa-net-failed', off);
+      window.removeEventListener('oa-net-ok', on);
       window.removeEventListener('online', on); window.removeEventListener('offline', off);
     };
   }, []);
@@ -29,7 +28,7 @@ export default function Notices() {
     <div className="notices">
       {msg && <div className="notice bad" role="alert"><span>{msg}</span><button className="tiny" aria-label="Hide" onClick={() => setMsg('')}><X width={16} /></button></div>}
       {offline && !msg && (
-        <div className="notice" role="status"><span>No internet. You may see old information, and changes are not saved.</span>
+        <div className="notice" role="status"><span>No internet, or very slow. You see what was last saved on this phone. Changes may not work now.</span>
           <button className="btn small" onClick={() => { setOffline(navigator.onLine === false); reloadEverything(); }}>Try again</button></div>
       )}
     </div>

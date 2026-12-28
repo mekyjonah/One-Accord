@@ -12,12 +12,12 @@ import RosterTable from './RosterTable.jsx';
 import Schedule from './Schedule.jsx';
 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-import { splitNames, isMine, NON_SINGING } from '../lib/alerts.js';
+import { splitNames, isMine, swapOpen, NON_SINGING } from '../lib/alerts.js';
 import { Down, Up, X } from '../components/Icons.jsx';
 const short = (n) => n.replace(/ songs$/i, '');
 const NON_SINGING_SET = new Set(NON_SINGING);
 
-export default function Roster({ ctx, sub }) {
+export default function Roster({ ctx, sub, who }) {
   const [tab, setTab] = useLocal('choir-roster-tab', 'cards');
   useEffect(() => { if (sub && sub !== tab) setTab(sub); }, [sub]); // eslint-disable-line react-hooks/exhaustive-deps
   const tabs = (
@@ -29,7 +29,7 @@ export default function Roster({ ctx, sub }) {
   );
   if (tab === 'table') return <RosterTable ctx={ctx} tabs={tabs} />;
   if (tab === 'attend') return <Schedule ctx={ctx} tabs={tabs} />;
-  if (tab === 'mine') return <MyRoster ctx={ctx} tabs={tabs} />;
+  if (tab === 'mine') return <MyRoster key={who || 'me'} ctx={ctx} tabs={tabs} start={sub === 'mine' && who} />;
   return <RosterCards ctx={ctx} tabs={tabs} byPerson={tab === 'person'} />;
 }
 
@@ -161,7 +161,7 @@ function RosterCards({ ctx, tabs, byPerson }) {
                     <>
                       {(ctx.can('roster') ? ps : filled).map((p, i) => {
                         const mine = isMine(p.singer, ctx.me);
-                        const pend = s.date >= today ? swaps.filter((w) => w.part_id === p.id) : []; // after the day, unanswered requests expire
+                        const pend = s.date >= today ? swaps.filter((w) => w.part_id === p.id && swapOpen(w, p)) : []; // after the day, unanswered requests expire
                         const canCancel = pend.some((w) => (ctx.me && fold(w.from_name) === fold(ctx.me.name)) || ctx.can('roster'));
                         const actionable = (mine && s.date >= today) || canCancel;
                         const showing = detail === p.id;
@@ -310,7 +310,7 @@ function ByPerson({ ctx, services, partsOf, swaps }) {
               <b>{m.name}</b><span className="muted" style={{ fontSize: 13 }}>{t.length} {t.length === 1 ? 'time' : 'times'}</span>
             </div>
             {t.map(({ s, p }, i) => {
-              const pend = s.date >= today ? (swaps || []).filter((w) => w.part_id === p.id) : [];
+              const pend = s.date >= today ? (swaps || []).filter((w) => w.part_id === p.id && swapOpen(w, p)) : [];
               const mine = ctx.me?.id === m.id && s.date >= today;
               const canSee = mine || (pend.length > 0 && ctx.can('roster'));
               const showing = open === p.id;
@@ -347,10 +347,10 @@ function groupByDay(turns) {
   return out;
 }
 
-function MyRoster({ ctx, tabs }) {
+function MyRoster({ ctx, tabs, start }) {
   const today = todayISO();
   const [year, setYear] = useYear();
-  const [who, setWho] = useState(ctx.me?.id || '');
+  const [who, setWho] = useState(start || ctx.me?.id || '');
   const person = ctx.members.find((m) => m.id === who);
   const { rows: sundays } = useRows('sundays');
   const inYear = (sundays || []).filter((s) => s.date.startsWith(`${year}-`) && (s.kind !== 'event' || s.choir_sings !== false)).sort((a, b) => a.date.localeCompare(b.date));
@@ -379,7 +379,7 @@ function MyRoster({ ctx, tabs }) {
     <>
       {header}
       <div className="content" style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
-        {(!ctx.me || ctx.can('roster')) && (
+        {(!ctx.me || ctx.can('roster') || (start && start !== ctx.me.id)) && (
           <label className="card row" style={{ fontSize: 14 }}>
             <b>Show the roster of</b>
             <select className="input" style={{ width: 220 }} value={who} onChange={(e) => setWho(e.target.value)} aria-label="Person">
@@ -413,7 +413,7 @@ function MyRoster({ ctx, tabs }) {
                   <div className="my-day-jobs">
               {ps.map((p) => {
                 const mine = isMine(p.singer, ctx.me);
-                const pend = s.date >= today ? swaps.filter((w) => w.part_id === p.id) : [];
+                const pend = s.date >= today ? swaps.filter((w) => w.part_id === p.id && swapOpen(w, p)) : [];
                 const canCancel = pend.some((w) => (ctx.me && fold(w.from_name) === fold(ctx.me.name)) || ctx.can('roster'));
                 const actionable = (mine && s.date >= today) || canCancel;
                 const showing = detail === p.id;

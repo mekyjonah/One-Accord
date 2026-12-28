@@ -6,6 +6,7 @@ import PartAudio from '../components/PartAudio.jsx';
 import { insert, update, remove, saveField } from '../lib/db.js';
 import { LiveInput, SingerInput } from '../components/LiveInput.jsx';
 import { useSunday, isModPart, isPastorPart, isSongPart, isMediaPart, mixerOf } from '../lib/sundays.js';
+import { useServiceTime, startOfDay } from '../lib/programme.js';
 import PastorView from './Pastor.jsx';
 import ModeratorView from './Moderator.jsx';
 import { LiveNoteBar, RunningOrderMini } from '../components/LiveBits.jsx';
@@ -45,6 +46,7 @@ export function useView(ctx) {
 
 export default function SundayPage({ ctx: ctx0, sundayId }) {
   const [openPart, setOpenPart] = useState(null);
+  const usual = useServiceTime();
   const { sunday, parts: allParts, byPart, songs, songById, order, loading, sundays } = useSunday(sundayId);
   const { rows: audio } = useRows('part_audio', { sunday_id: sunday?.id || '__none__' });
   const audioOf = (pid) => (audio || []).filter((a) => a.part_id === pid).sort((a, b) => a.created_at.localeCompare(b.created_at));
@@ -94,7 +96,7 @@ export default function SundayPage({ ctx: ctx0, sundayId }) {
     <>
       <header className="topbar">
         <div>
-          <div className="muted" style={{ fontSize: 13, marginBottom: 4 }}>{sunday.date >= todayISO() ? 'Upcoming' : 'Past'} {isEv ? (sunday.choir_sings === false ? 'church event' : 'event') : 'service'}{sunday.subtitle ? ' · ' + sunday.subtitle : ''}</div>
+          <div className="muted" style={{ fontSize: 13, marginBottom: 4 }}>{sunday.date >= todayISO() ? 'Upcoming' : 'Past'} {isEv ? (sunday.choir_sings === false ? 'church event' : 'event') : 'service'}{!isEv && startOfDay(sunday, usual) ? ' · ' + startOfDay(sunday, usual) : ''}{sunday.subtitle ? ' · ' + sunday.subtitle : ''}</div>
           <h1>{isEv ? sunday.title || 'Event' : longLabel(sunday.date)}</h1>
           {(modPart?.singer || pastorPart?.singer) && <div className="muted" style={{ fontSize: 13, marginTop: 4 }}>{modPart?.singer && <>Moderator: <b style={{ color: 'var(--ink2)', fontWeight: 600 }}>{modPart.singer}</b></>}{modPart?.singer && pastorPart?.singer && ' · '}{pastorPart?.singer && <>Pastor: <b style={{ color: 'var(--ink2)', fontWeight: 600 }}>{pastorPart.singer}</b></>}</div>}
           {mediaPart?.singer && <div className="muted" style={{ fontSize: 13, marginTop: 2 }}>Media: <b style={{ color: 'var(--ink2)', fontWeight: 600 }}>{mediaPart.singer}</b>{mixerOf(mediaPart) && <> · Mixer: <b style={{ color: 'var(--ink2)', fontWeight: 600 }}>{mixerOf(mediaPart)}</b></>}</div>}

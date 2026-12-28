@@ -2,13 +2,14 @@ import { useState, useEffect } from 'react';
 import { useRows, go, useYear } from '../lib/useData.js';
 import SongImport from '../components/SongImport.jsx';
 import AdminStorage from './AdminStorage.jsx';
-import { insert, update, remove, select, changeOwnPassword, DEMO, rpc, restoreBackup } from '../lib/db.js';
+import { insert, update, remove, select, changeOwnPassword, changeMembersPassword, DEMO, rpc, restoreBackup, BACKUP_TABLES } from '../lib/db.js';
 import { PERMS, isStaffPerm, ROLE_NAMES, ALL_ROLES, rolesOf } from '../lib/perms.js';
 import { longLabel, nextSundayISO, addDays, todayISO } from '../lib/dates.js';
 import { splitImport, fold, firstTwoLines } from '../lib/sheet.js';
 import { Plus, Up, Down } from '../components/Icons.jsx';
 import { useTimersOn, setTimersOn } from '../lib/programme.js';
 import { t } from '../lib/i18n.js';
+import { makeZip, saveBlob } from '../lib/songfiles.js';
 import { useAlerts, isMine } from '../lib/alerts.js';
 import { dayLabel } from '../lib/dates.js';
 import Report from './Report.jsx';
@@ -27,7 +28,7 @@ export default function Admin({ ctx, tab: wanted }) {
       </header>
       <div className="content">
         {tab === 'alerts' && <Alerts ctx={ctx} />}
-        {tab === 'sundays' && <Sundays />}
+        {tab === 'sundays' && <Sundays admin={ctx.admin} />}
         {tab === 'members' && <Members ctx={ctx} />}
         {tab === 'leaders' && <Leaders />}
         {tab === 'report' && <Report ctx={ctx} />}
@@ -45,7 +46,26 @@ export default function Admin({ ctx, tab: wanted }) {
 
 import { createService } from '../lib/sundays.js';
 
-function Sundays() {
+// One start time for all services; a single day can still have its own.
+function UsualTime() {
+  const { rows } = useRows('settings');
+  const cur = rows?.find((r) => r.id === 'service_time');
+  const [msg, setMsg] = useState('');
+  if (!rows) return null;
+  const save = async (value) => {
+    try { if (cur) await update('settings', 'service_time', { value }); else await insert('settings', { id: 'service_time', value }); setMsg('Saved.'); }
+    catch (e) { setMsg(e.message); }
+  };
+  return (
+    <div className="card" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+      <b>When do your services start?</b>
+      <div className="muted" style={{ fontSize: 14 }}>Used for the countdown on Home and the service plan. Without it the app uses 10:00. A day that starts at another time can have its own time in the list below.</div>
+      <div className="row"><input key={cur?.value} type="time" className="input" style={{ width: 140 }} defaultValue={cur?.value || ''} onBlur={(e) => e.target.value !== (cur?.value || '') && save(e.target.value)} aria-label="Usual start time" />{msg && <span role="status">{msg}</span>}</div>
+    </div>
+  );
+}
+
+function Sundays({ admin }) {
   const { rows: sundays } = useRows('sundays');
   const { rows: template } = useRows('template_parts');
   const [date, setDate] = useState(nextSundayISO());
@@ -56,7 +76,7 @@ function Sundays() {
   const [showYear, setShowYear] = useYear();
   if (!sundays || !template) return <p className="muted">Loading…</p>;
   const have = new Set(sundays.map((s) => s.date));
-  const add = async (d) => { if (have.has(d)) { setMsg('There is already a service or event on this day.'); return; } await createService(d, label); setLabel(''); setMsg('Added ' + longLabel(d) + '.'); };
+  const add = async (d) => { if (sundays.some((s) => s.date === d && s.kind !== 'event')) { setMsg('There is already a service on this day.'); return; } await createService(d, label); setLabel(''); setMsg('Added ' + longLabel(d) + '.'); };
   const addFour = async () => {
     // The next 4 Sundays from today that have no service yet (an event on a weekday must not shift them)
     let d = nextSundayISO(); let n = 0;
@@ -73,6 +93,7 @@ function Sundays() {
   const sorted = [...sundays].filter((s) => s.date.startsWith(String(showYear))).sort((a, b) => b.date.localeCompare(a.date));
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 18, maxWidth: 720 }}>
+      {admin && <UsualTime />}
       <div className="card" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
         <b>Add a service day</b>
         <div className="muted" style={{ fontSize: 14 }}>Any day works, not only Sundays (e.g. Good Friday or a wedding). New days get the service parts from the “Service parts” tab.</div>
@@ -106,6 +127,7 @@ function Sundays() {
           <div key={s.id} className="row" style={{ justifyContent: 'space-between', padding: '10px 0', borderBottom: '1px solid var(--line2)' }}>
             <a href={'#/sunday/' + s.id} style={{ fontWeight: 600, textDecoration: 'none' }}>{longLabel(s.date)}{s.kind === 'event' && <span style={{ color: 'var(--accent)' }}> · ★ {s.title || 'Event'}</span>}</a>
             <div className="row">
+              <input type="time" className="input" style={{ width: 110, minHeight: 36 }} key={s.time} defaultValue={s.time} onBlur={(e) => e.target.value !== (s.time || '') && update('sundays', s.id, { time: e.target.value })} aria-label="Start time of this day" />
               <input className="input" style={{ width: 200, minHeight: 36 }} placeholder="Note, e.g. Carol service" defaultValue={s.subtitle} onBlur={(e) => e.target.value !== s.subtitle && update('sundays', s.id, { subtitle: e.target.value })} aria-label="Note for this Sunday" />
               <button className="btn small danger" onClick={() => window.confirm(`Delete ${longLabel(s.date)} and its song lists?`) && remove('sundays', s.id)}>Delete</button>
             </div>
@@ -468,6 +490,24 @@ function TimerSwitch() {
   );
 }
 
+function MembersPassword() {
+  const [pw, setPw] = useState('');
+  const [msg, setMsg] = useState('');
+  const save = async () => {
+    if (!window.confirm(t('Change the church password for everyone? Phones that are signed in stay signed in.'))) return;
+    try { await changeMembersPassword(pw); setMsg('The church password is changed. Tell your members the new one.'); setPw(''); } catch (e) { setMsg(e.message); }
+  };
+  return (
+    <>
+      <b style={{ borderTop: '1px solid var(--line2)', paddingTop: 12 }}>Change the church password</b>
+      <div className="muted" style={{ fontSize: 14 }}>The one all members share. People need it only when they sign in again.</div>
+      <input className="input" type="password" autoComplete="new-password" placeholder="New password (at least 6 characters)" value={pw} onChange={(e) => { setPw(e.target.value); setMsg(''); }} aria-label="New church password" />
+      <button className="btn primary" style={{ alignSelf: 'flex-start' }} disabled={pw.length < 6 || DEMO} onClick={save}>Save church password</button>
+      {msg && <div role="status">{msg}</div>}
+    </>
+  );
+}
+
 function Settings() {
   const [pw, setPw] = useState('');
   const [msg, setMsg] = useState('');
@@ -484,20 +524,44 @@ function Settings() {
       <input className="input" type="password" autoComplete="new-password" placeholder="New password (at least 8 characters)" value={pw} onChange={(e) => setPw(e.target.value)} aria-label="New admin password" />
       <button className="btn primary" style={{ alignSelf: 'flex-start' }} disabled={pw.length < 8 || DEMO} onClick={save}>Save</button>
       {msg && <div role="status">{msg}</div>}
-      <div className="muted" style={{ fontSize: 14, borderTop: '1px solid var(--line2)', paddingTop: 12 }}>To change the shared choir password: in Supabase open Authentication › Users, choose choir@newlife-choir.app and set a new password. Then tell the choir.</div>
+      <MembersPassword />
     </div>
     </div>
   );
 }
 
 
-const BACKUP_TABLES = ['settings', 'songs', 'template_parts', 'sundays', 'sunday_parts', 'sunday_songs', 'members', 'rehearsals', 'attendance', 'absences', 'swap_requests', 'programme_items', 'programme_scripts', 'calendar_entries', 'announcements', 'sermons', 'moderator_notes', 'song_week', 'part_audio', 'roll_call'];
 function Backup() {
   const [msg, setMsg] = useState('');
+  const [fileMsg, setFileMsg] = useState('');
+  // Recordings and flyers are real files, so they come as one .zip next to the backup file
+  const downloadFiles = async () => {
+    setFileMsg('Collecting…');
+    try {
+      const date = Object.fromEntries((await select('sundays', {}, { fresh: true })).map((s) => [s.id, s]));
+      const list = [
+        ...(await select('part_audio', {}, { fresh: true })).map((a) => ({ url: a.url, name: `Recordings/${date[a.sunday_id]?.date || ''} ${a.title || 'Recording'}` })),
+        ...Object.values(date).filter((s) => s.flyer_url).map((s) => ({ url: s.flyer_url, name: `Flyers/${s.date} ${s.title || 'Event'}` })),
+      ];
+      if (!list.length) { setFileMsg('There are no recordings or flyers yet.'); return; }
+      const files = []; let missed = 0;
+      for (const [i, f] of list.entries()) {
+        const res = await fetch(f.url).catch(() => null);
+        if (!res?.ok) { missed += 1; continue; }
+        const ext = f.url.startsWith('data:') ? 'jpg' : (f.url.split('?')[0].match(/\.([a-z0-9]{2,5})$/i) || [, 'bin'])[1];
+        files.push({ name: `${f.name.replace(/[\\:*?"<>|]+/g, '').slice(0, 90)} (${i + 1}).${ext}`, data: new Uint8Array(await res.arrayBuffer()) });
+      }
+      saveBlob(makeZip(files), `one-accord-files-${todayISO()}.zip`);
+      setFileMsg(missed ? `Saved ${files.length} files. ${missed} could not be loaded, please try again.` : `Saved ${files.length} files.`);
+    } catch (e) { setFileMsg(e.message || String(e)); }
+  };
   const download = async () => {
     setMsg('Collecting…');
+    try { await collect(); } catch (e) { setMsg(t('The backup did not work:') + ' ' + (e.message || e)); }
+  };
+  const collect = async () => {
     const data = { app: 'One Accord', saved_at: new Date().toISOString() };
-    for (const t of BACKUP_TABLES) data[t] = await select(t);
+    for (const t of BACKUP_TABLES) data[t] = await select(t, {}, { fresh: true });
     const blob = new Blob([JSON.stringify(data, null, 1)], { type: 'application/json' });
     const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = `one-accord-backup-${todayISO()}.json`; a.click();
     setTimeout(() => URL.revokeObjectURL(a.href), 2000);
@@ -506,9 +570,12 @@ function Backup() {
   return (
     <div className="card" style={{ maxWidth: 560, display: 'flex', flexDirection: 'column', gap: 12 }}>
       <b>Download a backup</b>
-      <div className="muted" style={{ fontSize: 14 }}>Saves everything (songs, services, song lists, members, rehearsals, attendance, absences) in one file on this device. Do it once a month and keep the file somewhere safe, e.g. your Synology or Google Drive. Sign-in codes and passwords are not in the file.</div>
+      <div className="muted" style={{ fontSize: 14 }}>Saves songs, services, song lists, members, rehearsals, attendance, absences, messages and vocal training in one file on this device. Do it once a month and keep the file somewhere safe, e.g. your Synology or Google Drive. Not in the file: passwords, sign-in codes, and each person’s private notes and Bible marks, because only they can see them.</div>
       <button className="btn primary" style={{ alignSelf: 'flex-start' }} onClick={download}>Download backup</button>
       {msg && <div role="status">{msg}</div>}
+      <div className="muted" style={{ fontSize: 14 }}>Recordings and flyers are saved separately as one .zip file. This can take a while.</div>
+      <button className="btn" style={{ alignSelf: 'flex-start' }} onClick={downloadFiles}>Download recordings and flyers</button>
+      {fileMsg && <div role="status">{fileMsg}</div>}
       <div style={{ borderTop: '1px solid var(--line2)', paddingTop: 12, display: 'flex', flexDirection: 'column', gap: 10 }}>
         <b>Bring back a backup</b>
         <div className="muted" style={{ fontSize: 14 }}>Choose a backup file. Everything in it comes back as it was on that day (songs, lists, members…). Things added after the backup stay.</div>

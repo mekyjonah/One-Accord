@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef } from 'react';
 import { useRows, useYear } from '../lib/useData.js';
+import { useServiceTime, startOfDay } from '../lib/programme.js';
 import { monthKey, monthName, parseDate, todayISO, MONTH_COLORS, serviceName } from '../lib/dates.js';
 import { defaultSunday } from '../lib/sundays.js';
 import { isMine } from '../lib/alerts.js';
@@ -11,6 +12,7 @@ export default function Services({ ctx }) {
   const { rows: parts } = useRows('sunday_parts');
   const [year, setYear] = useYear();
   const today = todayISO();
+  const usual = useServiceTime();
   const next = defaultSunday(sundays);
   const nextRef = useRef(null);
 
@@ -72,7 +74,7 @@ export default function Services({ ctx }) {
                     <span className="sched-date"><b>{d.getDate()}</b><small>{d.toLocaleDateString(loc, { weekday: 'short' })}</small></span>
                     <span className="sched-main">
                       <span className="sched-title">{isEv ? '★ ' + (s.title || 'Event') : serviceName(s.date)}{s.subtitle ? <span className="muted"> · {s.subtitle}</span> : null}</span>
-                      <span className="sched-sub">{isEv ? [s.time, s.place].filter(Boolean).join(' · ') || (s.choir_sings === false ? 'Church event' : 'Choir sings') : [mod && 'Moderator ' + mod, pas && (/^pastor\b/i.test(pas) ? pas : 'Pastor ' + pas)].filter(Boolean).join(' · ') || 'Nobody planned yet'}</span>
+                      <span className="sched-sub">{isEv ? [s.time, s.place].filter(Boolean).join(' · ') || (s.choir_sings === false ? 'Church event' : 'Choir sings') : [startOfDay(s, usual), mod && 'Moderator ' + mod, pas && (/^pastor\b/i.test(pas) ? pas : 'Pastor ' + pas)].filter(Boolean).join(' · ') || 'Nobody planned yet'}</span>
                       {!!mine.length && <span className="sched-mine">You: {mine.join(', ')}</span>}
                     </span>
                     {isNext && <span className="badge sched-badge">{s.date === today ? 'Today' : 'Next'}</span>}

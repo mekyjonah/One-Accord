@@ -1,19 +1,18 @@
 import { store } from './store.js';
 import { useEffect, useState, useCallback } from 'react';
-import { select, onChange, isOffline } from './db.js';
+import { select, onChange } from './db.js';
 
-let loadFailed = false; // the last read did not work (no internet?)
 // Live table rows; refetches whenever one of the watched tables changes.
 export function useRows(table, match = {}, watch = [table]) {
   const key = JSON.stringify(match);
   const [rows, setRows] = useState(null);
   const [error, setError] = useState(null);
   const load = useCallback(() => {
-    select(table, JSON.parse(key)).then((r) => { setRows(r); setError(null); if (loadFailed) { loadFailed = false; window.dispatchEvent(new Event('oa-load-ok')); } }).catch((e) => { setError(e.message || String(e)); loadFailed = true; window.dispatchEvent(new CustomEvent('oa-load-failed', { detail: isOffline(e) })); });
+    select(table, JSON.parse(key)).then((r) => { setRows(r); setError(null); }).catch((e) => setError(e.message || String(e)));
   }, [table, key]);
   useEffect(() => {
     load();
-    const off = onChange((t) => { if (watch.includes(t)) load(); });
+    const off = onChange((t, only) => { if (only ? only === table + key : watch.includes(t)) load(); });
     return off;
   }, [load]); // eslint-disable-line
   return { rows, error, reload: load };
