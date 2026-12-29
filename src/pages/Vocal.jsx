@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { insert, update, select, authorKey, DEMO } from '../lib/db.js';
 import { useLocal, go, goBack } from '../lib/useData.js';
+import { doesVocal } from '../lib/alerts.js';
 import { useVocalWeek } from '../lib/vocalWeek.js';
 import { LESSONS, LESSON_SECONDS, SET_SECONDS, VOICES, TEMPOS, lessonById, lessonOfWeek, voiceOfSection, setIndexAt, offBy } from '../lib/vocal.js';
 import { startTraining } from '../lib/vocalEngine.js';
@@ -107,7 +108,7 @@ function Tempo({ value, onChange }) {
 
 // For the admin (and leaders with the report right): who has trained this week.
 function WeekList({ ctx, rows }) {
-  const singers = ctx.members.filter((m) => m.active !== false && (m.roles || []).includes('choir')).map((m) => {
+  const singers = ctx.members.filter(doesVocal).map((m) => {
     const own = rows.filter((r) => r.member_key === m.id);
     const done = own.filter((r) => r.done_at);
     const best = (done.length ? done : own).sort((a, b) => b.seconds - a.seconds)[0];
