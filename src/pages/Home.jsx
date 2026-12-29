@@ -89,7 +89,7 @@ export default function Home({ ctx }) {
             <div className="home-roles">
               <a className="home-role role-notes" href="#/mysongs"><Star width={22} height={22} /><b>My notes</b><small>Song ideas, favourites, voice notes</small></a>
               <a className="home-role role-roster" href="#/roster/mine"><Calendar width={22} height={22} /><b>When do I serve?</b><small>{myNext ? `Next: ${dayLabel(myNext.s.date)}, ${myNext.part.name}` : 'My roster'}</small></a>
-              <a className="home-role role-vocal" href="#/vocal"><Mic width={22} height={22} /><b>Vocal training</b><small>{vocal.done ? 'Done this week ✓' : vocal.due ? 'Still to do this week' : 'Exercises for your voice'}</small></a>
+              {ctx.vocal && <a className="home-role role-vocal" href="#/vocal"><Mic width={22} height={22} /><b>Vocal training</b><small>{vocal.done ? 'Done this week ✓' : vocal.due ? 'Still to do this week' : 'Exercises for your voice'}</small></a>}
               <a className="home-role role-bible" href="#/bible"><Cross width={22} height={22} /><b>Bible</b><small>Read, search and mark verses</small></a>
               <a className="home-role role-away" href="#/roster/attend/away"><Away width={22} height={22} /><b>My absence</b><small>{myAway ? `Away ${shortRange(myAway)}` : 'Tell the choir when you’re away'}</small></a>
               <a className="home-role role-events" href="#/events"><Star width={22} height={22} /><b>Upcoming events</b><small>{nextEvent ? `${nextEvent.title || 'Event'} · ${dayLabel(nextEvent.date)}` : 'Nothing planned yet'}</small></a>
@@ -102,7 +102,7 @@ export default function Home({ ctx }) {
               <a href="#/services"><Calendar /><span>Schedule</span></a>
               <a href="#/calendar"><Calendar /><span>Church calendar</span></a>
               <a href="#/library"><Music /><span>Song library</span></a>
-              <a href="#/vocal"><Mic /><span>Vocal training</span></a>
+              {ctx.vocal && <a href="#/vocal"><Mic /><span>Vocal training</span></a>}
               <a href="#/audio"><Audio /><span>My audio</span></a>
               <a href="#/roster"><Users /><span>Roster &amp; attendance</span></a>
               <a href="#/bible"><Cross /><span>Bible</span></a>

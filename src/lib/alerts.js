@@ -68,5 +68,7 @@ export function useAlerts(ctx) {
 // Members who lead songs. "Band", "Media" and "Not singing" members are left out of singer and swap lists.
 export const NON_SINGING = ['Band', 'Media', 'Not singing'];
 export const singers = (members = []) => members.filter((m) => m.active !== false && !NON_SINGING.includes(m.section)).sort((a, b) => a.name.localeCompare(b.name));
+// Who does the weekly vocal training: people with the Choir role who sing. The same rule is in the reminder function.
+export const doesVocal = (m) => !!m && m.active !== false && (m.roles || []).includes('choir') && !NON_SINGING.includes(m.section);
 // Everyone active, e.g. for the Moderator row (moderators don't have to sing).
 export const activeMembers = (members = []) => members.filter((m) => m.active !== false).sort((a, b) => a.name.localeCompare(b.name));

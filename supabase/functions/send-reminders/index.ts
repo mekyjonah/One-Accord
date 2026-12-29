@@ -30,11 +30,11 @@ const NOTIFY_RULES: any[] = [
     text: '', help: 'A short personal word with the person’s name and a Bible verse, a different one each week. Comes as a notification, a pop-up and in their Inbox.' },
   { id: 'encourage_missing', title: 'Admin: plan the Monday encouragement (only while the automatic one is off)', group: 'Admin and leaders', when: { mode: 'weekly', day: 0, time: '18:00' },
     text: 'No encouraging message is planned for tomorrow. Open the Inbox to write one.', help: 'Only when nothing is planned for the coming Monday.' },
-  { id: 'vocal', title: 'Weekly vocal training', group: 'Singers who have not done it yet', roles: ['choir'], when: { mode: 'weekly', day: 2, time: '18:00' },
+  { id: 'vocal', title: 'Weekly vocal training', group: 'Singers who have not done it yet', when: { mode: 'weekly', day: 2, time: '18:00' },
     text: 'Time for your vocal training this week: {title}, 20 minutes. Find a quiet place and tap to start.', help: 'Every week. Only to people who have not finished a lesson this week.' },
-  { id: 'vocal_2', title: 'Vocal training: second reminder', group: 'Singers who have not done it yet', roles: ['choir'], when: { mode: 'weekly', day: 4, time: '18:00' },
+  { id: 'vocal_2', title: 'Vocal training: second reminder', group: 'Singers who have not done it yet', when: { mode: 'weekly', day: 4, time: '18:00' },
     text: 'Your vocal training for this week is still open. It takes 20 minutes. Tap to start.', help: 'Only if this week’s lesson is not finished.' },
-  { id: 'vocal_3', title: 'Vocal training: last reminder', group: 'Singers who have not done it yet', roles: ['choir'], when: { mode: 'weekly', day: 6, time: '10:00' },
+  { id: 'vocal_3', title: 'Vocal training: last reminder', group: 'Singers who have not done it yet', when: { mode: 'weekly', day: 6, time: '10:00' },
     text: 'Last call: please do your vocal training before Sunday. Tap to start.', help: 'Only if this week’s lesson is not finished.' },
   { id: 'calendar', title: 'Church calendar: something is coming up', group: 'Everyone', roles: [], when: { mode: 'before', days: 1, time: '18:00' },
     text: '{title}: {day}{time}{place}', help: 'For calendar entries with “Remind everyone” ticked and for Upcoming events.' },
@@ -381,6 +381,7 @@ async function runChurch(server: webpush.ApplicationServer, now: ReturnType<type
   }
 
   // Weekly vocal training: only to singers who have not finished a lesson this week
+  const singers = members.filter((m) => (m.roles || []).includes('choir') && !['Band', 'Media', 'Not singing'].includes(m.section)); // same as doesVocal in src/lib/alerts.js
   for (const id of ['vocal', 'vocal_2', 'vocal_3']) {
     const v = R[id];
     if (!v.on) continue;
@@ -390,7 +391,7 @@ async function runChurch(server: webpush.ApplicationServer, now: ReturnType<type
     if (error) { console.error('vocal', error.message); continue; }
     const ok = new Set((finished || []).map((x: any) => x.member_key));
     const lesson = ['Breath and warm-up', 'Five-note scale', 'Full scale', 'Jumps', 'Hit the note'][(Math.floor(toMin(monday) / 10080) + 2) % 5]; // same as lessonOfWeek in src/lib/vocal.js
-    for (const m of withRoles(v.roles)) if (!ok.has(m.id)) await send(id, m.id, monday, fill(v.text, { title: lesson }), '#/vocal');
+    for (const m of singers) if (!ok.has(m.id)) await send(id, m.id, monday, fill(v.text, { title: lesson }), '#/vocal');
   }
 
   // Rehearsals

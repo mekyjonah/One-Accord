@@ -1,5 +1,5 @@
 import { addDays, todayISO } from './dates.js';
-import { absenceOf, statusOf, isMine, weekStart } from './alerts.js';
+import { absenceOf, statusOf, doesVocal, isMine, weekStart } from './alerts.js';
 import { isSongPart, choirEvent } from './sundays.js';
 
 // The numbers behind the faithfulness report (Admin › Faithfulness).
@@ -64,7 +64,7 @@ export function buildReport({ members, sundays, rehearsals, parts, entries, atte
       if (!has && until >= today) return null;
       return { id: x.part.id, date: x.date, part: x.part.name, at, status: !has ? 'missing' : !at ? 'unknown' : at <= until ? 'ontime' : 'late' };
     }).filter(Boolean);
-    const training = (m.roles || []).includes('choir')
+    const training = doesVocal(m)
       ? weeks.filter((w) => addDays(w, 6) >= joined).map((w) => ({ week: w, status: doneWeeks.has(m.id + '|' + w) ? 'done' : addDays(w, 6) < today ? 'missed' : 'open' })).filter((w) => w.status === 'done' || (w.status === 'missed' && w.week > firstWeek))
       : [];
     const count = (rows, ok) => ({ done: rows.filter((r) => r.status === ok).length, all: rows.length });

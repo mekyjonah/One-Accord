@@ -13,6 +13,7 @@ import Services from './pages/Services.jsx';
 import AudioPage from './pages/AudioPage.jsx';
 import MySongs from './pages/MySongs.jsx';
 import Vocal from './pages/Vocal.jsx';
+import { doesVocal } from './lib/alerts.js';
 import EventsPage from './pages/Events.jsx';
 import CalendarPage from './pages/Calendar.jsx';
 import Roster from './pages/Roster.jsx';
@@ -89,6 +90,7 @@ function AppInner() {
     admin: session.admin, roles: myRoles,
     // The name people see for this person (the admin can set a name in Admin › Name & passwords).
     myName: session.admin ? (settingsRows?.find((r) => r.id === 'admin_name')?.value || 'Admin') : meMember?.name || '', fs, me: meMember, members: members || [],
+    vocal: session.admin || doesVocal(meMember), // the vocal training is only for the choir (and the admin)
     perms, leader, can: (p) => perms.includes(p), staff: perms.some(isStaffPerm),
     // Leaders, the admin and people with the Moderate right may prepare every service; planned moderators their own.
     prepAll: session.admin || perms.length > 0,
@@ -107,7 +109,7 @@ function AppInner() {
   else if (route[0] === 'mysongs' || route[0] === 'mynotes') page = <MySongs ctx={ctx} />;
   else if (route[0] === 'inbox') page = <Inbox ctx={ctx} />;
   else if (route[0] === 'audio') page = <AudioPage ctx={ctx} />;
-  else if (route[0] === 'vocal') page = <Vocal ctx={ctx} lesson={route[1]} />;
+  else if (route[0] === 'vocal' && ctx.vocal) page = <Vocal ctx={ctx} lesson={route[1]} />;
   else if (route[0] === 'loops') page = <AudioPage ctx={ctx} openLoops />;
   else if (route[0] === 'roster') page = <Roster ctx={ctx} sub={route[1]} who={route[2]} />;
   else if (route[0] === 'present') page = <Presenter ctx={ctx} sundayId={route[1]} />;

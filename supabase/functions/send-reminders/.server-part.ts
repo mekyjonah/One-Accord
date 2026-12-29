@@ -209,6 +209,7 @@ async function runChurch(server: webpush.ApplicationServer, now: ReturnType<type
   }
 
   // Weekly vocal training: only to singers who have not finished a lesson this week
+  const singers = members.filter((m) => (m.roles || []).includes('choir') && !['Band', 'Media', 'Not singing'].includes(m.section)); // same as doesVocal in src/lib/alerts.js
   for (const id of ['vocal', 'vocal_2', 'vocal_3']) {
     const v = R[id];
     if (!v.on) continue;
@@ -218,7 +219,7 @@ async function runChurch(server: webpush.ApplicationServer, now: ReturnType<type
     if (error) { console.error('vocal', error.message); continue; }
     const ok = new Set((finished || []).map((x: any) => x.member_key));
     const lesson = ['Breath and warm-up', 'Five-note scale', 'Full scale', 'Jumps', 'Hit the note'][(Math.floor(toMin(monday) / 10080) + 2) % 5]; // same as lessonOfWeek in src/lib/vocal.js
-    for (const m of withRoles(v.roles)) if (!ok.has(m.id)) await send(id, m.id, monday, fill(v.text, { title: lesson }), '#/vocal');
+    for (const m of singers) if (!ok.has(m.id)) await send(id, m.id, monday, fill(v.text, { title: lesson }), '#/vocal');
   }
 
   // Rehearsals
