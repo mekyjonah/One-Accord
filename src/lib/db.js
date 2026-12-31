@@ -439,6 +439,30 @@ async function churchId() {
   if (!myChurchId && supa) myChurchId = await supa.rpc('my_church').then((r) => r.data).catch(() => null);
   return myChurchId;
 }
+// ---------- Who is in the app right now ----------
+// Every open app says "I'm here" on a live channel of its own church (only the member's id, never a name) and stops when
+// it is closed or in the background. Nothing is stored. watch(keys) is only given by those who may see the list.
+let leaving = Promise.resolve();
+export function joinOnline(key, watch) {
+  if (!supa) { watch?.([key]); return () => {}; }
+  let ch = null, off = false, ready = false;
+  const here = () => { if (ch && ready) (document.hidden ? ch.untrack() : ch.track({ at: Date.now() })).catch(() => {}); };
+  leaving.then(churchId).then((church) => {
+    if (off || !church) return;
+    ch = supa.channel('online-' + church, { config: { presence: { key } } });
+    if (watch) ch.on('presence', { event: 'sync' }, () => watch(Object.keys(ch.presenceState())));
+    ch.subscribe((status) => {
+      ready = status === 'SUBSCRIBED';
+      if (ready) here(); else if (!off) watch?.(null); // no connection: better no number than a wrong one
+    });
+  }).catch(() => {});
+  document.addEventListener('visibilitychange', here);
+  return () => {
+    off = true; document.removeEventListener('visibilitychange', here);
+    if (ch) leaving = supa.removeChannel(ch).catch(() => {});
+  };
+}
+
 export async function signIn(isAdmin, password, code = '') {
   code = (code || 'newlife').trim().toLowerCase();
   if (supa) {
