@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { RHYTHMS, KEYS, rhythmById, createLoop, loopLabel, ALL_LOOPS, playKey, loopNums, KEY_PREVIEW_SECONDS } from '../lib/loops.js';
 import { useLocal, useRows } from '../lib/useData.js';
 import { insert, update, select } from '../lib/db.js';
-import { guessLate, startLate, openTakes } from '../lib/voiceSync.js';
+import { guessLate, startLate, openTakes, softTop } from '../lib/voiceSync.js';
 import VoiceFit from './VoiceFit.jsx';
 
 const FIT_MAX = 8 * 60; // longer recordings are saved as they are (the phone's memory)
@@ -121,7 +121,7 @@ export default function Recorder({ onDone, onClose, maxSeconds = 900, name = 'Re
   const [trying, setTrying] = useState(false);
   const loopRef = useRef(null);
   const chunks = useRef([]);
-  const [take, setTake] = useState(null); // recorded with a loop, waiting for "Save recording"
+  const [take, setTake] = useState(null); // recorded, waiting for "Save recording"
   const [opening, setOpening] = useState(false);
   const waiting = useRef(null); // saved on leaving the page, so no recording is lost
   const finish = (file, x) => { waiting.current = null; setTake(null); onDone(file, x.secs, x.title); };
@@ -152,8 +152,17 @@ export default function Recorder({ onDone, onClose, maxSeconds = 900, name = 'Re
       const stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: false, autoGainControl: false } });
       const mic = ac.createMediaStreamSource(stream);
       const dest = ac.createMediaStreamDestination();
-      mic.connect(dest);
-      let l = null, wait = null, both = null, rawMr = null, guess = 0, late = 0;
+      // The recording as it runs (kept if it is very long or the page is left): voice evened out and louder.
+      const even = ac.createDynamicsCompressor(); even.threshold.value = -38; even.ratio.value = 4; even.attack.value = 0.006; even.release.value = 0.2;
+      const up = ac.createGain(); up.gain.value = 5;
+      const top = softTop(ac);
+      mic.connect(even); even.connect(up); up.connect(top.in); top.out.connect(dest);
+      // The same again untouched, voice left and loop right, for the sound and the timing afterwards.
+      const both = ac.createChannelMerger(2);
+      const one = () => { const g = ac.createGain(); g.channelCount = 1; g.channelCountMode = 'explicit'; return g; };
+      const v = one(); mic.connect(v); v.connect(both, 0, 0);
+      const d2 = ac.createMediaStreamDestination(); both.connect(d2);
+      let l = null, wait = null, free = () => {}, rawMr = null, guess = 0, late = 0;
       const raw = [];
       if (rhythmById(loopCfg.id)) {
         l = ensureLoop(); l.set(loopCfg);
@@ -161,14 +170,9 @@ export default function Recorder({ onDone, onClose, maxSeconds = 900, name = 'Re
           // In the recording the loop waits as long as the voice needs to arrive.
           guess = guessLate(ac, stream); late = startLate(guess);
           wait = ac.createDelay(1); wait.delayTime.value = late;
-          l.out.connect(wait); wait.connect(dest);
-          // The same again with voice left and loop right, to correct it afterwards.
-          both = ac.createChannelMerger(2);
-          const one = () => { const g = ac.createGain(); g.channelCount = 1; g.channelCountMode = 'explicit'; return g; };
-          const v = one(), m = one(); mic.connect(v); v.connect(both, 0, 0); l.out.connect(m); m.connect(both, 0, 1);
-          const d2 = ac.createMediaStreamDestination(); both.connect(d2);
-          both.free = () => { try { l.out.disconnect(m); l.out.disconnect(wait); } catch { /* gone */ } both.disconnect(); };
-          try { rawMr = new MediaRecorder(d2.stream, { audioBitsPerSecond: 160000 }); rawMr.ondataavailable = (e) => e.data.size && raw.push(e.data); } catch { rawMr = null; }
+          l.out.connect(wait); wait.connect(top.in);
+          const m = one(); l.out.connect(m); m.connect(both, 0, 1);
+          free = () => { try { l.out.disconnect(m); l.out.disconnect(wait); } catch { /* gone */ } };
         }
         const fresh = !l.playing;
         if (fresh) l.start();
@@ -176,6 +180,7 @@ export default function Recorder({ onDone, onClose, maxSeconds = 900, name = 'Re
         if (wait) setTimeout(() => { guess = guessLate(ac, stream); late = startLate(guess); wait.delayTime.value = late; }, fresh ? 400 : 0);
         setTrying(true);
       }
+      try { rawMr = new MediaRecorder(d2.stream, { audioBitsPerSecond: 256000 }); rawMr.ondataavailable = (e) => e.data.size && raw.push(e.data); } catch { rawMr = null; }
       const mr = new MediaRecorder(dest.stream, { audioBitsPerSecond: 96000 });
       chunks.current = [];
       mr.ondataavailable = (e) => e.data.size && chunks.current.push(e.data);
@@ -193,11 +198,11 @@ export default function Recorder({ onDone, onClose, maxSeconds = 900, name = 'Re
         const file = new File(chunks.current, `${name} ${when}.${ext}`.replace(/[/:]/g, '-'), { type });
         recNow.current = null; setRec(null); setSecs(0);
         const x = { file, secs, title: `${name} · ${when}${rhythmById(loopCfg.id) ? ' · ' + loopLabel(loopCfg) : ''}` };
-        if (!rawMr || gone.current) { both?.free(); onDone(file, secs, x.title); return; }
+        if (!rawMr || gone.current) { free(); onDone(file, secs, x.title); return; }
         waiting.current = x; setOpening(true);
-        await rawDone; both.free();
+        await rawDone; free();
         let buf = null;
-        if (secs <= FIT_MAX) { try { buf = await openTakes(new Blob(raw, { type: rawMr.mimeType })); } catch { /* keep the finished file */ } }
+        if (secs <= FIT_MAX) { try { buf = await openTakes(new Blob(raw, { type: rawMr.mimeType }), secs, !!wait); } catch { /* keep the finished file */ } }
         setOpening(false);
         if (waiting.current !== x) return; // the page was left: already saved
         if (buf) setTake({ ...x, buf, guess, late }); else finish(file, x);
