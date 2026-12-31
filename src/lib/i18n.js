@@ -2,6 +2,12 @@
 // words on screen (buttons, menus, help texts) using the list below. Song words, names and
 // anything inside data-no-translate are never changed.
 const WORDS = {
+  // Who is online
+  "online": ["en ligne", "online"],
+  "In the app right now": ["Dans l’appli en ce moment", "Gerade in der App"],
+  "You": ["Toi", "Du"],
+  "Someone new": ["Quelqu’un de nouveau", "Jemand Neues"],
+  "Only the admin and leaders for the members see this list. A person disappears when they close the app or put it in the background.": ["Seuls l’admin et les responsables des membres voient cette liste. Une personne disparaît quand elle ferme l’appli ou la met en arrière-plan.", "Nur der Admin und Leiter für die Mitglieder sehen diese Liste. Wer die App schließt oder in den Hintergrund legt, verschwindet."],
   // Voice and loop in time
   "Listen before you save": ["Écoute avant d’enregistrer", "Hör es dir vor dem Speichern an"],
   "Sound of the voice": ["Son de la voix", "Klang der Stimme"],

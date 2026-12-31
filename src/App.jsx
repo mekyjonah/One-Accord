@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { refreshPushOwner } from './lib/push.js';
-import { currentSession, signOut, DEMO, seedDemo, rpc, forgetSavedLists, gatherForOffline } from './lib/db.js';
+import { currentSession, signOut, DEMO, seedDemo, rpc, forgetSavedLists, gatherForOffline, joinOnline } from './lib/db.js';
 import { useHashRoute, useLocal, go, useRows, openAt } from './lib/useData.js';
 import { demoSeed } from './lib/seed.js';
 import Login, { MemberLogin } from './pages/Login.jsx';
@@ -71,6 +71,13 @@ function AppInner() {
   useEffect(() => { document.documentElement.style.setProperty('--fs', fs + 'px'); }, [fs]);
   useEffect(() => { if (session && (session.admin || me)) { refreshPushOwner(); gatherForOffline(); } }, [session, me]);
 
+  // Tell the others "I'm in the app"; only the admin and leaders with the members right get the list.
+  const [online, setOnline] = useState(null);
+  const isAdmin = !!session?.admin;
+  const seesOnline = isAdmin || !!(me && members?.find((m) => m.id === me && m.active !== false)?.permissions?.includes('members'));
+  const onlineKey = isAdmin ? 'admin' : session && me ? me : '';
+  useEffect(() => { if (!onlineKey) return undefined; const leave = joinOnline(onlineKey, seesOnline ? setOnline : null); return () => { leave(); setOnline(null); }; }, [onlineKey, seesOnline]);
+
   if (session === undefined) return stuck ? <NoConnection onRetry={findSession} /> : null;
   if (!session) return <Login onDone={() => currentSession().then(setSession)} />;
   if (route[0] === 'stage') return <Stage sundayId={route[1]} />;
@@ -96,7 +103,7 @@ function AppInner() {
     // Leaders, the admin and people with the Moderate right may prepare every service; planned moderators their own.
     prepAll: session.admin || perms.length > 0,
     bigger: () => setFs(Math.min(26, fs + 2)), smaller: () => setFs(Math.max(12, fs - 2)),
-    logout,
+    logout, online: seesOnline ? online : null, onlineKey,
   };
 
   if (route[0] === 'prompter') return <Teleprompter ctx={ctx} sundayId={route[1]} />;

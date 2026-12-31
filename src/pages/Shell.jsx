@@ -3,6 +3,7 @@ import { useRows, go, useCanGoBack, goBack, useYear, setDefaultYear, useChoirNam
 import { monthKey, monthName, dayLabel, MONTH_COLORS, todayISO } from '../lib/dates.js';
 import { defaultSunday } from '../lib/sundays.js';
 import UndoBar from '../components/UndoBar.jsx';
+import Online from '../components/Online.jsx';
 import ToTop from '../components/ToTop.jsx';
 import { useInbox } from '../lib/inbox.js';
 import { useTodo } from '../lib/todo.js';
@@ -120,6 +121,7 @@ export default function Shell({ ctx, route, children }) {
       <main className="main">
         <div className="main-top">
           <UndoBar back={canBack ? goBack : null} />
+          <Online ctx={ctx} />
         </div>
         {children}
       </main>
