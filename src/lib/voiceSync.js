@@ -4,14 +4,14 @@
 // recording, and the correction is remembered on this phone.
 import { store } from './store.js';
 
-const KEY = 'oa-voice-shift'; // seconds on top of the phone's own guess
+const KEY = 'oa-voice-shift2'; // seconds on top of the phone's own guess
 export const MAX_LATE = 0.8;
 const clamp = (v) => Math.min(MAX_LATE, Math.max(0, v));
 const saved = () => { const v = Number(store.get(KEY)); return Number.isFinite(v) ? v : 0; };
 export function guessLate(ac, stream) {
   const out = (ac.baseLatency || 0.01) + (ac.outputLatency || 0.04);
   const mic = stream?.getAudioTracks()[0]?.getSettings?.().latency || 0.01;
-  return out + mic + 0.03;
+  return Math.max(0, out + mic - 0.01); // fitted on Bea's phone (31 Dec 2026): the first guess was 40 ms too much
 }
 export const startLate = (guess) => clamp(guess + saved());
 export const rememberLate = (guess, late) => store.set(KEY, String(late - guess));
