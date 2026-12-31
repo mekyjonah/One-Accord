@@ -4,6 +4,7 @@ import { useRows } from '../lib/useData.js';
 import SongSheet from '../components/SongSheet.jsx';
 import { t } from '../lib/i18n.js';
 import { firstLyric } from '../lib/sheet.js';
+import { noAutoDot } from '../lib/noAutoDot.js';
 
 const LANGS = ['English', 'German', 'French', 'Igbo', 'Yoruba', 'Twi', 'Lingala', 'Swahili', 'Other'];
 
@@ -64,8 +65,8 @@ export default function SongEditor({ ctx, song, onDone: done }) {
         <h1 style={{ margin: 0, fontSize: 24 }}>{song ? 'Edit song' : 'Add a song'}</h1>
         <div className="row">
           <button className="btn" onClick={cancel}>Cancel</button>
-          {ctx.can('songs') && song?.status === 'pending' && <button className="btn" onClick={() => save(true)}>Save and approve</button>}
-          <button className="btn primary" onClick={() => save(false)}>Save</button>
+          {ctx.can('songs') && song?.status === 'pending' && <button className="btn primary" onClick={() => save(true)}>Save and approve</button>}
+          <button className={'btn' + (ctx.can('songs') && song?.status === 'pending' ? '' : ' primary')} onClick={() => save(false)}>Save</button>
         </div>
       </div>
       {draft && changed && <p className="card" role="status">These are your words from before that were not saved yet. Tap Save to keep them, or Cancel to drop them.</p>}
@@ -80,7 +81,7 @@ export default function SongEditor({ ctx, song, onDone: done }) {
             <label className="field">Key<input className="input" value={f.default_key} onChange={set('default_key')} /></label>
           </div>
           <label className="field">Words with numbers / chords
-            <textarea className="textarea mono" style={{ minHeight: 360, fontSize: 14, whiteSpace: 'pre', overflowX: 'auto' }} spellCheck={false} value={f.sheet} onChange={set('sheet')} />
+            <textarea className="textarea mono" style={{ minHeight: 360, fontSize: 14, whiteSpace: 'pre', overflowX: 'auto' }} spellCheck={false} autoCorrect="off" autoComplete="off" value={f.sheet} onChange={(e) => { const sheet = noAutoDot(e.target, f.sheet); setF({ ...f, sheet }); }} />
           </label>
           <div className="muted" style={{ fontSize: 13 }}>{SHEET_HELP}</div>
           {ctx.can('songs') && song && (

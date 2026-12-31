@@ -1,7 +1,7 @@
 import { singers } from '../lib/alerts.js';
 import { useState } from 'react';
 import SongSheet from '../components/SongSheet.jsx';
-import { useLocal, go, useRows } from '../lib/useData.js';
+import { useLocal, go, useRows, spotNow } from '../lib/useData.js';
 import PartAudio from '../components/PartAudio.jsx';
 import { insert, update, remove, saveField } from '../lib/db.js';
 import { LiveInput, SingerInput } from '../components/LiveInput.jsx';
@@ -45,7 +45,8 @@ export function useView(ctx) {
 }
 
 export default function SundayPage({ ctx: ctx0, sundayId }) {
-  const [openPart, setOpenPart] = useState(null);
+  // Coming back from a song: the band view opens the part of that song again.
+  const [openPart, setOpenPart] = useState(() => spotNow().replace(/^part-/, '') || null);
   const usual = useServiceTime();
   const { sunday, parts: allParts, byPart, songs, songById, order, loading, sundays } = useSunday(sundayId);
   const { rows: audio } = useRows('part_audio', { sunday_id: sunday?.id || '__none__' });
@@ -74,7 +75,7 @@ export default function SundayPage({ ctx: ctx0, sundayId }) {
   const isEv = sunday.kind === 'event';
   const nextEvent = (sundays || []).filter((s) => s.kind === 'event' && s.date >= todayISO() && daysUntil(s.date) <= 60).sort((a, b) => a.date.localeCompare(b.date))[0];
   const showProgramme = !isEv || sunday.choir_sings !== false;
-  const openSong = (entryId) => go(`sunday/${sunday.id}/song/${order.findIndex((o) => o.entry.id === entryId)}`);
+  const openSong = (entryId, edit) => go(`sunday/${sunday.id}/song/${order.findIndex((o) => o.entry.id === entryId)}${edit ? '/edit' : ''}`);
 
   const addSong = async (part, song) => {
     const list = byPart[part.id];
@@ -132,7 +133,7 @@ export default function SundayPage({ ctx: ctx0, sundayId }) {
               const list = byPart[p.id];
               const open = openPart === p.id;
               return (
-                <section key={p.id} className={'band-part' + (open ? ' open' : '')}>
+                <section key={p.id} id={'part-' + p.id} className={'band-part' + (open ? ' open' : '')}>
                   <button className="band-part-head" style={{ borderColor: p.color }} aria-expanded={open} onClick={(ev) => { const el = ev.currentTarget; setOpenPart(open ? null : p.id); if (!open) setTimeout(() => el.scrollIntoView({ behavior: 'smooth', block: 'start' }), 50); }}>
                     <h2 style={{ color: p.color }}>{p.name}</h2>
                     <span className="band-key">Key: {p.band_key || '—'}</span>
@@ -152,6 +153,7 @@ export default function SundayPage({ ctx: ctx0, sundayId }) {
                         <h3 className="band-song-title">
                           <span className="n">{i + 1}.</span>{s.title}{s.version_label && <span className="v"> · {s.version_label}</span>}
                           {s.default_key && <span className="v"> · usual key {s.default_key}</span>}
+                          {s.status === 'pending' && <span className="badge" style={{ marginLeft: 6 }}>new – waiting for admin</span>}
                         </h3>
                         <SongSheet sheet={s.sheet} mode="band" />
                       </article>
@@ -169,7 +171,7 @@ export default function SundayPage({ ctx: ctx0, sundayId }) {
           {parts.map((p) => {
             const list = byPart[p.id];
             return (
-              <section key={p.id} className="card">
+              <section key={p.id} id={'part-' + p.id} className="card">
                 <div className="part-head">
                   <h2 style={{ color: p.color }}><span className="dot" style={{ background: p.color }} />{p.name}</h2>
                   {view !== 'choir' && <span style={{ fontSize: view === 'band' ? 15 : 13 }}>Key: <b style={{ fontWeight: 800 }}>{p.band_key || '—'}</b></span>}
@@ -198,7 +200,7 @@ export default function SundayPage({ ctx: ctx0, sundayId }) {
                       <li key={e.id} className="songrow">
                         <button className="songbtn" onClick={() => openSong(e.id)}>
                           <span className="n">{i + 1}</span>
-                          <span>{s.title}{s.version_label && <span className="v"> · {s.version_label}</span>}{s.status === 'pending' && <span className="badge" style={{ marginLeft: 6 }}>new</span>}</span>
+                          <span>{s.title}{s.version_label && <span className="v"> · {s.version_label}</span>}{s.status === 'pending' && <span className="badge">new – waiting for admin</span>}</span>
                         </button>
                         {view === 'choir' && (
                           <>
@@ -206,6 +208,12 @@ export default function SundayPage({ ctx: ctx0, sundayId }) {
                             <button className="tiny" aria-label="Move down" onClick={() => move(p, i, 1)} disabled={i === list.length - 1}><Down width={16} /></button>
                             <button className="tiny" aria-label="Remove from list" onClick={() => remove('sunday_songs', e.id)}><X width={16} /></button>
                           </>
+                        )}
+                        {s.status === 'pending' && ctx.can('songs') && (
+                          <div className="row song-new">
+                            <button className="btn small primary" onClick={() => openSong(e.id, true)}>Edit and approve</button>
+                            <a className="btn small" href={'#/library/' + s.id}>View in song library</a>
+                          </div>
                         )}
                       </li>
                     );
