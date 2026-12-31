@@ -115,7 +115,7 @@ function AppInner() {
   else if (route[0] === 'present') page = <Presenter ctx={ctx} sundayId={route[1]} />;
   else if (route[0] === 'library') page = route[1] ? <SongPage ctx={ctx} songId={route[1]} /> : <Library ctx={ctx} />;
   else if (route[0] === 'admin' && ctx.staff) page = <Admin ctx={ctx} tab={route[1] || 'alerts'} />;
-  else if (route[0] === 'sunday' && route[2] === 'song') page = <SongPage ctx={ctx} sundayId={route[1]} index={Number(route[3])} />;
+  else if (route[0] === 'sunday' && route[2] === 'song') page = <SongPage ctx={ctx} sundayId={route[1]} index={Number(route[3])} edit={route[4] === 'edit'} />;
   else if (route[0] === 'sunday') page = <SundayPage ctx={ctx} sundayId={route[1] || null} />;
   else page = <Home ctx={ctx} />;
 

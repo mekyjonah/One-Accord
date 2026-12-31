@@ -63,7 +63,7 @@ export default function Library({ ctx }) {
         {!songs && <p className="muted">Loading…</p>}
         <div className="lib-list">
           {shown.map((s) => (
-            <button key={s.id} className={'lib-item' + (picked?.has(s.id) ? ' picked' : '')} aria-pressed={picked ? picked.has(s.id) : undefined} onClick={() => { if (!picked) { go('library/' + s.id); return; } const n = new Set(picked); if (n.has(s.id)) n.delete(s.id); else n.add(s.id); setPicked(n); }}>
+            <button key={s.id} id={'song-' + s.id} className={'lib-item' + (picked?.has(s.id) ? ' picked' : '')} aria-pressed={picked ? picked.has(s.id) : undefined} onClick={() => { if (!picked) { go('library/' + s.id); return; } const n = new Set(picked); if (n.has(s.id)) n.delete(s.id); else n.add(s.id); setPicked(n); }}>
               {picked && <span className={'pick-box' + (picked.has(s.id) ? ' on' : '')} aria-hidden="true">{picked.has(s.id) ? '✓' : ''}</span>}
               <b style={{ fontWeight: 600 }}>{s.title}</b>{s.version_label && <span className="muted"> · {s.version_label}</span>}
               {s.status === 'pending' && <span className="badge" style={{ marginLeft: 6 }}>new</span>}

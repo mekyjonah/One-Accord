@@ -47,7 +47,7 @@ export default function MediaView({ sunday, parts, byPart, songById }) {
           const isSermon = !part && !isAnn && SERMON.test(title);
           const color = part?.color || (isAnn ? 'var(--a-roster)' : isSermon ? 'var(--a-bible)' : 'var(--gold)');
           return (
-            <li key={it.id} className={'pl-item' + (i === cur ? ' now' : cur >= 0 && i < cur ? ' past' : '')}>
+            <li key={it.id} id={part ? 'part-' + part.id : undefined} className={'pl-item' + (i === cur ? ' now' : cur >= 0 && i < cur ? ' past' : '')}>
               <div className="pl-row">
                 <span className="pl-time">{times ? hhmm(times[i].start) : i + 1}</span>
                 <span className="pl-bar" style={{ background: color }} />
@@ -63,7 +63,7 @@ export default function MediaView({ sunday, parts, byPart, songById }) {
                     const k = e.id; const o = !!open[k];
                     return (
                       <li key={k}>
-                        <button className="pl-song" aria-expanded={o} onClick={() => toggle(k)}><span className="n">{j + 1}.</span><span>{s.title}{s.version_label && <span className="muted"> · {s.version_label}</span>}</span><span className="chev">{o ? '▴' : '▾'}</span></button>
+                        <button className="pl-song" aria-expanded={o} onClick={() => toggle(k)}><span className="n">{j + 1}.</span><span>{s.title}{s.version_label && <span className="muted"> · {s.version_label}</span>}{s.status === 'pending' && <span className="badge" style={{ marginLeft: 6 }}>new – waiting for admin</span>}</span><span className="chev">{o ? '▴' : '▾'}</span></button>
                         {o && <div className="pl-words"><SongSheet sheet={s.sheet} mode="media" /></div>}
                       </li>
                     );

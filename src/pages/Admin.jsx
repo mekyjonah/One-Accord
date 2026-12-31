@@ -1,3 +1,4 @@
+import { noAutoDot } from '../lib/noAutoDot.js';
 import { useState, useEffect } from 'react';
 import { useRows, go, useYear } from '../lib/useData.js';
 import SongImport from '../components/SongImport.jsx';
@@ -384,7 +385,7 @@ function Import({ ctx }) {
         <div className="card" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
           <b>Paste songs from OneNote</b>
           <div className="muted" style={{ fontSize: 14 }}>Open a page in Song Progressions, select everything (Ctrl+A), copy (Ctrl+C) and paste it here. One empty line = new part of the same song. Two or more empty lines = a new song.</div>
-          <textarea className="textarea mono" style={{ fontSize: 13 }} value={text} onChange={(e) => setText(e.target.value)} aria-label="Pasted songs" />
+          <textarea className="textarea mono" style={{ fontSize: 13 }} value={text} onChange={(e) => setText(noAutoDot(e.target, text))} aria-label="Pasted songs" />
           <div className="row">
             <label className="field" style={{ flexDirection: 'row', alignItems: 'center' }}>Language
               <select className="input" style={{ width: 160 }} value={lang} onChange={(e) => setLang(e.target.value)}>{['English', 'French', 'German', 'Igbo', 'Yoruba', 'Twi', 'Lingala', 'Other'].map((l) => <option key={l}>{l}</option>)}</select>
@@ -408,7 +409,7 @@ function Import({ ctx }) {
                 {existing.has(fold(x.title)) && <span className="badge">already in library</span>}
                 {i < items.length - 1 && <button className="btn small" onClick={() => joinNext(i)}>Join with next</button>}
               </div>
-              <textarea className="textarea mono" style={{ fontSize: 12, minHeight: 120 }} value={x.sheet} onChange={(e) => setItem(i, { sheet: e.target.value })} aria-label="Words" />
+              <textarea className="textarea mono" style={{ fontSize: 12, minHeight: 120 }} value={x.sheet} onChange={(e) => setItem(i, { sheet: noAutoDot(e.target, x.sheet) })} aria-label="Words" />
             </div>
           ))}
         </>

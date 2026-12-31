@@ -110,9 +110,9 @@ h1, h2, h3 { letter-spacing: -0.015em; }
 .meta { display: grid; grid-template-columns: 1fr 90px; gap: 8px; padding-bottom: 10px; border-bottom: 1px solid var(--line2); margin-bottom: 6px; }
 .meta .input { min-height: 38px; padding: 6px 10px; font-size: 14px; }
 .songlist { list-style: none; margin: 0; padding: 0; }
-.songrow { display: flex; align-items: center; gap: 4px; border-radius: 8px; }
+.songrow { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; border-radius: 8px; }
 .songrow:hover { background: var(--accent-soft); }
-.songbtn { flex: 1; display: flex; gap: 12px; align-items: baseline; text-align: left; border: 0; background: transparent; padding: 9px 8px; font-size: var(--fs); color: var(--ink); min-height: 40px; }
+.songbtn { flex: 1; min-width: 0; display: flex; gap: 12px; align-items: baseline; text-align: left; border: 0; background: transparent; padding: 9px 8px; font-size: var(--fs); color: var(--ink); min-height: 40px; }
 .songbtn .n { color: var(--faint); font-size: 13px; width: 16px; flex-shrink: 0; }
 .songbtn .v { color: var(--muted); font-size: 12px; }
 .tiny { border: 0; background: transparent; width: 32px; height: 32px; border-radius: 8px; color: var(--faint); display: inline-flex; align-items: center; justify-content: center; }
@@ -492,6 +492,20 @@ button.chip:hover { border-color: var(--accent); }
   .view-row .text-size .icon-btn { width: 40px; min-width: 40px; }
 }
 .topbar > *, .topbar .row { min-width: 0; max-width: 100%; }
+.song-new { flex: 1 0 100%; gap: 6px; padding: 0 0 10px; }
+.song-new .btn { padding: 0 10px; }
+.songbtn .badge { display: block; width: fit-content; margin-top: 4px; }
+.view-row select.btn-select { width: 118px; flex: none; }
+/* The view switch (Choir, Media, Band …) is never squeezed by the buttons beside it: on phones it has its own full line. */
+.song-top .view-row { flex-wrap: wrap; }
+.song-top .view-row .seg { flex: none; }
+@media (max-width: 900px) {
+  .view-row { flex-wrap: wrap; }
+  .topbar .view-row, .song-top .view-row { width: 100%; }
+  .view-row .seg, .song-top .view-row .seg { flex: 1 0 100%; }
+  .view-row .seg button { flex: 1 0 auto; }
+}
+@media (max-width: 480px) { .view-row .seg button { padding: 0 8px; } }
 
 /* ===== Hymnal look (Dec 2026): serif titles, gold hairlines, soft paper cards ===== */
 h1, h2, .topbar h1, .settings h2, .login h1 { font-family: var(--serif); font-weight: 600; letter-spacing: -0.01em; }

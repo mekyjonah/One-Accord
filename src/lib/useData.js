@@ -52,16 +52,22 @@ const backListeners = new Set();
 let leaving = 0; // a Back is on its way (a double tap must not go back twice)
 
 // Return to the same spot. Lists load a moment later, so keep trying shortly, unless the person scrolls.
+// With an element id (one part of a service, one song in the library) that element goes to the top instead.
 let settle = null;
-function scrollBackTo(y) {
+let nextSpot = ''; // element id to show on the page that opens next
+let spot = ''; // element id the open page was asked to show
+export const spotNow = () => spot;
+function scrollBackTo(y, id = '') {
   clearInterval(settle);
   const t0 = Date.now();
-  const stop = () => { clearInterval(settle); settle = null; ['touchstart', 'wheel', 'keydown', 'pointerdown'].forEach((e) => window.removeEventListener(e, stop)); };
+  const stop = () => { clearInterval(settle); settle = null; if (trail[at]?.h === hashNow()) trail[at].y = window.scrollY; ['touchstart', 'wheel', 'keydown', 'pointerdown'].forEach((e) => window.removeEventListener(e, stop)); };
   ['touchstart', 'wheel', 'keydown', 'pointerdown'].forEach((e) => window.addEventListener(e, stop, { passive: true }));
   const step = () => {
-    const there = Math.abs(window.scrollY - y) < 2;
-    if (!there) window.scrollTo(0, y);
-    if (Date.now() - t0 > (there ? 1200 : 3000)) stop();
+    const el = id && document.getElementById(id);
+    const to = el ? Math.max(0, Math.min(el.getBoundingClientRect().top + window.scrollY - 12, document.documentElement.scrollHeight - window.innerHeight)) : y;
+    const there = Math.abs(window.scrollY - to) < 2;
+    if (!there) window.scrollTo(0, to);
+    if (Date.now() - t0 > (id && !el ? 8000 : there ? 1200 : 3000)) stop();
   };
   settle = setInterval(step, 40);
 }
@@ -74,17 +80,19 @@ window.addEventListener('popstate', restamp);
 window.addEventListener('click', restamp, true);
 window.addEventListener('hashchange', () => {
   leaving = 0;
+  spot = nextSpot; nextSpot = '';
   const known = window.history.state?.oa;
   if (known != null) { // back or forward to a page that was open before
     at = known;
     trail[at] = { y: 0, ...trail[at], h: hashNow() };
-    scrollBackTo(trail[at].y);
+    scrollBackTo(trail[at].y, spot);
   } else {
     at += 1;
     trail = [...trail.slice(0, at), { h: hashNow(), y: 0 }];
     window.history.replaceState({ oa: at }, '');
     clearInterval(settle); settle = null;
     window.scrollTo(0, 0);
+    if (spot) scrollBackTo(0, spot);
   }
   saveTrail();
   backListeners.forEach((fn) => fn(at));
@@ -93,6 +101,15 @@ window.addEventListener('hashchange', () => {
 export function openAt(hash) {
   window.history.replaceState({ oa: at }, '', window.location.pathname + window.location.search + hash);
   trail[at] = { h: hash, y: 0 };
+}
+// Open a page with one element at the top. If the person came from that page (only its own songs in between),
+// this goes back to it, so the Back button afterwards does not lead into the song again.
+export function backTo(hash, id) {
+  if (Date.now() - leaving < 600) return;
+  let i = at - 1;
+  while (i >= 0 && trail[i]?.h?.startsWith(hash + '/')) i--;
+  nextSpot = id;
+  if (i >= 0 && trail[i]?.h === hash) { leaving = Date.now(); window.history.go(i - at); } else window.location.hash = hash;
 }
 const inAdmin = (h) => /^#\/admin(\/|$)/.test(h || '');
 export function useCanGoBack() {
