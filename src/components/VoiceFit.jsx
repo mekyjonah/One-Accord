@@ -9,9 +9,10 @@ export default function VoiceFit({ take, ctx: ac, onSave, onAgain }) {
   const [on, setOn] = useState(false);
   const [busy, setBusy] = useState(false);
   const player = useRef(null);
-  const s = { late, studio: look.studio, vol: look.vol };
+  const loopVol = look.loopVol ?? 1;
+  const s = { late, studio: look.studio, vol: look.vol, loopVol };
   useEffect(() => () => player.current?.stop(), []);
-  useEffect(() => { player.current?.set({ late, studio: look.studio, vol: look.vol }); }, [late, look.studio, look.vol]);
+  useEffect(() => { player.current?.set({ late, studio: look.studio, vol: look.vol, loopVol }); }, [late, look.studio, look.vol, loopVol]);
   const stop = () => { player.current?.stop(); player.current = null; setOn(false); };
   const listen = () => {
     if (on) { stop(); return; }
@@ -41,6 +42,11 @@ export default function VoiceFit({ take, ctx: ac, onSave, onAgain }) {
       <label className="fit-line"><span>Volume of the voice</span>
         <input type="range" min="30" max="200" step="5" value={Math.round(look.vol * 100)} onChange={(e) => setLook({ ...look, vol: Number(e.target.value) / 100 })} disabled={busy} />
       </label>
+      {take.buf.loop && (
+        <label className="fit-line"><span>Volume of the loop</span>
+          <input type="range" min="0" max="200" step="5" value={Math.round(loopVol * 100)} onChange={(e) => setLook({ ...look, loopVol: Number(e.target.value) / 100 })} disabled={busy} />
+        </label>
+      )}
       {take.buf.loop && (
         <div className="fit-line"><span>Does the voice fit the loop?</span>
           <div className="small muted">If the voice comes too late, tap “Voice earlier” until it fits. This phone remembers it for the next recording.</div>

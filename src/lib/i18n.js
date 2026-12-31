@@ -8,6 +8,7 @@ const WORDS = {
   "Studio": ["Studio", "Studio"],
   "Natural": ["Naturel", "Natürlich"],
   "Volume of the voice": ["Volume de la voix", "Lautstärke der Stimme"],
+  "Volume of the loop": ["Volume de la boucle", "Lautstärke des Loops"],
   "Does the voice fit the loop?": ["La voix va-t-elle avec la boucle ?", "Passt die Stimme zum Loop?"],
   "If the voice comes too late, tap “Voice earlier” until it fits. This phone remembers it for the next recording.": ["Si la voix arrive trop tard, touche « Voix plus tôt » jusqu’à ce que ça aille. Ce téléphone s’en souvient pour le prochain enregistrement.", "Kommt die Stimme zu spät, tippe auf „Stimme früher“, bis es passt. Dieses Handy merkt es sich für die nächste Aufnahme."],
   "▶ Listen": ["▶ Écouter", "▶ Anhören"],

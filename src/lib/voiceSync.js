@@ -91,14 +91,14 @@ export function softTop(ac) {
   sh.curve = c; inp.connect(sh);
   return { in: inp, out: sh };
 }
-// The same wiring for listening and for saving. s = { late, studio, vol }
+// The same wiring for listening and for saving. s = { late, studio, vol, loopVol }
 function wire(ac, take, s) {
   const top = softTop(ac), src = [];
   const add = (buf, ...nodes) => { const b = ac.createBufferSource(); b.buffer = buf; let x = b; for (const nd of nodes) { x.connect(nd); x = nd; } x.connect(top.in); src.push(b); return b; };
   const gp = ac.createGain(), gs = ac.createGain(), gl = ac.createGain(), d = ac.createDelay(1);
-  gp.gain.value = s.studio ? 0 : s.vol; gs.gain.value = s.studio ? s.vol : 0; gl.gain.value = take.loopGain; d.delayTime.value = s.late;
+  gp.gain.value = s.studio ? 0 : s.vol; gs.gain.value = s.studio ? s.vol : 0; gl.gain.value = take.loopGain * s.loopVol; d.delayTime.value = s.late;
   add(take.plain, gp); add(take.studio, gs); if (take.loop) add(take.loop, d, gl);
-  return { src, out: top.out, set: (x) => { const t = ac.currentTime; d.delayTime.setTargetAtTime(x.late, t, 0.02); gp.gain.setTargetAtTime(x.studio ? 0 : x.vol, t, 0.03); gs.gain.setTargetAtTime(x.studio ? x.vol : 0, t, 0.03); } };
+  return { src, out: top.out, set: (x) => { const t = ac.currentTime; d.delayTime.setTargetAtTime(x.late, t, 0.02); gp.gain.setTargetAtTime(x.studio ? 0 : x.vol, t, 0.03); gs.gain.setTargetAtTime(x.studio ? x.vol : 0, t, 0.03); gl.gain.setTargetAtTime(take.loopGain * x.loopVol, t, 0.03); } };
 }
 export function playTakes(ac, take, s, onEnd) {
   const w = wire(ac, take, s);
