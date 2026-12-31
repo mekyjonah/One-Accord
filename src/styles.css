@@ -1469,3 +1469,6 @@ html[data-theme=dark] .cc-mname, html[data-theme=contrast] .cc-mname { color: va
 .fit-row .btn { flex: 1; }
 .voice-fit input[type=range] { width: 100%; accent-color: var(--accent); }
 .fit-ms { text-align: center; }
+.fit-line { display: flex; flex-direction: column; gap: 8px; font-size: 14px; font-weight: 600; }
+.fit-line .muted { font-weight: 400; }
+.fit-line .seg button { flex: 1; }

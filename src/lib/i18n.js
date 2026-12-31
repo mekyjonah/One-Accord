@@ -3,8 +3,13 @@
 // anything inside data-no-translate are never changed.
 const WORDS = {
   // Voice and loop in time
-  "Do your voice and the loop fit?": ["Ta voix et la boucle vont-elles ensemble ?", "Passen deine Stimme und der Loop zusammen?"],
-  "Listen first. If the voice comes too late, tap “Voice earlier” until it fits. This phone remembers it for the next recording.": ["Écoute d’abord. Si la voix arrive trop tard, touche « Voix plus tôt » jusqu’à ce que ça aille. Ce téléphone s’en souvient pour le prochain enregistrement.", "Hör es dir zuerst an. Kommt die Stimme zu spät, tippe auf „Stimme früher“, bis es passt. Dieses Handy merkt es sich für die nächste Aufnahme."],
+  "Listen before you save": ["Écoute avant d’enregistrer", "Hör es dir vor dem Speichern an"],
+  "Sound of the voice": ["Son de la voix", "Klang der Stimme"],
+  "Studio": ["Studio", "Studio"],
+  "Natural": ["Naturel", "Natürlich"],
+  "Volume of the voice": ["Volume de la voix", "Lautstärke der Stimme"],
+  "Does the voice fit the loop?": ["La voix va-t-elle avec la boucle ?", "Passt die Stimme zum Loop?"],
+  "If the voice comes too late, tap “Voice earlier” until it fits. This phone remembers it for the next recording.": ["Si la voix arrive trop tard, touche « Voix plus tôt » jusqu’à ce que ça aille. Ce téléphone s’en souvient pour le prochain enregistrement.", "Kommt die Stimme zu spät, tippe auf „Stimme früher“, bis es passt. Dieses Handy merkt es sich für die nächste Aufnahme."],
   "▶ Listen": ["▶ Écouter", "▶ Anhören"],
   "◀ Voice earlier": ["◀ Voix plus tôt", "◀ Stimme früher"],
   "Voice later ▶": ["Voix plus tard ▶", "Stimme später ▶"],
