@@ -123,6 +123,8 @@ export default function Recorder({ onDone, onClose, maxSeconds = 900, name = 'Re
   const chunks = useRef([]);
   const [take, setTake] = useState(null); // recorded, waiting for "Save recording"
   const [opening, setOpening] = useState(false);
+  const cancelled = useRef(false); // "Cancel" was tapped: nothing is saved
+  const [back, setBack] = useState(null); // brings a cancelled recording back, in case of a slip of the finger
   const waiting = useRef(null); // saved on leaving the page, so no recording is lost
   const finish = (file, x) => { waiting.current = null; setTake(null); onDone(file, x.secs, x.title); };
   const gone = useRef(false); const recNow = useRef(null);
@@ -146,7 +148,7 @@ export default function Recorder({ onDone, onClose, maxSeconds = 900, name = 'Re
   };
 
   const start = async () => {
-    setErr('');
+    setErr(''); setBack(null); cancelled.current = false;
     try {
       const ac = audioCtx();
       const stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: false, autoGainControl: false } });
@@ -198,14 +200,19 @@ export default function Recorder({ onDone, onClose, maxSeconds = 900, name = 'Re
         const file = new File(chunks.current, `${name} ${when}.${ext}`.replace(/[/:]/g, '-'), { type });
         recNow.current = null; setRec(null); setSecs(0);
         const x = { file, secs, title: `${name} · ${when}${rhythmById(loopCfg.id) ? ' · ' + loopLabel(loopCfg) : ''}` };
+        const open = async () => {
+          if (!rawMr) { onDone(file, secs, x.title); return; }
+          waiting.current = x; setOpening(true);
+          await rawDone; free();
+          let buf = null;
+          if (secs <= FIT_MAX) { try { buf = await openTakes(new Blob(raw, { type: rawMr.mimeType }), secs, !!wait); } catch { /* keep the finished file */ } }
+          setOpening(false);
+          if (waiting.current !== x) return; // the page was left: already saved
+          if (buf) setTake({ ...x, buf, guess, late }); else finish(file, x);
+        };
+        if (cancelled.current) { await rawDone; free(); if (!gone.current) setBack(() => open); return; }
         if (!rawMr || gone.current) { free(); onDone(file, secs, x.title); return; }
-        waiting.current = x; setOpening(true);
-        await rawDone; free();
-        let buf = null;
-        if (secs <= FIT_MAX) { try { buf = await openTakes(new Blob(raw, { type: rawMr.mimeType }), secs, !!wait); } catch { /* keep the finished file */ } }
-        setOpening(false);
-        if (waiting.current !== x) return; // the page was left: already saved
-        if (buf) setTake({ ...x, buf, guess, late }); else finish(file, x);
+        open();
       };
       mr.start(1000);
       if (rawMr) rawMr.start(1000);
@@ -214,6 +221,7 @@ export default function Recorder({ onDone, onClose, maxSeconds = 900, name = 'Re
     } catch { setErr('The microphone could not be opened. Please allow the microphone for this app and try again.'); }
   };
   const stop = () => { if (rec && rec.mr.state !== 'inactive') rec.mr.stop(); };
+  const cancel = () => { cancelled.current = true; stop(); };
   const mmss = (n) => `${Math.floor(n / 60)}:${String(n % 60).padStart(2, '0')}`;
 
   if (take) return <VoiceFit take={take} ctx={audioCtx} onSave={(f) => finish(f, take)} onAgain={() => { waiting.current = null; setTake(null); }} />;
@@ -227,8 +235,12 @@ export default function Recorder({ onDone, onClose, maxSeconds = 900, name = 'Re
         <label className="loop-mix"><input type="checkbox" checked={loopCfg.mix} disabled={!!rec} onChange={(e) => setLoopCfg({ ...loopCfg, mix: e.target.checked })} /> <span>Put the loop in the recording <span className="muted">(headphones give the cleanest sound)</span></span></label>
       )}
       {rec
-        ? <button className="btn rec-big on" onClick={stop}><span className="rec-dot" />Stop · {mmss(secs)}</button>
+        ? <>
+          <button className="btn rec-big on" onClick={stop}><span className="rec-dot" />Stop · {mmss(secs)}</button>
+          <button className="btn rec-cancel" onClick={cancel}>✕ Cancel recording</button>
+        </>
         : <button className="btn rec-big ready" onClick={start} disabled={typeof MediaRecorder === 'undefined'}><span className="rec-dot" />Start recording</button>}
+      {back && !rec && <div className="rec-back" role="status"><span>Recording cancelled. Nothing was saved.</span> <button className="btn small" onClick={() => { setBack(null); back(); }}>Bring it back</button></div>}
       {err && <div className="small" style={{ color: 'var(--danger)' }} role="alert">{err}</div>}
     </div>
   );
