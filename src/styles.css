@@ -494,6 +494,12 @@ button.chip:hover { border-color: var(--accent); }
 .topbar > *, .topbar .row { min-width: 0; max-width: 100%; }
 .song-new { flex: 1 0 100%; gap: 6px; padding: 0 0 10px; }
 .song-new .btn { padding: 0 10px; }
+/* Straight back to the top */
+.to-top { position: fixed; right: 18px; bottom: 28px; z-index: 44; width: 48px; height: 48px; border-radius: 50%; display: grid; place-items: center; background: var(--accent); color: var(--on-accent); border: 2px solid var(--gold); box-shadow: 0 6px 18px rgba(40,25,10,.28); cursor: pointer; }
+.to-top svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+body:has(.bible-bar) .to-top { bottom: 150px; }
+@media (max-width: 900px) { .to-top { right: 14px; bottom: calc(92px + env(safe-area-inset-bottom)); } body:has(.bible-bar) .to-top { bottom: 200px; } }
+@media print { .to-top { display: none; } }
 .songbtn .badge { display: block; width: fit-content; margin-top: 4px; }
 .view-row select.btn-select { width: 118px; flex: none; }
 /* The view switch (Choir, Media, Band …) is never squeezed by the buttons beside it: on phones it has its own full line. */
@@ -1458,3 +1464,8 @@ html[data-theme=dark] .cc-mname, html[data-theme=contrast] .cc-mname { color: va
 .notice { pointer-events: auto; display: flex; align-items: center; gap: 12px; max-width: 560px; background: var(--warn-soft); color: var(--warn-ink); border: 1px solid currentColor; border-radius: 12px; padding: 10px 14px; font-size: 15px; box-shadow: 0 4px 16px rgba(0,0,0,.18); }
 .notice.bad { background: var(--danger-soft); color: var(--danger-ink); }
 .no-connection ~ .notices { display: none; }
+
+/* Voice and loop in time */
+.fit-row .btn { flex: 1; }
+.voice-fit input[type=range] { width: 100%; accent-color: var(--accent); }
+.fit-ms { text-align: center; }

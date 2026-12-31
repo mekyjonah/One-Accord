@@ -3,6 +3,7 @@ import { useRows, go, useCanGoBack, goBack, useYear, setDefaultYear, useChoirNam
 import { monthKey, monthName, dayLabel, MONTH_COLORS, todayISO } from '../lib/dates.js';
 import { defaultSunday } from '../lib/sundays.js';
 import UndoBar from '../components/UndoBar.jsx';
+import ToTop from '../components/ToTop.jsx';
 import { useInbox } from '../lib/inbox.js';
 import { useTodo } from '../lib/todo.js';
 import { Cross, Book, Gear, Out, Users, Back, Star, Calendar, Up, Down, Home, More, Audio, Mic } from '../components/Icons.jsx';
@@ -122,6 +123,7 @@ export default function Shell({ ctx, route, children }) {
         </div>
         {children}
       </main>
+      <ToTop />
       {phone && (
         <nav className="tabbar" aria-label="Main sections">
           <a className={'area-home' + (section === '' ? ' on' : '')} href="#/"><Home width={22} height={22} /><span>Home</span></a>

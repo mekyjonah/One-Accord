@@ -28,6 +28,7 @@ import { ALL_PERMS, isStaffPerm, ALL_ROLES, rolesOf } from './lib/perms.js';
 import Teleprompter from './pages/Teleprompter.jsx';
 import { usePrefs } from './lib/prefs.js';
 import { clearHistory } from './lib/db.js';
+import { clearTyping } from './lib/typingUndo.js';
 import Splash from './components/Splash.jsx';
 import Notices, { NoConnection } from './components/Notices.jsx';
 
@@ -73,7 +74,7 @@ function AppInner() {
   if (session === undefined) return stuck ? <NoConnection onRetry={findSession} /> : null;
   if (!session) return <Login onDone={() => currentSession().then(setSession)} />;
   if (route[0] === 'stage') return <Stage sundayId={route[1]} />;
-  const logout = async () => { clearHistory(); await signOut(); setMe(null); setSession(null); go(''); };
+  const logout = async () => { clearHistory(); clearTyping(); await signOut(); setMe(null); setSession(null); go(''); };
   if (!session.admin && !members) return membersError ? <NoConnection onRetry={reloadMembers} /> : null;
   const meMember = members?.find((m) => m.id === me) || null;
   if (!session.admin && !meMember) {
