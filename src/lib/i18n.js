@@ -2,6 +2,16 @@
 // words on screen (buttons, menus, help texts) using the list below. Song words, names and
 // anything inside data-no-translate are never changed.
 const WORDS = {
+  // Voice and loop in time
+  "Do your voice and the loop fit?": ["Ta voix et la boucle vont-elles ensemble ?", "Passen deine Stimme und der Loop zusammen?"],
+  "Listen first. If the voice comes too late, tap “Voice earlier” until it fits. This phone remembers it for the next recording.": ["Écoute d’abord. Si la voix arrive trop tard, touche « Voix plus tôt » jusqu’à ce que ça aille. Ce téléphone s’en souvient pour le prochain enregistrement.", "Hör es dir zuerst an. Kommt die Stimme zu spät, tippe auf „Stimme früher“, bis es passt. Dieses Handy merkt es sich für die nächste Aufnahme."],
+  "▶ Listen": ["▶ Écouter", "▶ Anhören"],
+  "◀ Voice earlier": ["◀ Voix plus tôt", "◀ Stimme früher"],
+  "Voice later ▶": ["Voix plus tard ▶", "Stimme später ▶"],
+  "Move the voice earlier or later": ["Avancer ou retarder la voix", "Stimme früher oder später schieben"],
+  "Save recording": ["Enregistrer la prise", "Aufnahme speichern"],
+  "Throw away and record again": ["Jeter et recommencer", "Verwerfen und neu aufnehmen"],
+  "Opening your recording…": ["Ouverture de l’enregistrement…", "Aufnahme wird geöffnet…"],
   // New songs in the song list
   "Back to the top": ["Retour en haut", "Ganz nach oben"],
   "new – waiting for admin": ["nouveau – en attente de l’admin", "neu – wartet auf den Admin"],

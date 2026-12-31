@@ -1464,3 +1464,8 @@ html[data-theme=dark] .cc-mname, html[data-theme=contrast] .cc-mname { color: va
 .notice { pointer-events: auto; display: flex; align-items: center; gap: 12px; max-width: 560px; background: var(--warn-soft); color: var(--warn-ink); border: 1px solid currentColor; border-radius: 12px; padding: 10px 14px; font-size: 15px; box-shadow: 0 4px 16px rgba(0,0,0,.18); }
 .notice.bad { background: var(--danger-soft); color: var(--danger-ink); }
 .no-connection ~ .notices { display: none; }
+
+/* Voice and loop in time */
+.fit-row .btn { flex: 1; }
+.voice-fit input[type=range] { width: 100%; accent-color: var(--accent); }
+.fit-ms { text-align: center; }
