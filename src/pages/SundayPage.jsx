@@ -1,7 +1,7 @@
 import { singers } from '../lib/alerts.js';
 import { useState } from 'react';
 import SongSheet from '../components/SongSheet.jsx';
-import { useLocal, go, useRows, spotNow } from '../lib/useData.js';
+import { useLocal, go, useRows, spotNow, usePageState } from '../lib/useData.js';
 import PartAudio from '../components/PartAudio.jsx';
 import { insert, update, remove, saveField } from '../lib/db.js';
 import { LiveInput, SingerInput } from '../components/LiveInput.jsx';
@@ -16,6 +16,7 @@ import { isMine } from '../lib/alerts.js';
 import SongPicker from '../components/SongPicker.jsx';
 import { RichEditor, RichView } from '../components/RichText.jsx';
 import MediaView from './MediaView.jsx';
+import SongButtons from '../components/SongButtons.jsx';
 import { Up, Down, X, Screen, Plus } from '../components/Icons.jsx';
 
 export function ViewTabs({ ctx, view, setView, only }) {
@@ -46,7 +47,7 @@ export function useView(ctx) {
 
 export default function SundayPage({ ctx: ctx0, sundayId }) {
   // Coming back from a song: the band view opens the part of that song again.
-  const [openPart, setOpenPart] = useState(() => spotNow().replace(/^part-/, '') || null);
+  const [openPart, setOpenPart] = usePageState('part', spotNow().replace(/^part-/, '') || null);
   const usual = useServiceTime();
   const { sunday, parts: allParts, byPart, songs, songById, order, loading, sundays } = useSunday(sundayId);
   const { rows: audio } = useRows('part_audio', { sunday_id: sunday?.id || '__none__' });
@@ -155,6 +156,7 @@ export default function SundayPage({ ctx: ctx0, sundayId }) {
                           {s.default_key && <span className="v"> · usual key {s.default_key}</span>}
                           {s.status === 'pending' && <span className="badge" style={{ marginLeft: 6 }}>new – waiting for admin</span>}
                         </h3>
+                        <SongButtons ctx={ctx} song={s} onEdit={() => openSong(e.id, true)} />
                         <SongSheet sheet={s.sheet} mode="band" />
                       </article>
                     );
@@ -165,7 +167,7 @@ export default function SundayPage({ ctx: ctx0, sundayId }) {
             })}
           </div>
         ) : view === 'media' ? (
-          <MediaView sunday={sunday} parts={allParts} byPart={byPart} songById={songById} />
+          <MediaView sunday={sunday} parts={allParts} byPart={byPart} songById={songById} ctx={ctx} openSong={openSong} />
         ) : (
         <div className="parts">
           {parts.map((p) => {
@@ -209,12 +211,7 @@ export default function SundayPage({ ctx: ctx0, sundayId }) {
                             <button className="tiny" aria-label="Remove from list" onClick={() => remove('sunday_songs', e.id)}><X width={16} /></button>
                           </>
                         )}
-                        {s.status === 'pending' && ctx.can('songs') && (
-                          <div className="row song-new">
-                            <button className="btn small primary" onClick={() => openSong(e.id, true)}>Edit and approve</button>
-                            <a className="btn small" href={'#/library/' + s.id}>View in song library</a>
-                          </div>
-                        )}
+                        {s.status === 'pending' && <SongButtons ctx={ctx} song={s} onEdit={() => openSong(e.id, true)} />}
                       </li>
                     );
                   })}

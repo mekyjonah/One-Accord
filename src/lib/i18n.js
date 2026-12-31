@@ -3,6 +3,7 @@
 // anything inside data-no-translate are never changed.
 const WORDS = {
   // New songs in the song list
+  "Back to the top": ["Retour en haut", "Ganz nach oben"],
   "new – waiting for admin": ["nouveau – en attente de l’admin", "neu – wartet auf den Admin"],
   "Edit and approve": ["Modifier et approuver", "Bearbeiten und freigeben"],
   "View in song library": ["Voir dans la bibliothèque", "In der Liederbibliothek ansehen"],

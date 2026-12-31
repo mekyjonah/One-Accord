@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { useRows, go } from '../lib/useData.js';
+import { useRows, go, usePageState } from '../lib/useData.js';
 import { firstTwoLines, matchesSong, songRank, fold } from '../lib/sheet.js';
 import SongEditor from './SongEditor.jsx';
 import SongImport from '../components/SongImport.jsx';
@@ -8,8 +8,8 @@ import { Plus } from '../components/Icons.jsx';
 
 export default function Library({ ctx }) {
   const { rows: songs } = useRows('songs');
-  const [q, setQ] = useState('');
-  const [letter, setLetter] = useState('');
+  const [q, setQ] = usePageState('q', '');
+  const [letter, setLetter] = usePageState('letter', '');
   const [adding, setAdding] = useState(false);
   const [showHidden, setShowHidden] = useState(false);
   const [importing, setImporting] = useState(false);

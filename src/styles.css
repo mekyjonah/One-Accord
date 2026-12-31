@@ -494,6 +494,12 @@ button.chip:hover { border-color: var(--accent); }
 .topbar > *, .topbar .row { min-width: 0; max-width: 100%; }
 .song-new { flex: 1 0 100%; gap: 6px; padding: 0 0 10px; }
 .song-new .btn { padding: 0 10px; }
+/* Straight back to the top */
+.to-top { position: fixed; right: 18px; bottom: 28px; z-index: 44; width: 48px; height: 48px; border-radius: 50%; display: grid; place-items: center; background: var(--accent); color: var(--on-accent); border: 2px solid var(--gold); box-shadow: 0 6px 18px rgba(40,25,10,.28); cursor: pointer; }
+.to-top svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+body:has(.bible-bar) .to-top { bottom: 150px; }
+@media (max-width: 900px) { .to-top { right: 14px; bottom: calc(92px + env(safe-area-inset-bottom)); } body:has(.bible-bar) .to-top { bottom: 200px; } }
+@media print { .to-top { display: none; } }
 .songbtn .badge { display: block; width: fit-content; margin-top: 4px; }
 .view-row select.btn-select { width: 118px; flex: none; }
 /* The view switch (Choir, Media, Band …) is never squeezed by the buttons beside it: on phones it has its own full line. */

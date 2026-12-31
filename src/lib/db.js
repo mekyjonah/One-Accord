@@ -274,6 +274,8 @@ const NULLED = { sunday_parts: [['programme_items', 'part_id']] };
 const undoStack = []; const redoStack = [];
 const historyListeners = new Set();
 let replaying = false; let lastAt = 0;
+let changedAt = 0; // when something was last saved on this phone
+export const lastSaved = () => changedAt;
 const MAX_HISTORY = 50;
 function tellHistory() { const st = historyState(); historyListeners.forEach((f) => f(st)); }
 export function historyState() { return { canUndo: undoStack.length > 0, canRedo: redoStack.length > 0 }; }
@@ -284,7 +286,7 @@ function record(op) {
   const now = Date.now();
   if (undoStack.length && now - lastAt < 800) undoStack[undoStack.length - 1].push(op);
   else { undoStack.push([op]); if (undoStack.length > MAX_HISTORY) undoStack.shift(); }
-  lastAt = now;
+  lastAt = now; changedAt = now;
   redoStack.length = 0;
   tellHistory();
 }
@@ -297,6 +299,9 @@ async function replay(from, to, kind) {
     for (const op of ops) await op[kind]();
     to.push(group);
     return true;
+  } catch (e) {
+    from.push(group); // e.g. no internet: it can be tried again
+    throw e;
   } finally { replaying = false; lastAt = 0; tellHistory(); }
 }
 export const undo = () => replay(undoStack, redoStack, 'undo');

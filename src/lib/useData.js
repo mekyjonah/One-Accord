@@ -111,6 +111,12 @@ export function backTo(hash, id) {
   nextSpot = id;
   if (i >= 0 && trail[i]?.h === hash) { leaving = Date.now(); window.history.go(i - at); } else window.location.hash = hash;
 }
+// Something a page remembers for Back (search words, an opened box). A page opened anew starts fresh.
+export function usePageState(key, initial) {
+  const [v, setV] = useState(() => trail[at]?.keep?.[key] ?? initial);
+  const set = (nv) => { setV(nv); trail[at].keep = { ...trail[at].keep, [key]: nv }; };
+  return [v, set];
+}
 const inAdmin = (h) => /^#\/admin(\/|$)/.test(h || '');
 export function useCanGoBack() {
   const [n, setN] = useState(at);

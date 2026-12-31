@@ -77,7 +77,7 @@ export default function SongEditor({ ctx, song, onDone: done }) {
           <label className="field">Title (usually the first line)<input className="input" value={f.title} onChange={set('title')} /></label>
           <div style={{ display: 'grid', gridTemplateColumns: '2fr 1fr 1fr', gap: 10 }}>
             <label className="field">Version label<input className="input" placeholder="e.g. slow" value={f.version_label} onChange={set('version_label')} /></label>
-            <label className="field">Language<select className="input" value={LANGS.includes(f.language) ? f.language : 'Other'} onChange={set('language')}>{LANGS.map((l) => <option key={l}>{l}</option>)}</select></label>
+            <label className="field">Language<select className="input" data-undo="" value={LANGS.includes(f.language) ? f.language : 'Other'} onChange={set('language')}>{LANGS.map((l) => <option key={l}>{l}</option>)}</select></label>
             <label className="field">Key<input className="input" value={f.default_key} onChange={set('default_key')} /></label>
           </div>
           <label className="field">Words with numbers / chords

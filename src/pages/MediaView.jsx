@@ -1,5 +1,5 @@
-import { useState } from 'react';
-import { useRows } from '../lib/useData.js';
+import SongButtons from '../components/SongButtons.jsx';
+import { useRows, usePageState } from '../lib/useData.js';
 import { useProgramme, useTemplate, plannedTimes, hhmm } from '../lib/programme.js';
 import { useBibleIndex, formatRef, usePassage } from '../lib/bible.js';
 import { dayLabel, todayISO, serviceName } from '../lib/dates.js';
@@ -10,14 +10,14 @@ import { Screen } from '../components/Icons.jsx';
 // announcements and Bible readings are written out, and upcoming events are listed at the end.
 const SERMON = /sermon|predigt|prédication|message|word/i;
 
-export default function MediaView({ sunday, parts, byPart, songById }) {
+export default function MediaView({ sunday, parts, byPart, songById, ctx, openSong }) {
   const prog = useProgramme(sunday.id);
   const tpl = useTemplate(sunday);
   const { rows: sermons } = useRows('sermons', { sunday_id: sunday.id });
   const { rows: sundays } = useRows('sundays');
   const sermon = sermons?.[0];
-  const [open, setOpen] = useState({});
-  const toggle = (k) => setOpen((o) => ({ ...o, [k]: !o[k] }));
+  const [open, setOpen] = usePageState('open', {});
+  const toggle = (k) => setOpen({ ...open, [k]: !open[k] });
   const partsById = Object.fromEntries(parts.map((p) => [p.id, p]));
   const today = todayISO();
 
@@ -64,7 +64,7 @@ export default function MediaView({ sunday, parts, byPart, songById }) {
                     return (
                       <li key={k}>
                         <button className="pl-song" aria-expanded={o} onClick={() => toggle(k)}><span className="n">{j + 1}.</span><span>{s.title}{s.version_label && <span className="muted"> · {s.version_label}</span>}{s.status === 'pending' && <span className="badge" style={{ marginLeft: 6 }}>new – waiting for admin</span>}</span><span className="chev">{o ? '▴' : '▾'}</span></button>
-                        {o && <div className="pl-words"><SongSheet sheet={s.sheet} mode="media" /></div>}
+                        {o && <div className="pl-words"><SongButtons ctx={ctx} song={s} onEdit={() => openSong(k, true)} /><SongSheet sheet={s.sheet} mode="media" /></div>}
                       </li>
                     );
                   })}
