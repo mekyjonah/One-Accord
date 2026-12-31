@@ -876,6 +876,8 @@ pre.band::-webkit-scrollbar { display: none; }
 .rec-big.ready .rec-dot { background: var(--gold); }
 .rec-big.on { background: #C62828; color: #fff; }
 .rec-big.on .rec-dot { background: #fff; }
+.rec-cancel { justify-content: center; align-self: center; margin-top: 6px; padding: 10px 18px; }
+.rec-back { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: space-between; font-size: 14px; color: var(--muted); }
 @media (prefers-reduced-motion: no-preference) { .rec-big.on .rec-dot { animation: pulseDot 1s ease-in-out infinite; } }
 .loop-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; margin: 14px 0; }
 .loop-shelf { display: flex; flex-direction: column; gap: 14px; }
