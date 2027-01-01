@@ -8,7 +8,9 @@ import { t } from '../lib/i18n.js';
 import { Up, Down } from '../components/Icons.jsx';
 
 // Song lists worth repeating. Everyone sees them and can put one on a coming service.
-export default function Favorites({ ctx, forDay }) {
+export default function Favorites({ ctx, forDay, forPart }) {
+  const { rows: dayParts } = useRows('sunday_parts', { sunday_id: forDay || '__none__' });
+  const wanted = (dayParts || []).find((p) => p.id === forPart); // came from this part of a service: its favourites first
   const { rows, error } = useRows('favorite_lists');
   const { rows: songs } = useRows('songs');
   const [open, setOpen] = useState(null);
@@ -17,7 +19,8 @@ export default function Favorites({ ctx, forDay }) {
   const me = authorKey(ctx);
   const byId = Object.fromEntries((songs || []).map((s) => [s.id, s]));
   const hit = (f) => !q.trim() || [f.name, f.author_name, ...f.parts.flatMap((p) => [p.name, ...p.songs.map((s) => byId[s.id]?.title || s.title)])].some((x) => fold(x).includes(fold(q)));
-  const list = (rows || []).filter(hit).sort((a, b) => b.created_at.localeCompare(a.created_at));
+  const fits = (f) => (wanted && f.parts.some((p) => fold(p.name) === fold(wanted.name)) ? 1 : 0);
+  const list = (rows || []).filter(hit).sort((a, b) => fits(b) - fits(a) || b.created_at.localeCompare(a.created_at));
   const rename = async (f) => { const n = window.prompt(t('Name of this list'), f.name)?.trim(); if (n && n !== f.name) await update('favorite_lists', f.id, { name: n }); };
   return (
     <>
@@ -47,7 +50,7 @@ export default function Favorites({ ctx, forDay }) {
                 <button className="btn small primary" aria-expanded={using === f.id} onClick={() => setUsing(using === f.id ? null : f.id)}>Use this list</button>
                 {mine && shown && <><button className="btn small ghost" onClick={() => rename(f)}>Rename</button><button className="btn small ghost danger" onClick={() => window.confirm(t('Delete this favourite for everyone?')) && remove('favorite_lists', f.id)}>Delete</button></>}
               </div>
-              {using === f.id && <UseFavorite f={f} songs={byId} forDay={forDay} />}
+              {using === f.id && <UseFavorite f={f} songs={byId} forDay={forDay} forPart={wanted} />}
             </section>
           );
         })}
@@ -58,18 +61,20 @@ export default function Favorites({ ctx, forDay }) {
 }
 
 // Choose the day, check which part goes where, add. Songs that are already there are not added twice.
-function UseFavorite({ f, songs, forDay }) {
+function UseFavorite({ f, songs, forDay, forPart }) {
   const { rows: sundays } = useRows('sundays');
   const today = todayISO();
-  const days = (sundays || []).filter((s) => s.date >= today && !s.locked_at && choirEvent(s)).sort((a, b) => a.date.localeCompare(b.date));
+  const days = (sundays || []).filter((s) => s.date >= today && choirEvent(s)).sort((a, b) => a.date.localeCompare(b.date));
   const [pick, setPick] = useState(forDay || '');
   const day = days.find((s) => s.id === pick) ? pick : '';
   const { rows } = useRows('sunday_parts', { sunday_id: day || '__none__' });
-  const parts = (rows || []).filter((p) => p.sunday_id === day && isSongPart(p)).sort((a, b) => a.position - b.position);
+  const parts = (rows || []).filter((p) => p.sunday_id === day && isSongPart(p) && !p.locked_at).sort((a, b) => a.position - b.position);
   const [to, setTo] = useState({});
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
-  const target = (i) => to[day + i] ?? (parts.find((p) => fold(p.name) === fold(f.parts[i].name))?.id || '');
+  // Opened from one part: only that part is filled, from the list with the same name or else the first one.
+  const from = forPart && day === forPart.sunday_id ? Math.max(0, f.parts.findIndex((p) => fold(p.name) === fold(forPart.name))) : -1;
+  const target = (i) => to[day + i] ?? (from >= 0 ? (i === from && parts.some((p) => p.id === forPart.id) ? forPart.id : '') : parts.find((p) => fold(p.name) === fold(f.parts[i].name))?.id || '');
   const add = async () => {
     setBusy(true); setErr('');
     try {
@@ -96,6 +101,7 @@ function UseFavorite({ f, songs, forDay }) {
           {days.map((s) => <option key={s.id} value={s.id} data-no-translate="">{dayLabel(s.date)} {s.date.slice(0, 4)}{s.title || s.subtitle ? ' · ' + (s.title || s.subtitle) : ''}</option>)}
         </select>
       </label>
+      {day && rows && !parts.length && <p className="muted">All song lists of this day are locked.</p>}
       {!!parts.length && <>
         {f.parts.map((p, i) => (
           <label key={i} className="fav-map"><span style={{ color: p.color, fontWeight: 600 }} data-no-translate="">{p.name} ({p.songs.length})</span>

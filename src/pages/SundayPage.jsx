@@ -75,7 +75,6 @@ export default function SundayPage({ ctx: ctx0, sundayId }) {
     );
   }
   const isEv = sunday.kind === 'event';
-  const locked = !!sunday.locked_at; // nobody changes the songs, keys and notes until someone with the right unlocks it
   const nextEvent = (sundays || []).filter((s) => s.kind === 'event' && s.date >= todayISO() && daysUntil(s.date) <= 60).sort((a, b) => a.date.localeCompare(b.date))[0];
   const showProgramme = !isEv || sunday.choir_sings !== false;
   const openSong = (entryId, edit) => go(`sunday/${sunday.id}/song/${order.findIndex((o) => o.entry.id === entryId)}${edit ? '/edit' : ''}`);
@@ -171,12 +170,12 @@ export default function SundayPage({ ctx: ctx0, sundayId }) {
         ) : view === 'media' ? (
           <MediaView sunday={sunday} parts={allParts} byPart={byPart} songById={songById} ctx={ctx} openSong={openSong} />
         ) : (<>
-        {view === 'choir' && <ListBar ctx={ctx} sunday={sunday} parts={parts} byPart={byPart} songById={songById} />}
         <div className="parts">
           {parts.map((p) => {
             const list = byPart[p.id];
+            const locked = !!p.locked_at; // nobody changes its songs, key and notes until someone with the right unlocks it
             return (
-              <section key={p.id} id={'part-' + p.id} className="card">
+              <section key={p.id} id={'part-' + p.id} className={'card' + (locked ? ' locked' : '')}>
                 <div className="part-head">
                   <h2 style={{ color: p.color }}><span className="dot" style={{ background: p.color }} />{p.name}</h2>
                   {(view !== 'choir' || locked) && <span style={{ fontSize: view === 'band' ? 15 : 13 }}>Key: <b style={{ fontWeight: 800 }}>{p.band_key || '—'}</b></span>}
@@ -223,6 +222,7 @@ export default function SundayPage({ ctx: ctx0, sundayId }) {
                 </ol>
                 {!list.length && <div className="empty">No songs yet.</div>}
                 {view === 'choir' && !locked && <SongPicker songs={songs} onPick={(s) => addSong(p, s)} onCreate={(t) => createAndAdd(p, t)} />}
+                {view === 'choir' && <PartTools ctx={ctx} sunday={sunday} part={p} list={list} songById={songById} />}
                 <PartAudio ctx={ctx} part={p} rows={audioOf(p.id)} />
               </section>
             );
@@ -230,34 +230,33 @@ export default function SundayPage({ ctx: ctx0, sundayId }) {
         </div>
         </>)}
         <datalist id="member-names">{singers(ctx.members).map((m) => <option key={m.id} value={m.name} />)}</datalist>
-        {ctx.can('parts') && view === 'choir' && !locked && <AdminParts sunday={sunday} parts={allParts} />}
+        {ctx.can('parts') && view === 'choir' && <AdminParts sunday={sunday} parts={allParts} />}
         </>}
       </div>
     </>
   );
 }
 
-// Above the song lists: lock them when they are finished, keep them as a favourite, or start from a favourite.
-function ListBar({ ctx, sunday, parts, byPart, songById }) {
+// Under each song list: lock it when it is finished, keep it as a favourite, or start from a favourite.
+function PartTools({ ctx, sunday, part, list, songById }) {
   const [busy, setBusy] = useState(false);
   const [saving, setSaving] = useState(false);
   const [msg, setMsg] = useState('');
-  const locked = !!sunday.locked_at;
-  const has = parts.some((p) => byPart[p.id].length);
-  const lock = async (on) => {
+  const locked = !!part.locked_at;
+  const lock = async () => {
     setBusy(true); setMsg('');
-    try { await rpc('set_list_lock', { p_sunday: sunday.id, p_on: on }); } catch (e) { setMsg(e.message); }
+    try { await rpc('set_part_lock', { p_part: part.id, p_on: !locked }); } catch (e) { setMsg(e.message); }
     setBusy(false);
   };
   return (
-    <div className={'card list-bar' + (locked ? ' locked' : '')}>
-      {locked && <div role="status"><b>🔒 <span>This song list is locked</span></b> <span className="muted" data-no-translate="">{sunday.locked_by && '· ' + sunday.locked_by}</span><div className="muted small">Nobody can add, remove or change songs. Names can still change through the roster and swaps.</div></div>}
+    <div className="part-tools">
+      {locked && <div role="status" className="small"><b>🔒 <span>This song list is locked</span></b> <span className="muted" data-no-translate="">{part.locked_by && '· ' + part.locked_by}</span><div className="muted">Nobody can add, remove or change songs here.</div></div>}
       <div className="row">
-        {ctx.can('lock') && (locked || has) && <button className="btn small" disabled={busy} onClick={() => lock(!locked)}>{locked ? '🔓 Unlock the list' : '🔒 Lock the list'}</button>}
-        {has && <button className="btn small" aria-expanded={saving} onClick={() => { setSaving(!saving); setMsg(''); }}>★ Save as favourite</button>}
-        {!locked && <a className="btn small" href={'#/favorites/' + sunday.id}>Use a favourite list</a>}
+        {ctx.can('lock') && <button className="btn small" disabled={busy} aria-label={(locked ? 'Unlock ' : 'Lock ') + part.name} onClick={lock}>{locked ? '🔓 Unlock' : '🔒 Lock'}</button>}
+        {!!list.length && <button className="btn small" aria-expanded={saving} onClick={() => { setSaving(!saving); setMsg(''); }}>★ Save as favourite</button>}
+        {!locked && <a className="btn small" href={`#/favorites/${sunday.id}/${part.id}`}>Use a favourite</a>}
       </div>
-      {saving && <SaveFavorite ctx={ctx} sunday={sunday} parts={parts} byPart={byPart} songById={songById} onDone={(m) => { setSaving(false); setMsg(m || ''); }} />}
+      {saving && <SaveFavorite ctx={ctx} sunday={sunday} part={part} list={list} songById={songById} onDone={(m) => { setSaving(false); setMsg(m || ''); }} />}
       {msg && <div className="small" role="status">{msg}</div>}
     </div>
   );
@@ -272,10 +271,10 @@ function AdminParts({ sunday, parts }) {
         {parts.map((p, i) => (
           <div key={p.id} className="row">
             <input type="color" aria-label="Colour" value={p.color} onChange={(e) => update('sunday_parts', p.id, { color: e.target.value })} style={{ width: 44, height: 44, border: 0, background: 'none' }} />
-            <input className="input" style={{ flex: 1, minWidth: 180 }} defaultValue={p.name} key={p.name} aria-label="Part name" onBlur={(e) => e.target.value && e.target.value !== p.name && update('sunday_parts', p.id, { name: e.target.value })} />
+            <input className="input" style={{ flex: 1, minWidth: 180 }} defaultValue={p.name} key={p.name} disabled={!!p.locked_at} aria-label="Part name" onBlur={(e) => e.target.value && e.target.value !== p.name && update('sunday_parts', p.id, { name: e.target.value })} />
             <button className="btn small" disabled={i === 0} onClick={async () => { const o = parts[i - 1]; await update('sunday_parts', p.id, { position: o.position }); await update('sunday_parts', o.id, { position: p.position }); }}>Up</button>
             <button className="btn small" disabled={i === parts.length - 1} onClick={async () => { const o = parts[i + 1]; await update('sunday_parts', p.id, { position: o.position }); await update('sunday_parts', o.id, { position: p.position }); }}>Down</button>
-            <button className="btn small danger" onClick={() => window.confirm(`Remove “${p.name}” and its songs from this Sunday?`) && remove('sunday_parts', p.id)}>Remove</button>
+            <button className="btn small danger" disabled={!!p.locked_at} onClick={() => window.confirm(`Remove “${p.name}” and its songs from this Sunday?`) && remove('sunday_parts', p.id)}>Remove</button>
           </div>
         ))}
         <button className="btn small" style={{ alignSelf: 'flex-start' }} onClick={() => insert('sunday_parts', { sunday_id: sunday.id, name: 'New part', color: '#6B2E6B', position: (parts.at(-1)?.position || 0) + 1 })}><Plus width={16} />Add a part</button>

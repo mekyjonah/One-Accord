@@ -1,0 +1,2 @@
+Piano sounds: Salamander Grand Piano V3 by Alexander Holm, CC BY 3.0 (creativecommons.org/licenses/by/3.0).
+Taken from the npm package @audio-samples/piano-mp3-velocity10; shortened, made mono and evened out for this app.

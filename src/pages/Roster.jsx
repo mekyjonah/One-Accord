@@ -152,10 +152,10 @@ function RosterCards({ ctx, tabs, byPerson }) {
                         <div key={p.id} className="row" style={{ gap: 10, fontSize: 14, flexWrap: 'nowrap', padding: '4px 6px', borderRadius: 8, background: i % 2 ? 'var(--zebra)' : 'var(--card)' }}>
                           <span className="roster-part" style={{ width: 120, color: p.color, fontWeight: 600, display: 'flex', alignItems: 'center', gap: 8 }}><span className="dot" style={{ background: p.color }} />{short(p.name)}</span>
                           {ctx.can('roster') ? <span style={{ flex: 1, minWidth: 0 }}><NameBox part={p} service={s} dayParts={allPartsOf(s.id)} members={ctx.members} /></span> : <span style={{ flex: 1 }}>{p.singer}</span>}
-                          {ctx.can('parts') && !(s.locked_at && isSongPart(p)) && <button type="button" className="tiny" aria-label={'Remove ' + p.name + ' from this day'} title="Remove from this day" onClick={(e) => { e.preventDefault(); if (window.confirm(`Remove “${p.name}” from ${dayLabel(s.date)}? Its songs on this day are removed too.`)) remove('sunday_parts', p.id); }}><X width={16} /></button>}
+                          {ctx.can('parts') && !p.locked_at && <button type="button" className="tiny" aria-label={'Remove ' + p.name + ' from this day'} title="Remove from this day" onClick={(e) => { e.preventDefault(); if (window.confirm(`Remove “${p.name}” from ${dayLabel(s.date)}? Its songs on this day are removed too.`)) remove('sunday_parts', p.id); }}><X width={16} /></button>}
                         </div>
                       ))}
-                      {ctx.can('parts') && !s.locked_at && <AddDayPart sunday={s} parts={allPartsOf(s.id)} template={template || []} />}
+                      {ctx.can('parts') && <AddDayPart sunday={s} parts={allPartsOf(s.id)} template={template || []} />}
                     </div>
                   ) : (
                     <>

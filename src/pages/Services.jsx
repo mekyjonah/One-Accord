@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef } from 'react';
 import { useRows, useYear } from '../lib/useData.js';
 import { useServiceTime, startOfDay } from '../lib/programme.js';
 import { monthKey, monthName, parseDate, todayISO, MONTH_COLORS, serviceName } from '../lib/dates.js';
-import { defaultSunday } from '../lib/sundays.js';
+import { defaultSunday, isSongPart } from '../lib/sundays.js';
 import { isMine } from '../lib/alerts.js';
 import { getLocale } from '../lib/i18n.js';
 
@@ -63,6 +63,7 @@ export default function Services({ ctx }) {
             <div className="sched-list">
               {list.map((s) => {
                 const ps = partsOf[s.id] || [];
+                const sung = ps.filter(isSongPart);
                 const mod = ps.find((p) => p.kind === 'moderator')?.singer;
                 const pas = ps.find((p) => p.kind === 'pastor')?.singer;
                 const mine = ctx.me ? ps.filter((p) => isMine(p.singer, ctx.me)).map((p) => p.name.replace(/ songs$/i, '')) : [];
@@ -73,7 +74,7 @@ export default function Services({ ctx }) {
                   <a key={s.id} ref={isNext ? nextRef : null} href={'#/sunday/' + s.id} className={'sched-row' + (s.date < today ? ' past' : '') + (isNext ? ' next' : '') + (isEv ? ' event' : '')}>
                     <span className="sched-date"><b>{d.getDate()}</b><small>{d.toLocaleDateString(loc, { weekday: 'short' })}</small></span>
                     <span className="sched-main">
-                      <span className="sched-title">{isEv ? '★ ' + (s.title || 'Event') : serviceName(s.date)}{s.subtitle ? <span className="muted"> · {s.subtitle}</span> : null}{s.locked_at ? <span title="Song list locked" aria-label="Song list locked"> 🔒</span> : null}</span>
+                      <span className="sched-title">{isEv ? '★ ' + (s.title || 'Event') : serviceName(s.date)}{s.subtitle ? <span className="muted"> · {s.subtitle}</span> : null}{sung.length && sung.every((p) => p.locked_at) ? <span title="Song lists locked" aria-label="Song lists locked"> 🔒</span> : null}</span>
                       <span className="sched-sub">{isEv ? [s.time, s.place].filter(Boolean).join(' · ') || (s.choir_sings === false ? 'Church event' : 'Choir sings') : [startOfDay(s, usual), mod && 'Moderator ' + mod, pas && (/^pastor\b/i.test(pas) ? pas : 'Pastor ' + pas)].filter(Boolean).join(' · ') || 'Nobody planned yet'}</span>
                       {!!mine.length && <span className="sched-mine">You: {mine.join(', ')}</span>}
                     </span>
