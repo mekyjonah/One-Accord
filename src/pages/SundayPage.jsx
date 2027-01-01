@@ -179,9 +179,9 @@ export default function SundayPage({ ctx: ctx0, sundayId }) {
               <section key={p.id} id={'part-' + p.id} className={'card' + (locked ? ' locked' : '')}>
                 <div className="part-head">
                   <h2 style={{ color: p.color }}><span className="dot" style={{ background: p.color }} />{p.name}</h2>
-                  {(view !== 'choir' || locked) && <span style={{ fontSize: view === 'band' ? 15 : 13 }}>Key: <b style={{ fontWeight: 800 }}>{p.band_key || '—'}</b></span>}
+                  {(view !== 'choir' || !may) && <span style={{ fontSize: view === 'band' ? 15 : 13 }}>Key: <b style={{ fontWeight: 800 }}>{p.band_key || '—'}</b></span>}
                 </div>
-                {view === 'choir' && !locked ? (
+                {view === 'choir' && may ? (
                   <div style={{ paddingBottom: 10, borderBottom: '1px solid var(--line2)', marginBottom: 6, display: 'flex', flexDirection: 'column', gap: 8 }}>
                     <div className="meta" style={{ border: 0, padding: 0, margin: 0 }}>
                       {ctx.can('roster')
@@ -223,7 +223,7 @@ export default function SundayPage({ ctx: ctx0, sundayId }) {
                 </ol>
                 {!list.length && <div className="empty">No songs yet.</div>}
                 {view === 'choir' && may && <SongPicker songs={songs} onPick={(s) => addSong(p, s)} onCreate={(t) => createAndAdd(p, t)} />}
-                {view === 'choir' && !locked && !may && <p className="muted small" style={{ margin: '8px 0 0' }}>Only the planned person and the leaders can change these songs.</p>}
+                {view === 'choir' && !locked && !may && <p className="muted small" style={{ margin: '8px 0 0' }}>Only the planned person and the leaders can change the songs, key and notes here.</p>}
                 {view === 'choir' && <PartTools may={may} ctx={ctx} sunday={sunday} part={p} list={list} songById={songById} />}
                 <PartAudio ctx={ctx} part={p} rows={audioOf(p.id)} />
               </section>
