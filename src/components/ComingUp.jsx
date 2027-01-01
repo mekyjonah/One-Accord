@@ -18,13 +18,17 @@ export default function ComingUp() {
   }).slice(0, 5);
   return (
     <section className="todo-card coming-up">
-      <div className="todo-head"><span className="todo-eyebrow"><Calendar />COMING UP</span><a href="#/calendar">Church calendar ›</a></div>
+      <div className="todo-head"><a className="todo-eyebrow" href="#/coming"><Calendar /><span>COMING UP</span> <b aria-hidden="true">›</b></a><a href="#/calendar">Church calendar ›</a></div>
       {!list.length && <p className="todo-done">Nothing planned in the next weeks.</p>}
-      {list.map((x) => (
-        <a key={x.key} className={'cc-line k-' + x.kind} href={x.service ? '#/sunday/' + x.service.id : '#/calendar/' + (x.start < today ? today : x.start)}>
+      {list.map((x) => <ComingLine key={x.key} x={x} today={today} />)}
+    </section>
+  );
+}
+
+export function ComingLine({ x, today }) {
+  return (
+        <a className={'cc-line k-' + x.kind} href={x.service ? '#/sunday/' + x.service.id : '#/calendar/' + (x.start < today ? today : x.start)}>
           <i className="cc-dot" /><span><b>{x.title}</b><small className="muted">{x.start <= today ? (x.end > today ? `Until ${dayLabel(x.end)}` : 'Today!') : `${dayLabel(x.start)} · ${countdown(x.start)}`}{x.time && ' · ' + x.time}</small></span>
         </a>
-      ))}
-    </section>
   );
 }

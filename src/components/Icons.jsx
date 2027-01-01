@@ -21,3 +21,4 @@ export const More = (p) => <svg {...P} {...p}><circle cx="5" cy="12" r="1.4" /><
 export const Away = (p) => <svg {...P} {...p}><rect x="3" y="4" width="18" height="17" rx="2" /><path d="M16 2v4M8 2v4M3 10h18M10 14l4 4M14 14l-4 4" /></svg>;
 export const Mic = (p) => <svg {...P} {...p}><rect x="9" y="2" width="6" height="12" rx="3" /><path d="M5 11a7 7 0 0 0 14 0M12 18v4M8 22h8" /></svg>;
 export const Audio = (p) => <svg {...P} {...p}><path d="M3 18v-6a9 9 0 0 1 18 0v6" /><path d="M21 19a2 2 0 0 1-2 2h-1v-6h3zM3 19a2 2 0 0 0 2 2h1v-6H3z" /></svg>;
+export const Mail = (p) => <svg {...P} {...p}><path d="M3 6h18v12H3z" /><path d="M3 7l9 7 9-7" /></svg>;

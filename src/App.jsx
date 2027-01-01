@@ -21,6 +21,7 @@ import Shell from './pages/Shell.jsx';
 import SundayPage from './pages/SundayPage.jsx';
 import SongPage from './pages/SongPage.jsx';
 import Library from './pages/Library.jsx';
+import { TodoPage, ComingPage, SongWeekPage } from './pages/HomeLists.jsx';
 import Favorites from './pages/Favorites.jsx';
 import Admin from './pages/Admin.jsx';
 import Presenter, { Stage } from './pages/Presenter.jsx';
@@ -116,6 +117,9 @@ function AppInner() {
   else if (route[0] === 'services') page = <Services ctx={ctx} />;
   else if (route[0] === 'mysongs' || route[0] === 'mynotes') page = <MySongs ctx={ctx} />;
   else if (route[0] === 'inbox') page = <Inbox key={route[1] || ''} ctx={ctx} sub={route[1]} />;
+  else if (route[0] === 'todo') page = <TodoPage ctx={ctx} />;
+  else if (route[0] === 'coming') page = <ComingPage />;
+  else if (route[0] === 'songweek') page = <SongWeekPage ctx={ctx} />;
   else if (route[0] === 'favorites') page = <Favorites ctx={ctx} forDay={route[1]} forPart={route[2]} />;
   else if (route[0] === 'audio') page = <AudioPage ctx={ctx} />;
   else if (route[0] === 'vocal' && ctx.vocal) page = <Vocal ctx={ctx} lesson={route[1]} />;

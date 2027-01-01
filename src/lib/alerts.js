@@ -5,6 +5,8 @@ import { fold } from './sheet.js';
 // Split first: fold() turns "," and "&" into spaces, so "Joshua, Dabi" would become one unknown name.
 export const splitNames = (singer) => (singer || '').split(/\s*(?:,|&|\/|\band\b)\s*/i).map(fold).filter(Boolean);
 export const isMine = (singer, me) => !!me && splitNames(singer).includes(fold(me.name));
+// Who may change the songs and audio of a part: the person planned there, the admin and people with the right.
+export const canList = (ctx, part) => ctx.can('lists') || isMine(part?.singer, ctx.me);
 
 // Monday of the week (Mon–Sun) that contains the date
 export function weekStart(iso) { const d = parseDate(iso); const back = (d.getDay() + 6) % 7; return addDays(iso, -back); }

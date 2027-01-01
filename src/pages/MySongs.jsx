@@ -3,6 +3,7 @@ import { useRows } from '../lib/useData.js';
 import { insert, update, remove, authorKey, uploadAudio, deleteVoice } from '../lib/db.js';
 import { t } from '../lib/i18n.js';
 import AddMedia from '../components/AddMedia.jsx';
+import { FavoriteLists } from './Favorites.jsx';
 import { isMine } from '../lib/alerts.js';
 import { isSongPart } from '../lib/sundays.js';
 import { dayLabel, todayISO } from '../lib/dates.js';
@@ -27,6 +28,13 @@ export default function MySongs({ ctx }) {
         <NextTurn ctx={ctx} songById={songById} plan={of('plan')[0]} me={me} songs={songs || []} />
         <Ideas ctx={ctx} me={me} ideas={of('idea')} />
         <Favourites favs={of('fav')} songById={songById} />
+        {ctx.roles.includes('choir') && (
+          <section className="card my-sec">
+            <h2>Favourite lists</h2>
+            <p className="muted small">Whole song lists to use again. The whole choir sees these.</p>
+            <div className="favs in-notes"><FavoriteLists ctx={ctx} /></div>
+          </section>
+        )}
         <Voice me={me} notes={of('voice')} />
       </div>
     </>

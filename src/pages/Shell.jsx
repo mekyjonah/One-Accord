@@ -52,7 +52,6 @@ export default function Shell({ ctx, route, children }) {
             <span className="mt-ic" aria-hidden="true">{menuOpen
               ? <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round"><path d="M6 6l12 12M18 6L6 18" /></svg>
               : <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round"><path d="M4 7h16M7 12h10M4 17h16" /></svg>}</span>
-            {unread > 0 && !menuOpen && <span className="mt-count" aria-label={unread + ' new messages'}>{unread}</span>}
             <span className="mt-avatar" aria-hidden="true">{initials(ctx.myName)}</span>
             <span className="mt-label">{menuOpen ? 'Close' : 'Menu'}</span>
           </button>
@@ -71,8 +70,7 @@ export default function Shell({ ctx, route, children }) {
               <button className="nav" onClick={ctx.logout}><Out />Sign out</button>
             </div>
           )}
-          <a className={'nav area-home' + (section === '' ? ' on' : '')} href="#/"><Home />Home</a>
-          <a className={'nav area-home' + (section === 'inbox' ? ' on' : '')} href="#/inbox"><Star />Inbox{unread > 0 && <span className="count">{unread}</span>}</a>
+          <a className={'nav area-home' + (section === '' ? ' on' : '')} href="#/"><Home />Home{unread > 0 && <span className="count" aria-label={unread + ' new messages'}>{unread}</span>}</a>
           <a className={'nav area-sched' + (section === 'services' ? ' on' : '')} href="#/services"><Calendar />Schedule</a>
           <a className={'nav area-events' + (section === 'calendar' ? ' on' : '')} href="#/calendar"><Calendar />Church calendar</a>
           <a className={'nav area-roster' + (section === 'roster' || section === 'schedule' ? ' on' : '')} href="#/roster"><Calendar />Roster &amp; attendance</a>
@@ -80,7 +78,6 @@ export default function Shell({ ctx, route, children }) {
           {ctx.vocal && <a className={'nav area-songs' + (section === 'vocal' ? ' on' : '')} href="#/vocal"><Mic />Vocal training</a>}
           <a className={'nav area-songs' + (section === 'audio' ? ' on' : '')} href="#/audio"><Audio />My audio</a>
           <a className={'nav area-songs' + (section === 'library' ? ' on' : '')} href="#/library"><Book />Song library</a>
-          <a className={'nav area-songs' + (section === 'favorites' ? ' on' : '')} href="#/favorites"><Star />Favourite lists</a>
           <a className={'nav area-bible' + (section === 'bible' ? ' on' : '')} href="#/bible"><Cross />Bible</a>
           <a className={'nav area-events' + (section === 'events' ? ' on' : '')} href="#/events"><Star />Upcoming events</a>
           {ctx.staff && <a className={'nav' + (section === 'admin' && route[1] !== 'report' ? ' on' : '')} href="#/admin"><Gear />{ctx.admin ? 'Admin tools' : 'Leader tools'}</a>}
@@ -129,7 +126,7 @@ export default function Shell({ ctx, route, children }) {
       <ToTop />
       {phone && (
         <nav className="tabbar" aria-label="Main sections">
-          <a className={'area-home' + (section === '' ? ' on' : '')} href="#/"><Home width={22} height={22} /><span>Home</span></a>
+          <a className={'area-home' + (section === '' ? ' on' : '')} href="#/"><Home width={22} height={22} />{unread > 0 && <span className="count" aria-label={unread + ' new messages'}>{unread}</span>}<span>Home</span></a>
           <a className={'area-sched' + (section === 'services' ? ' on' : '')} href="#/services"><Calendar width={22} height={22} /><span>Schedule</span></a>
           <a className={'tab-sunday' + (section === 'sunday' ? ' on' : '')} href={next ? '#/sunday/' + next.id : '#/sunday'} aria-label={next?.date === today ? 'Today’s service' : 'Next service'}><span className="tab-sunday-disc"><SundayIcon /></span><span>{next?.date === today ? 'Today' : 'Service'}</span></a>
           <a className={'area-roster' + (section === 'roster' || section === 'schedule' ? ' on' : '')} href="#/roster"><Users width={22} height={22} /><span>Roster</span></a>
