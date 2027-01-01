@@ -14,7 +14,7 @@ export default function SaveFavorite({ ctx, sunday, part, list, songById, onDone
         name: name.trim(), from_date: sunday.date, author: authorKey(ctx), author_name: ctx.myName || 'Admin',
         parts: [{ name: part.name, color: part.color, key: part.band_key || '', notes: part.notes || '', songs: list.map((e) => songById[e.song_id]).filter(Boolean).map((s) => ({ id: s.id, title: s.title })) }],
       });
-      onDone('Saved. You find it in the menu under “Favourite lists”, and everyone can use it.');
+      onDone('Saved. You find it in My notes under “Favourite lists”, and the whole choir can use it.');
     } catch (e) { setErr(e.message); setBusy(false); }
   };
   return (

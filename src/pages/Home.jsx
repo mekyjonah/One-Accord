@@ -1,18 +1,19 @@
 import { useMemo, useState } from 'react';
-import { useRows, useLocal, go } from '../lib/useData.js';
+import { useRows, go } from '../lib/useData.js';
 import { store } from '../lib/store.js';
 import { defaultSunday } from '../lib/sundays.js';
 import { isMine } from '../lib/alerts.js';
 import { dayLabel, longLabel, todayISO } from '../lib/dates.js';
 import { fold } from '../lib/sheet.js';
 import { useBibleIndex, parseRef, formatRef, defaultVersion } from '../lib/bible.js';
-import { Search, Music, Calendar, Cross, Star, Users, Away, Audio, Mic } from '../components/Icons.jsx';
+import { Search, Music, Calendar, Cross, Star, Users, Away, Audio, Mic, Mail } from '../components/Icons.jsx';
 import HomeHero from '../components/HomeHero.jsx';
 import SongOfWeek from '../components/SongOfWeek.jsx';
 import ComingUp from '../components/ComingUp.jsx';
 import NotifyCard from '../components/NotifyCard.jsx';
 import { useVocalWeek } from '../lib/vocalWeek.js';
-import { useTodo } from '../lib/todo.js';
+import { useInbox } from '../lib/inbox.js';
+import TodoCard from '../components/TodoCard.jsx';
 
 // Home: what this person needs next, in plain words. One search box finds everything.
 const hour = new Date().getHours();
@@ -39,15 +40,11 @@ export default function Home({ ctx }) {
       .map((p) => ({ part: p, s: byId[p.sunday_id] })).sort((a, b) => a.s.date.localeCompare(b.s.date))[0] || null;
   }, [ctx.me, sundays, allParts, today]);
 
-  // To do: stays until it is really done
-  const todo = useTodo(ctx) || [];
-
   const results = useSearch(q, { songs, members: ctx.members, sundays, idx });
   const nextEvent = (sundays || []).filter((x) => x.kind === 'event' && x.date >= today).sort((a, b) => a.date.localeCompare(b.date))[0];
-  const [done, setDone] = useLocal('choir-todo-done', {});
-  const openTodo = todo.filter((t) => t.auto || !done[t.key]);
   const myAway = ctx.me ? (abs || []).filter((a) => a.member_id === ctx.me.id && a.end_date >= today).sort((a, b) => a.start_date.localeCompare(b.start_date))[0] : null;
   const vocal = useVocalWeek(ctx);
+  const unread = useInbox(ctx)?.unread.length || 0;
   const isSunday = next && next.date === today;
 
   return (
@@ -66,17 +63,7 @@ export default function Home({ ctx }) {
         <>
           <HomeHero next={next} parts={nextParts} myNext={myNext} isSunday={isSunday} />
 
-          <section className="todo-card">
-            <div className="todo-head"><span className="todo-eyebrow">TO DO</span><span className="todo-count">{openTodo.length ? `${openTodo.length} open` : 'All done'}</span></div>
-            {!openTodo.length && <p className="todo-done">Nothing waiting for you. Enjoy your day ✓</p>}
-            {todo.map((t) => { const isDone = !t.auto && !!done[t.key]; return (
-              <div key={t.key} className={'todo-item' + (isDone ? ' done' : '')}>
-                {t.auto ? <span className="todo-check must" title="Goes away by itself once it is done" style={{ borderColor: t.color, background: t.color }}>!</span>
-                  : <button className="todo-check" aria-pressed={isDone} aria-label={isDone ? 'Mark as not done' : 'Mark as done'} onClick={() => setDone({ ...done, [t.key]: !isDone })} style={{ borderColor: t.color }}>{isDone ? '✓' : ''}</button>}
-                <a href={t.href} onClick={t.href === '#/' ? (e) => { e.preventDefault(); document.querySelector('.sow')?.scrollIntoView({ behavior: 'smooth', block: 'center' }); } : undefined}><span>{t.text}</span><b>›</b></a>
-              </div>
-            ); })}
-          </section>
+          <TodoCard ctx={ctx} max={3} />
 
           <ComingUp />
 
@@ -88,6 +75,7 @@ export default function Home({ ctx }) {
             <h2 className="home-h">Quick start</h2>
             <div className="home-roles">
               <a className="home-role role-notes" href="#/mysongs"><Star width={22} height={22} /><b>My notes</b><small>Song ideas, favourites, voice notes</small></a>
+              <a className="home-role role-inbox" href="#/inbox"><Mail width={22} height={22} /><b>Inbox{unread > 0 && <span className="count">{unread}</span>}</b><small>{unread ? (unread === 1 ? '1 new message' : `${unread} new messages`) : 'Messages and swaps'}</small></a>
               <a className="home-role role-roster" href="#/roster/mine"><Calendar width={22} height={22} /><b>When do I serve?</b><small>{myNext ? `Next: ${dayLabel(myNext.s.date)}, ${myNext.part.name}` : 'My roster'}</small></a>
               {ctx.vocal && <a className="home-role role-vocal" href="#/vocal"><Mic width={22} height={22} /><b>Vocal training</b><small>{vocal.done ? 'Done this week ✓' : vocal.due ? 'Still to do this week' : 'Exercises for your voice'}</small></a>}
               <a className="home-role role-bible" href="#/bible"><Cross width={22} height={22} /><b>Bible</b><small>Read, search and mark verses</small></a>

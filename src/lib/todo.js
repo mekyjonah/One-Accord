@@ -42,9 +42,6 @@ export function useTodo(ctx) {
   const items = [];
   const add = (key, color, text, href, auto = true) => items.push({ key, color, text, href, auto });
 
-  // 0. Unread messages from the admin
-  (inbox?.unread || []).slice(0, 3).forEach((m) => add('msg' + m.id, C.plum, `Read the message: ${m.title || (m.kind === 'encourage' ? 'A word for your week' : 'from ' + (m.author_name || 'the admin'))}`, '#/inbox'));
-
   if (me) {
     // 1. Someone asks me to swap
     swaps.filter((w) => w.status === 'pending' && w.to_member_id === me.id).forEach((w) => {
@@ -70,7 +67,7 @@ export function useTodo(ctx) {
     // 5. Song of the week: listened and learned?
     const songOfWeek = pick && (library || []).find((x) => x.id === pick.song_id);
     if (songOfWeek && (roles.includes('choir') || roles.includes('band')) && !learned.some((l) => l.member_key === authorKey(ctx)))
-      add('sow' + pick.id, C.green, `Listen and learn the song of the week: ${songOfWeek.title}`, '#/');
+      add('sow' + pick.id, C.green, `Listen and learn the song of the week: ${songOfWeek.title}`, '#/songweek');
     // 5b. Weekly vocal training: stays here until a lesson is really finished
     if (vocal.due) add('voc' + week, C.red, vocal.minutes ? `Finish your vocal training for this week (${vocal.minutes} of 20 minutes done)` : 'Do your vocal training for this week (20 minutes)', '#/vocal');
     // 6. Moderator, pastor, media: prepare (next turn within 7 days)
@@ -102,9 +99,11 @@ export function useTodo(ctx) {
       if (noOne.length) add('nobody' + next.id, C.red, `Nobody planned yet for ${noOne.map((p) => p.name).join(', ')} on ${dayLabel(next.date)}`, '#/sunday/' + next.id);
     }
     const sugg = sow.filter((r) => r.status === 'pending').length;
-    if (sugg) add('sowp' + week, C.green, `${sugg} song of the week ${sugg === 1 ? 'suggestion' : 'suggestions'} to approve`, '#/');
+    if (sugg) add('sowp' + week, C.green, `${sugg} song of the week ${sugg === 1 ? 'suggestion' : 'suggestions'} to approve`, '#/songweek');
     const newSongs = (library || []).filter((s) => s.status === 'pending' && !s.archived).length;
     if (newSongs && (ctx.admin || ctx.can('songs'))) add('songsp', C.gold, `${newSongs} new ${newSongs === 1 ? 'song' : 'songs'} waiting in Admin › New songs`, '#/admin/pending');
   }
+  // 9. Unread messages, after the things that have to be done
+  (inbox?.unread || []).forEach((m) => add('msg' + m.id, C.plum, `Read the message: ${m.title || (m.kind === 'encourage' ? 'A word for your week' : 'from ' + (m.author_name || 'the admin'))}`, '#/inbox'));
   return items;
 }

@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useRows } from '../lib/useData.js';
-import { deleteAudio, authorKey, select, DEMO } from '../lib/db.js';
+import { canList } from '../lib/alerts.js';
+import { deleteAudio, select, DEMO } from '../lib/db.js';
 import { dayLabel, todayISO } from '../lib/dates.js';
 import { LoopPanel } from '../components/LoopShelf.jsx';
 
@@ -18,11 +19,10 @@ export default function AudioPage({ ctx, openLoops }) {
   const [msg, setMsg] = useState('');
   const [limitMb, setLimitMb] = useState(FREE_MB);
   useEffect(() => { if (!DEMO) select('churches').then((r) => r[0] && setLimitMb(r[0].storage_limit_mb)).catch(() => {}); }, []);
-  const me = authorKey(ctx);
-  const canDelete = (r) => ctx.admin || ctx.can('services') || r.author === me;
   if (!audio || !sundays || !parts) return <div className="content muted">Loading…</div>;
   const sById = Object.fromEntries(sundays.map((s) => [s.id, s]));
   const pById = Object.fromEntries(parts.map((p) => [p.id, p]));
+  const canDelete = (r) => canList(ctx, pById[r.part_id]);
   const today = todayISO();
   const total = audio.reduce((n, a) => n + (a.size || 0), 0);
   const groups = Object.values(audio.reduce((g, a) => { const s = sById[a.sunday_id]; const k = a.sunday_id; (g[k] ||= { s, items: [] }).items.push(a); return g; }, {}))
@@ -45,7 +45,7 @@ export default function AudioPage({ ctx, openLoops }) {
         <div className="card" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
           <div className="aud-total"><b>{audio.length}</b> {audio.length === 1 ? 'file' : 'files'} · <b>{mb(total)}</b> used of {Math.round(limitMb / 1024 * 10) / 10} GB</div>
           <div className="row" style={{ gap: 8 }}>
-            <button className="btn small" disabled={!mine.length} onClick={() => setSel(new Set(mine.map((a) => a.id)))}>Select all{ctx.admin || ctx.can('services') ? '' : ' of mine'}</button>
+            <button className="btn small" disabled={!mine.length} onClick={() => setSel(new Set(mine.map((a) => a.id)))}>Select all{ctx.can('lists') ? '' : ' of mine'}</button>
             {!!sel.size && <button className="btn small ghost" onClick={() => setSel(new Set())}>Clear selection</button>}
             <button className="btn small danger" disabled={busy || !chosen.length} onClick={() => run(chosen, '')}>Delete selected ({chosen.length})</button>
             <button className="btn small danger" disabled={busy || !pastMine.length} onClick={() => run(pastMine, ' from past services')}>Delete all from past services ({pastMine.length})</button>

@@ -3,12 +3,23 @@ import { useRows, go } from '../lib/useData.js';
 import { insert, update, remove, select, authorKey } from '../lib/db.js';
 import { dayLabel, todayISO } from '../lib/dates.js';
 import { isSongPart, choirEvent } from '../lib/sundays.js';
+import { canList } from '../lib/alerts.js';
 import { fold } from '../lib/sheet.js';
 import { t } from '../lib/i18n.js';
 import { Up, Down } from '../components/Icons.jsx';
 
-// Song lists worth repeating. Everyone sees them and can put one on a coming service.
-export default function Favorites({ ctx, forDay, forPart }) {
+// Opened from a part of a service ("Use a favourite"); otherwise the same list is in My notes.
+export default function Favorites(props) {
+  return (
+    <>
+      <header className="topbar"><div><div className="muted" style={{ fontSize: 13, marginBottom: 4 }}>Song lists to use again</div><h1>Favourite lists</h1></div></header>
+      <div className="content favs"><FavoriteLists {...props} /></div>
+    </>
+  );
+}
+
+// Song lists worth repeating. The whole choir sees them and can put one on a coming service.
+export function FavoriteLists({ ctx, forDay, forPart }) {
   const { rows: dayParts } = useRows('sunday_parts', { sunday_id: forDay || '__none__' });
   const wanted = (dayParts || []).find((p) => p.id === forPart); // came from this part of a service: its favourites first
   const { rows, error } = useRows('favorite_lists');
@@ -24,8 +35,6 @@ export default function Favorites({ ctx, forDay, forPart }) {
   const rename = async (f) => { const n = window.prompt(t('Name of this list'), f.name)?.trim(); if (n && n !== f.name) await update('favorite_lists', f.id, { name: n }); };
   return (
     <>
-      <header className="topbar"><div><div className="muted" style={{ fontSize: 13, marginBottom: 4 }}>Song lists to use again</div><h1>Favourite lists</h1></div></header>
-      <div className="content favs">
         {error && <p className="muted">The favourites could not be loaded. Please try again later.</p>}
         {!rows && !error && <p className="muted">Loading…</p>}
         {rows && !rows.length && <div className="card">No favourites yet. Open a service with a song list you love and tap “★ Save as favourite”.</div>}
@@ -50,25 +59,25 @@ export default function Favorites({ ctx, forDay, forPart }) {
                 <button className="btn small primary" aria-expanded={using === f.id} onClick={() => setUsing(using === f.id ? null : f.id)}>Use this list</button>
                 {mine && shown && <><button className="btn small ghost" onClick={() => rename(f)}>Rename</button><button className="btn small ghost danger" onClick={() => window.confirm(t('Delete this favourite for everyone?')) && remove('favorite_lists', f.id)}>Delete</button></>}
               </div>
-              {using === f.id && <UseFavorite f={f} songs={byId} forDay={forDay} forPart={wanted} />}
+              {using === f.id && <UseFavorite ctx={ctx} f={f} songs={byId} forDay={forDay} forPart={wanted} />}
             </section>
           );
         })}
         {!!rows?.length && !list.length && <p className="muted">Nothing found.</p>}
-      </div>
     </>
   );
 }
 
 // Choose the day, check which part goes where, add. Songs that are already there are not added twice.
-function UseFavorite({ f, songs, forDay, forPart }) {
+function UseFavorite({ ctx, f, songs, forDay, forPart }) {
   const { rows: sundays } = useRows('sundays');
   const today = todayISO();
-  const days = (sundays || []).filter((s) => s.date >= today && choirEvent(s)).sort((a, b) => a.date.localeCompare(b.date));
+  const { rows } = useRows('sunday_parts');
+  const open = (rows || []).filter((p) => isSongPart(p) && !p.locked_at && canList(ctx, p)); // the lists this person may change
+  const days = (sundays || []).filter((s) => s.date >= today && choirEvent(s) && open.some((p) => p.sunday_id === s.id)).sort((a, b) => a.date.localeCompare(b.date));
   const [pick, setPick] = useState(forDay || '');
   const day = days.find((s) => s.id === pick) ? pick : '';
-  const { rows } = useRows('sunday_parts', { sunday_id: day || '__none__' });
-  const parts = (rows || []).filter((p) => p.sunday_id === day && isSongPart(p) && !p.locked_at).sort((a, b) => a.position - b.position);
+  const parts = open.filter((p) => p.sunday_id === day).sort((a, b) => a.position - b.position);
   const [to, setTo] = useState({});
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
@@ -101,7 +110,7 @@ function UseFavorite({ f, songs, forDay, forPart }) {
           {days.map((s) => <option key={s.id} value={s.id} data-no-translate="">{dayLabel(s.date)} {s.date.slice(0, 4)}{s.title || s.subtitle ? ' · ' + (s.title || s.subtitle) : ''}</option>)}
         </select>
       </label>
-      {day && rows && !parts.length && <p className="muted">All song lists of this day are locked.</p>}
+      {rows && sundays && !days.length && <p className="muted">You can use it on a day when you are planned to lead songs.</p>}
       {!!parts.length && <>
         {f.parts.map((p, i) => (
           <label key={i} className="fav-map"><span style={{ color: p.color, fontWeight: 600 }} data-no-translate="">{p.name} ({p.songs.length})</span>

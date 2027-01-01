@@ -14,9 +14,9 @@ export function weekOf(dateISO) {
 
 // A YouTube or Spotify link (or any web link) to listen to the song.
 const cleanLink = (v) => { const t = (v || '').trim(); if (!t) return ''; const u = /^https?:\/\//i.test(t) ? t : 'https://' + t; try { return new URL(u).protocol.startsWith('http') ? u : ''; } catch { return ''; } };
-const linkKind = (u) => (/youtu\.?be/i.test(u) ? 'YouTube' : /spotify/i.test(u) ? 'Spotify' : 'the web');
+export const linkKind = (u) => (/youtu\.?be/i.test(u) ? 'YouTube' : /spotify/i.test(u) ? 'Spotify' : 'the web');
 
-export default function SongOfWeek({ ctx, songs, refDate }) {
+export default function SongOfWeek({ ctx, songs, refDate, full }) {
   const week = weekOf(refDate);
   const { rows } = useRows('song_week', { week });
   const [open, setOpen] = useState(false);
@@ -45,7 +45,7 @@ export default function SongOfWeek({ ctx, songs, refDate }) {
   };
   return (
     <section className="sow">
-      <div className="sow-head"><span className="sow-eyebrow"><Music width={14} /> SONG OF THE WEEK</span>{!open && <button className="sow-link" onClick={() => setOpen(true)}>{approver ? 'Choose a song' : 'Suggest a song'}</button>}</div>
+      <div className="sow-head">{full ? <span /> : <a className="sow-eyebrow" href="#/songweek"><Music width={14} /> <span>SONG OF THE WEEK</span> <b aria-hidden="true">›</b></a>}{!open && <button className="sow-link" onClick={() => setOpen(true)}>{approver ? 'Choose a song' : 'Suggest a song'}</button>}</div>
       {song ? (
         <a className="sow-song" href={'#/library/' + song.id}>
           <b>{song.title}</b>

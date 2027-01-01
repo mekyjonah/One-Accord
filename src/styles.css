@@ -1502,3 +1502,16 @@ html[data-theme=dark] .cc-mname, html[data-theme=contrast] .cc-mname { color: va
 .swap-row .row { justify-content: space-between; }
 .badge.swap-accepted { background: var(--accent-soft); color: var(--accent); }
 .badge.swap-declined { background: var(--danger-soft); color: var(--danger-ink); }
+
+/* Home headings that open their full list; the Inbox box */
+a.todo-eyebrow, a.sow-eyebrow { text-decoration: none; min-height: 44px; margin: -10px 0; cursor: pointer; }
+a.todo-eyebrow:hover, a.sow-eyebrow:hover { text-decoration: underline; }
+.todo-more { display: block; padding: 10px 0 2px; font-size: 14px; font-weight: 700; color: var(--accent); text-decoration: none; }
+.home-list { display: flex; flex-direction: column; gap: 14px; max-width: 760px; }
+.sow-row { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 8px 0; border-top: 1px solid var(--line2); }
+.sow-row > a:first-child { color: var(--ink); text-decoration: none; min-height: 44px; display: flex; flex-direction: column; justify-content: center; }
+.home-role .count, .tabbar .count { min-width: 20px; height: 20px; padding: 0 6px; border-radius: 999px; background: var(--danger); color: #fff; font-size: 12px; font-weight: 800; display: inline-grid; place-items: center; margin-left: 8px; }
+.tabbar .count { position: absolute; top: 2px; left: 50%; margin-left: 4px; }
+.tabbar a { position: relative; }
+.favs.in-notes .fav.card { box-shadow: none; padding: 12px; }
+.sow-row .btn { white-space: nowrap; flex: none; }
