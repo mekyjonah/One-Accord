@@ -36,3 +36,19 @@ language sql stable security definer set search_path = public as $$
       then exists (select 1 from public.my_items where kind = 'voice' and church_id = public.my_church() and audio like '%/' || p_path and author = public.my_author())
       else public.has_perm('lists') or exists (select 1 from public.part_audio where path = p_path and church_id = public.my_church() and public.may_edit_list(part_id))
     end) $$;
+
+-- The key and the notes (corrections, arrangement) of a part follow the same rule. Name, colour, order and singer keep their own rights.
+create or replace function public.guard_lock_parts() returns trigger
+language plpgsql set search_path = public as $$
+begin
+  if public.lock_free() or pg_trigger_depth() > 1 or current_setting('choir.lock', true) is not distinct from 'on' then return coalesce(new, old); end if;
+  if tg_op = 'INSERT' then new.locked_at := null; new.locked_by := ''; return new; end if;
+  if tg_op = 'UPDATE' then new.locked_at := old.locked_at; new.locked_by := old.locked_by; end if;
+  if old.locked_at is not null and (tg_op = 'DELETE' or (new.sunday_id, new.name, new.kind, new.band_key, new.notes) is distinct from (old.sunday_id, old.name, old.kind, old.band_key, old.notes)) then
+    raise exception 'This song list is locked. Unlock it first.';
+  end if;
+  if tg_op = 'UPDATE' and coalesce(old.kind, 'choir') = 'choir' and (new.band_key, new.notes) is distinct from (old.band_key, old.notes) and not public.may_edit_list(old.id) then
+    raise exception 'Only the planned person and the leaders can change this song list';
+  end if;
+  return coalesce(new, old);
+end $$;

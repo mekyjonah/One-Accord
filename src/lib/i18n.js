@@ -21,7 +21,7 @@ const WORDS = {
   "Use a favourite": ["Utiliser un favori", "Favorit verwenden"],
   "You can use it on a day when you are planned to lead songs.": ["Tu peux l’utiliser un jour où tu es prévu(e) pour diriger des chants.", "Du kannst sie an einem Tag verwenden, an dem du für Lieder eingeplant bist."],
   "Add and remove songs and audio in every song list": ["Ajouter et retirer chants et audios dans toutes les listes", "Lieder und Audios in allen Liederlisten hinzufügen und entfernen"],
-  "Only the planned person and the leaders can change these songs.": ["Seules la personne prévue et les responsables peuvent changer ces chants.", "Nur die eingeplante Person und die Leiter können diese Lieder ändern."],
+  "Only the planned person and the leaders can change the songs, key and notes here.": ["Seules la personne prévue et les responsables peuvent changer les chants, la tonalité et les notes ici.", "Nur die eingeplante Person und die Leiter können hier Lieder, Tonart und Notizen ändern."],
   "Only the planned person and the leaders can change this song list": ["Seules la personne prévue et les responsables peuvent changer cette liste", "Nur die eingeplante Person und die Leiter können diese Liederliste ändern"],
   "Whole song lists to use again. The whole choir sees these.": ["Des listes entières à réutiliser. Toute la chorale les voit.", "Ganze Liederlisten zum Wiederverwenden. Der ganze Chor sieht sie."],
   "See the full list ›": ["Voir toute la liste ›", "Ganze Liste ansehen ›"],
