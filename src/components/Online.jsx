@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 
-// For the admin and leaders with the members right: how many people have the app open right now. Tap for the names.
+// For everyone: how many people have the app open right now. Tap for the names.
 export default function Online({ ctx }) {
   const [open, setOpen] = useState(false);
   const box = useRef(null);
@@ -23,7 +23,7 @@ export default function Online({ ctx }) {
             {ctx.online.includes(ctx.onlineKey) && <li><i aria-hidden="true" /><span>You</span></li>}
             {others.map((o) => <li key={o.k}><i aria-hidden="true" />{o.name ? <span data-no-translate="">{o.name}</span> : <span>Someone new</span>}</li>)}
           </ul>
-          <small className="muted">Only the admin and leaders for the members see this list. A person disappears when they close the app or put it in the background.</small>
+          <small className="muted">A person disappears when they close the app or put it in the background.</small>
         </div>
       )}
     </div>

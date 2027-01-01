@@ -180,7 +180,7 @@ const WINDOW = 360; // minutes: a reminder that is late (e.g. server paused) sti
 const CORS = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type', 'Content-Type': 'application/json' };
 
 const fold = (s = '') => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9 ]/g, ' ').replace(/\s+/g, ' ').trim();
-const splitNames = (singer = '') => fold(singer).split(/\s*(?:,|&|\/|\band\b)\s*/).filter(Boolean);
+const splitNames = (singer = '') => (singer || '').split(/\s*(?:,|&|\/|\band\b)\s*/i).map((x) => fold(x)).filter(Boolean);
 const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 const WD = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 const toMin = (iso: string, hm = '00:00') => { const [y, m, d] = iso.split('-').map(Number); const [h, mi] = (hm || '00:00').split(':').map(Number); return Date.UTC(y, m - 1, d, h || 0, mi || 0) / 60000; };

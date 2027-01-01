@@ -21,6 +21,7 @@ import Shell from './pages/Shell.jsx';
 import SundayPage from './pages/SundayPage.jsx';
 import SongPage from './pages/SongPage.jsx';
 import Library from './pages/Library.jsx';
+import Favorites from './pages/Favorites.jsx';
 import Admin from './pages/Admin.jsx';
 import Presenter, { Stage } from './pages/Presenter.jsx';
 import AlertBar from './components/AlertBar.jsx';
@@ -71,12 +72,11 @@ function AppInner() {
   useEffect(() => { document.documentElement.style.setProperty('--fs', fs + 'px'); }, [fs]);
   useEffect(() => { if (session && (session.admin || me)) { refreshPushOwner(); gatherForOffline(); } }, [session, me]);
 
-  // Tell the others "I'm in the app"; only the admin and leaders with the members right get the list.
+  // Tell the others "I'm in the app" and see who else is (everyone may, Bea 1 Jan 2027).
   const [online, setOnline] = useState(null);
   const isAdmin = !!session?.admin;
-  const seesOnline = isAdmin || !!(me && members?.find((m) => m.id === me && m.active !== false)?.permissions?.includes('members'));
   const onlineKey = isAdmin ? 'admin' : session && me ? me : '';
-  useEffect(() => { if (!onlineKey) return undefined; const leave = joinOnline(onlineKey, seesOnline ? setOnline : null); return () => { leave(); setOnline(null); }; }, [onlineKey, seesOnline]);
+  useEffect(() => { if (!onlineKey) return undefined; const leave = joinOnline(onlineKey, setOnline); return () => { leave(); setOnline(null); }; }, [onlineKey]);
 
   if (session === undefined) return stuck ? <NoConnection onRetry={findSession} /> : null;
   if (!session) return <Login onDone={() => currentSession().then(setSession)} />;
@@ -103,7 +103,7 @@ function AppInner() {
     // Leaders, the admin and people with the Moderate right may prepare every service; planned moderators their own.
     prepAll: session.admin || perms.length > 0,
     bigger: () => setFs(Math.min(26, fs + 2)), smaller: () => setFs(Math.max(12, fs - 2)),
-    logout, online: seesOnline ? online : null, onlineKey,
+    logout, online, onlineKey,
   };
 
   if (route[0] === 'prompter') return <Teleprompter ctx={ctx} sundayId={route[1]} />;
@@ -115,7 +115,8 @@ function AppInner() {
   else if (route[0] === 'bible') page = <Bible ctx={ctx} />;
   else if (route[0] === 'services') page = <Services ctx={ctx} />;
   else if (route[0] === 'mysongs' || route[0] === 'mynotes') page = <MySongs ctx={ctx} />;
-  else if (route[0] === 'inbox') page = <Inbox ctx={ctx} />;
+  else if (route[0] === 'inbox') page = <Inbox key={route[1] || ''} ctx={ctx} sub={route[1]} />;
+  else if (route[0] === 'favorites') page = <Favorites ctx={ctx} forDay={route[1]} />;
   else if (route[0] === 'audio') page = <AudioPage ctx={ctx} />;
   else if (route[0] === 'vocal' && ctx.vocal) page = <Vocal ctx={ctx} lesson={route[1]} />;
   else if (route[0] === 'loops') page = <AudioPage ctx={ctx} openLoops />;

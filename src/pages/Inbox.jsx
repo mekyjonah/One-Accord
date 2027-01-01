@@ -3,19 +3,29 @@ import { useRows } from '../lib/useData.js';
 import { insert, remove } from '../lib/db.js';
 import { useInbox, markRead, canWriteInbox, nextMonday } from '../lib/inbox.js';
 import { ROLE_NAMES, ALL_ROLES } from '../lib/perms.js';
+import SwapHistory from '../components/SwapHistory.jsx';
+import { go } from '../lib/useData.js';
 
 const when = (iso) => new Date(iso).toLocaleString(undefined, { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
 
-export default function Inbox({ ctx }) {
+export default function Inbox({ ctx, sub }) {
+  const swaps = sub === 'swaps';
   const box = useInbox(ctx);
   const [open, setOpen] = useState(null);
   const [writing, setWriting] = useState(false);
   const writer = canWriteInbox(ctx);
+  const tabs = (
+    <div className="seg" role="group" aria-label="Inbox">
+      <button className={swaps ? '' : 'on'} aria-pressed={!swaps} onClick={() => go('inbox')}>Messages</button>
+      <button className={swaps ? 'on' : ''} aria-pressed={swaps} onClick={() => go('inbox/swaps')}>Swaps</button>
+    </div>
+  );
+  if (swaps) return <><div className="topbar"><h1>Inbox</h1>{tabs}</div><div className="content inbox"><SwapHistory ctx={ctx} /></div></>;
   if (!box) return <div className="content muted">Loading…</div>;
   const toggle = (m) => { setOpen(open === m.id ? null : m.id); if (!box.isRead(m)) markRead(ctx, m); };
   return (
     <>
-      <div className="topbar"><h1>Inbox</h1>{writer && !writing && <button className="btn primary" onClick={() => setWriting(true)}>Write a message</button>}</div>
+      <div className="topbar"><h1>Inbox</h1>{tabs}{writer && !writing && <button className="btn primary" onClick={() => setWriting(true)}>Write a message</button>}</div>
       <div className="content inbox">
         {writer && writing && <Compose ctx={ctx} onDone={() => setWriting(false)} />}
         {writer && !!box.planned.length && (

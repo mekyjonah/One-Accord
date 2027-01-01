@@ -1,5 +1,6 @@
 import { store } from './store.js';
 import { keep, recall, forget } from './offline.js';
+import { fold } from './sheet.js';
 // Small data layer. Uses Supabase when configured, otherwise a local demo store in the browser.
 import { createClient } from '@supabase/supabase-js';
 
@@ -15,7 +16,7 @@ export const CHOIR_EMAIL = 'choir@newlife-choir.app';
 export const DEMO = !URL || !KEY;
 export const FUNCTIONS_URL = URL ? URL + '/functions/v1' : '';
 
-const TABLES = ['songs', 'template_parts', 'sundays', 'sunday_parts', 'sunday_songs', 'members', 'rehearsals', 'attendance', 'swap_requests', 'absences', 'settings', 'programme_items', 'programme_scripts', 'moderator_notes', 'announcements', 'live_notes', 'service_live', 'sermons', 'bible_marks', 'my_items', 'part_audio', 'song_week', 'song_week_learned', 'inbox_messages', 'inbox_reads', 'vocal_sessions', 'roll_call', 'list_times', 'calendar_entries'];
+const TABLES = ['songs', 'template_parts', 'sundays', 'sunday_parts', 'sunday_songs', 'members', 'rehearsals', 'attendance', 'swap_requests', 'absences', 'settings', 'programme_items', 'programme_scripts', 'moderator_notes', 'announcements', 'live_notes', 'service_live', 'sermons', 'bible_marks', 'my_items', 'part_audio', 'song_week', 'song_week_learned', 'inbox_messages', 'inbox_reads', 'vocal_sessions', 'roll_call', 'list_times', 'calendar_entries', 'favorite_lists', 'swap_log'];
 const late = new Map(); // answers that came after the copy on this phone was shown (see readList)
 const listeners = new Set();
 // Changes are announced in small batches, so adding a whole year doesn't reload the lists hundreds of times.
@@ -90,7 +91,7 @@ export const reloadEverything = () => TABLES.forEach(emit);
 // Same empty values the real database fills in, so the demo behaves the same.
 const DEFAULTS = {
   songs: { version_label: '', language: 'English', default_key: '', sheet: '', notes: '', status: 'ready', archived: false },
-  sundays: { subtitle: '', kind: 'service', title: '', time: '', place: '', description: '', flyer_url: '', choir_sings: true },
+  sundays: { subtitle: '', kind: 'service', title: '', time: '', place: '', description: '', flyer_url: '', choir_sings: true, locked_at: null, locked_by: '' },
   sunday_parts: { singer: '', band_key: '', notes: '', kind: 'choir' },
   members: { section: '', active: true, reliable: false, permissions: [] },
   rehearsals: { time: '', place: '', notes: '', event_id: null },
@@ -108,6 +109,7 @@ const DEFAULTS = {
   part_audio: { title: '', url: '', path: '', size: 0, mime: '', author: '', author_name: '' },
   my_items: { title: '', note: '', song_key: '', link: '', song_id: null, part_id: null, song_ids: [], audio: '', status: '' },
   service_live: { timers: {} },
+  favorite_lists: { name: '', from_date: null, parts: [], author: '', author_name: '' },
   vocal_sessions: { voice: '', seconds: 0, notes: 0, heard: 0, hits: 0, done_at: null },
 };
 const uid = () => (crypto.randomUUID ? crypto.randomUUID() : String(Math.random()).slice(2));
@@ -200,6 +202,18 @@ async function fetchList(table, m) {
   return out;
 }
 
+// The demo keeps the swap history like the database does.
+function demoLogSwap(w) {
+  const p = local.sunday_parts.find((x) => x.id === w.part_id), s = local.sundays.find((x) => x.id === p?.sunday_id);
+  const who = (f) => (local.members || []).find(f);
+  local.swap_log = [...(local.swap_log || []), { id: w.id, from_member: who((m) => m.name === w.from_name)?.id || null, to_member: w.to_member_id, from_name: w.from_name, to_name: who((m) => m.id === w.to_member_id)?.name || '', service_date: s?.date, service_name: s?.title || s?.subtitle || '', part_name: p?.name || '', status: w.status, created_at: w.created_at, answered_at: null }];
+  emit('swap_log');
+}
+function demoSwapStatus(id, status) {
+  local.swap_log = (local.swap_log || []).map((x) => (x.id === id && (status !== 'cancelled' || x.status === 'pending') ? { ...x, status, answered_at: new Date().toISOString() } : x));
+  emit('swap_log');
+}
+
 async function rawInsert(table, rows) {
   const arr = Array.isArray(rows) ? rows : [rows];
   if (supa) {
@@ -214,6 +228,7 @@ async function rawInsert(table, rows) {
   local[table] = [...(local[table] || []), ...made];
   // The database notes by itself when a song list gets its first song.
   if (table === 'sunday_songs') made.forEach((r) => { if (!(local.list_times || []).some((x) => x.part_id === r.part_id)) local.list_times = [...(local.list_times || []), { id: uid(), part_id: r.part_id, first_at: now }]; });
+  if (table === 'swap_requests') made.forEach(demoLogSwap);
   saveLocal(); emit(table);
   return made;
 }
@@ -227,6 +242,7 @@ async function rawUpdate(table, id, patch) {
     return;
   }
   local[table] = (local[table] || []).map((r) => (r.id === id ? { ...r, ...patch } : r));
+  if (table === 'swap_requests' && patch.status) demoSwapStatus(id, patch.status);
   saveLocal(); emit(table);
 }
 
@@ -252,6 +268,7 @@ async function rawRemove(table, id) {
     return;
   }
   local[table] = (local[table] || []).filter((r) => r.id !== id);
+  if (table === 'swap_requests') demoSwapStatus(id, 'cancelled');
   // cascade like the database does
   if (table === 'sundays') { const ids = local.sunday_parts.filter((p) => p.sunday_id === id).map((p) => p.id); local.sunday_parts = local.sunday_parts.filter((p) => p.sunday_id !== id); local.sunday_songs = local.sunday_songs.filter((s) => !ids.includes(s.part_id)); }
   if (table === 'sunday_parts') { local.sunday_songs = local.sunday_songs.filter((s) => s.part_id !== id); local.programme_items = (local.programme_items || []).map((x) => (x.part_id === id ? { ...x, part_id: null } : x)); }
@@ -421,10 +438,11 @@ export async function rpc(fn, args) {
     const r = (local.swap_requests || []).find((x) => x.id === args.p_id && x.status === 'pending');
     if (!r) throw new Error('This request is no longer open');
     const to = members.find((m) => m.id === r.to_member_id);
-    local.sunday_parts = local.sunday_parts.map((p) => (p.id === r.part_id ? { ...p, singer: p.singer.replace(new RegExp(r.from_name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i'), to.name).trim() } : p));
-    local.swap_requests = local.swap_requests.map((x) => (x.id === r.id ? { ...x, status: 'accepted' } : x));
+    local.sunday_parts = local.sunday_parts.map((p) => (p.id === r.part_id ? { ...p, singer: p.singer.split(/(\s*(?:,|&|\/|\band\b)\s*)/i).map((x) => (fold(x) === fold(r.from_name) ? to.name : x)).join('').trim() } : p));
+    local.swap_requests = local.swap_requests.map((x) => (x.id === r.id ? { ...x, status: 'accepted' } : x)); demoSwapStatus(r.id, 'accepted');
     saveLocal(); emit('sunday_parts'); emit('swap_requests'); return null;
   }
+  if (fn === 'set_list_lock') { local.sundays = local.sundays.map((s) => (s.id === args.p_sunday ? { ...s, locked_at: args.p_on ? new Date().toISOString() : null, locked_by: args.p_on ? 'Admin' : '' } : s)); saveLocal(); emit('sundays'); return null; }
   if (fn === 'set_calendar_person') { local.sunday_parts = local.sunday_parts.map((p) => (p.id === args.p_part ? { ...p, singer: args.p_name } : p)); saveLocal(); emit('sunday_parts'); return null; }
   throw new Error('Unknown function ' + fn);
 }
@@ -553,8 +571,8 @@ export async function saveField(table, id, field, orig, value) {
 // Load a backup file back in. Everything in the file comes back as it was then;
 // things added after the backup are kept.
 // People write these only for themselves, so the database has its own function to bring them back.
-const EXTRA = ['list_times', 'inbox_messages', 'inbox_reads', 'song_week_learned', 'vocal_sessions'];
-const RESTORE_ORDER = ['settings', 'members', 'songs', 'template_parts', 'sundays', 'sunday_parts', 'list_times', 'sunday_songs', 'rehearsals', 'attendance', 'absences', 'swap_requests', 'programme_items', 'programme_scripts', 'calendar_entries', 'announcements', 'sermons', 'moderator_notes', 'song_week', 'song_week_learned', 'part_audio', 'roll_call', 'inbox_messages', 'inbox_reads', 'vocal_sessions'];
+const EXTRA = ['list_times', 'inbox_messages', 'inbox_reads', 'song_week_learned', 'vocal_sessions', 'swap_log'];
+const RESTORE_ORDER = ['settings', 'members', 'songs', 'template_parts', 'sundays', 'sunday_parts', 'list_times', 'sunday_songs', 'rehearsals', 'attendance', 'absences', 'swap_requests', 'programme_items', 'programme_scripts', 'calendar_entries', 'announcements', 'sermons', 'moderator_notes', 'song_week', 'song_week_learned', 'part_audio', 'roll_call', 'inbox_messages', 'inbox_reads', 'vocal_sessions', 'favorite_lists', 'swap_log'];
 export const BACKUP_TABLES = RESTORE_ORDER;
 export async function restoreBackup(data) {
   let n = 0;

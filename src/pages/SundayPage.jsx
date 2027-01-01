@@ -3,7 +3,8 @@ import { useState } from 'react';
 import SongSheet from '../components/SongSheet.jsx';
 import { useLocal, go, useRows, spotNow, usePageState } from '../lib/useData.js';
 import PartAudio from '../components/PartAudio.jsx';
-import { insert, update, remove, saveField } from '../lib/db.js';
+import { insert, update, remove, saveField, rpc } from '../lib/db.js';
+import SaveFavorite from '../components/SaveFavorite.jsx';
 import { LiveInput, SingerInput } from '../components/LiveInput.jsx';
 import { useSunday, isModPart, isPastorPart, isSongPart, isMediaPart, mixerOf } from '../lib/sundays.js';
 import { useServiceTime, startOfDay } from '../lib/programme.js';
@@ -74,6 +75,7 @@ export default function SundayPage({ ctx: ctx0, sundayId }) {
     );
   }
   const isEv = sunday.kind === 'event';
+  const locked = !!sunday.locked_at; // nobody changes the songs, keys and notes until someone with the right unlocks it
   const nextEvent = (sundays || []).filter((s) => s.kind === 'event' && s.date >= todayISO() && daysUntil(s.date) <= 60).sort((a, b) => a.date.localeCompare(b.date))[0];
   const showProgramme = !isEv || sunday.choir_sings !== false;
   const openSong = (entryId, edit) => go(`sunday/${sunday.id}/song/${order.findIndex((o) => o.entry.id === entryId)}${edit ? '/edit' : ''}`);
@@ -168,7 +170,8 @@ export default function SundayPage({ ctx: ctx0, sundayId }) {
           </div>
         ) : view === 'media' ? (
           <MediaView sunday={sunday} parts={allParts} byPart={byPart} songById={songById} ctx={ctx} openSong={openSong} />
-        ) : (
+        ) : (<>
+        {view === 'choir' && <ListBar ctx={ctx} sunday={sunday} parts={parts} byPart={byPart} songById={songById} />}
         <div className="parts">
           {parts.map((p) => {
             const list = byPart[p.id];
@@ -176,9 +179,9 @@ export default function SundayPage({ ctx: ctx0, sundayId }) {
               <section key={p.id} id={'part-' + p.id} className="card">
                 <div className="part-head">
                   <h2 style={{ color: p.color }}><span className="dot" style={{ background: p.color }} />{p.name}</h2>
-                  {view !== 'choir' && <span style={{ fontSize: view === 'band' ? 15 : 13 }}>Key: <b style={{ fontWeight: 800 }}>{p.band_key || '—'}</b></span>}
+                  {(view !== 'choir' || locked) && <span style={{ fontSize: view === 'band' ? 15 : 13 }}>Key: <b style={{ fontWeight: 800 }}>{p.band_key || '—'}</b></span>}
                 </div>
-                {view === 'choir' ? (
+                {view === 'choir' && !locked ? (
                   <div style={{ paddingBottom: 10, borderBottom: '1px solid var(--line2)', marginBottom: 6, display: 'flex', flexDirection: 'column', gap: 8 }}>
                     <div className="meta" style={{ border: 0, padding: 0, margin: 0 }}>
                       {ctx.can('roster')
@@ -190,7 +193,9 @@ export default function SundayPage({ ctx: ctx0, sundayId }) {
                   </div>
                 ) : (
                   <div style={{ paddingBottom: 8, borderBottom: '1px solid var(--line2)', marginBottom: 6, fontSize: 13 }}>
-                    <span className="muted">Singer </span><b style={{ fontWeight: 800 }}>{p.singer || '—'}</b>
+                    {view === 'choir' && ctx.can('roster')
+                      ? <SingerInput part={p} members={ctx.members} aria-label={`${p.name}: lead singer`} placeholder="Lead singer" />
+                      : <><span className="muted">Singer </span><b style={{ fontWeight: 800 }}>{p.singer || '—'}</b></>}
                     {p.notes && <div style={{ marginTop: 4 }}><RichView html={p.notes} /></div>}
                   </div>
                 )}
@@ -204,7 +209,7 @@ export default function SundayPage({ ctx: ctx0, sundayId }) {
                           <span className="n">{i + 1}</span>
                           <span>{s.title}{s.version_label && <span className="v"> · {s.version_label}</span>}{s.status === 'pending' && <span className="badge">new – waiting for admin</span>}</span>
                         </button>
-                        {view === 'choir' && (
+                        {view === 'choir' && !locked && (
                           <>
                             <button className="tiny" aria-label="Move up" onClick={() => move(p, i, -1)} disabled={i === 0}><Up width={16} /></button>
                             <button className="tiny" aria-label="Move down" onClick={() => move(p, i, 1)} disabled={i === list.length - 1}><Down width={16} /></button>
@@ -217,18 +222,44 @@ export default function SundayPage({ ctx: ctx0, sundayId }) {
                   })}
                 </ol>
                 {!list.length && <div className="empty">No songs yet.</div>}
-                {view === 'choir' && <SongPicker songs={songs} onPick={(s) => addSong(p, s)} onCreate={(t) => createAndAdd(p, t)} />}
+                {view === 'choir' && !locked && <SongPicker songs={songs} onPick={(s) => addSong(p, s)} onCreate={(t) => createAndAdd(p, t)} />}
                 <PartAudio ctx={ctx} part={p} rows={audioOf(p.id)} />
               </section>
             );
           })}
         </div>
-        )}
+        </>)}
         <datalist id="member-names">{singers(ctx.members).map((m) => <option key={m.id} value={m.name} />)}</datalist>
-        {ctx.can('parts') && view === 'choir' && <AdminParts sunday={sunday} parts={allParts} />}
+        {ctx.can('parts') && view === 'choir' && !locked && <AdminParts sunday={sunday} parts={allParts} />}
         </>}
       </div>
     </>
+  );
+}
+
+// Above the song lists: lock them when they are finished, keep them as a favourite, or start from a favourite.
+function ListBar({ ctx, sunday, parts, byPart, songById }) {
+  const [busy, setBusy] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [msg, setMsg] = useState('');
+  const locked = !!sunday.locked_at;
+  const has = parts.some((p) => byPart[p.id].length);
+  const lock = async (on) => {
+    setBusy(true); setMsg('');
+    try { await rpc('set_list_lock', { p_sunday: sunday.id, p_on: on }); } catch (e) { setMsg(e.message); }
+    setBusy(false);
+  };
+  return (
+    <div className={'card list-bar' + (locked ? ' locked' : '')}>
+      {locked && <div role="status"><b>🔒 <span>This song list is locked</span></b> <span className="muted" data-no-translate="">{sunday.locked_by && '· ' + sunday.locked_by}</span><div className="muted small">Nobody can add, remove or change songs. Names can still change through the roster and swaps.</div></div>}
+      <div className="row">
+        {ctx.can('lock') && (locked || has) && <button className="btn small" disabled={busy} onClick={() => lock(!locked)}>{locked ? '🔓 Unlock the list' : '🔒 Lock the list'}</button>}
+        {has && <button className="btn small" aria-expanded={saving} onClick={() => { setSaving(!saving); setMsg(''); }}>★ Save as favourite</button>}
+        {!locked && <a className="btn small" href={'#/favorites/' + sunday.id}>Use a favourite list</a>}
+      </div>
+      {saving && <SaveFavorite ctx={ctx} sunday={sunday} parts={parts} byPart={byPart} songById={songById} onDone={(m) => { setSaving(false); setMsg(m || ''); }} />}
+      {msg && <div className="small" role="status">{msg}</div>}
+    </div>
   );
 }
 

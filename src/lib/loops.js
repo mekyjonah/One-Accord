@@ -1,6 +1,8 @@
 // Loop library: backing loops made by the phone itself (Web Audio), so there are no music files to download
 // and nothing copyrighted. Each rhythm has 5 loops with kick and piano (plus its claps); all follow a key and a tempo.
 
+import { softTop } from './voiceSync.js';
+
 export const KEYS = ['C', 'C#', 'D', 'Eb', 'E', 'F', 'F#', 'G', 'Ab', 'A', 'Bb', 'B'];
 
 // Chord progressions by scale degree; each loop uses one (one chord per bar).
@@ -132,51 +134,34 @@ export async function stretchLoop(ac, buf, start, len, speed, url) {
 }
 
 // Listen to the key: the key's chord on piano, struck twice in the middle octave and twice in the high octave, slowly, then held. Returns a stop function.
-// "Listen to the key": the key's chord on a grand piano, slowly, 4 times in the middle octave and
-// 4 times in the high octave, over a soft worship pad that holds the same chord underneath.
-export const KEY_PREVIEW_SECONDS = 20;
+// "Listen to the key": the key's chord held for 4 seconds in the middle octave, then for 4 seconds in the high octave.
+// A soft piano strike starts each one, and a full organ-like sound holds it at the same strength until the end.
+// It is as loud as the phone allows; the Volume slider only turns it down a little.
+const HOLD = 4;
+export const KEY_PREVIEW_SECONDS = 2 * HOLD + 0.6;
 export function playKey(ac, key, volume = 0.8) {
-  const out = ac.createGain(); out.gain.value = volume; out.connect(ac.destination);
-  // small hall: generated reverb tail
-  const rev = ac.createConvolver(); const len = Math.floor(ac.sampleRate * 2.4); const ir = ac.createBuffer(2, len, ac.sampleRate);
-  for (let c = 0; c < 2; c++) { const d = ir.getChannelData(c); for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 3); }
-  rev.buffer = ir; const wet = ac.createGain(); wet.gain.value = 0.22; rev.connect(wet).connect(out);
-  const bus = ac.createGain(); bus.connect(out); bus.connect(rev);
+  const out = ac.createGain(); out.gain.value = 0.7 + 0.3 * Math.min(1, volume); out.connect(ac.destination);
+  const top = softTop(ac); top.out.connect(out);
   const r = 48 + KEYS.indexOf(key || 'C');
-  const t0 = ac.currentTime + 0.08;
-  const STRIKE = 2.0; // seconds between strikes
-  // Grand piano note: slightly stretched partials, the high ones fade first, a soft hammer knock.
-  const piano = (t, midi, v) => {
-    const f = hz(midi); const g = ac.createGain(); g.connect(bus);
-    const fl = ac.createBiquadFilter(); fl.type = 'lowpass'; fl.frequency.setValueAtTime(Math.min(9000, f * 9), t); fl.frequency.exponentialRampToValueAtTime(Math.min(4000, f * 4), t + 1.5); fl.connect(g);
-    const end = t + STRIKE + 0.9;
-    g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(v, t + 0.004);
-    g.gain.setValueAtTime(v, t + STRIKE - 0.05); g.gain.exponentialRampToValueAtTime(0.0001, end); // damper when the next strike comes
-    for (let n = 1; n <= 8; n++) {
-      const fn = f * n * Math.sqrt(1 + 0.0004 * n * n); if (fn > 12000) break;
-      const amp = 0.09 / Math.pow(n, 1.15); const T = 3.2 / (1 + 0.7 * (n - 1)) * (220 / Math.max(110, f)) ** 0.3;
-      [-1.5, 1.5].forEach((det) => {
-        const o = ac.createOscillator(), og = ac.createGain(); o.frequency.value = fn; o.detune.value = det;
-        og.gain.setValueAtTime(amp, t); og.gain.exponentialRampToValueAtTime(amp * 0.25, t + 0.35); og.gain.exponentialRampToValueAtTime(Math.max(1e-5, amp * Math.exp(-STRIKE / T) * 0.25), t + STRIKE);
-        o.connect(og).connect(fl); o.start(t); o.stop(end + 0.05);
-      });
-    }
-    const nb = ac.createBuffer(1, Math.floor(ac.sampleRate * 0.03), ac.sampleRate); const nd = nb.getChannelData(0); for (let i = 0; i < nd.length; i++) nd[i] = (Math.random() * 2 - 1) * (1 - i / nd.length);
-    const ns = ac.createBufferSource(), nf = ac.createBiquadFilter(), ng = ac.createGain(); ns.buffer = nb; nf.type = 'bandpass'; nf.frequency.value = Math.min(5000, f * 6); ng.gain.value = v * 0.15;
-    ns.connect(nf).connect(ng).connect(bus); ns.start(t);
+  const t0 = ac.currentTime + 0.05;
+  const nodes = [];
+  // Waves with clear overtones, so that small phone speakers carry the sound too.
+  const wave = ac.createPeriodicWave(new Float32Array(9), new Float32Array([0, 1, 0.7, 0.45, 0.35, 0.15, 0.15, 0.06, 0.08]));
+  const chord = (t, base, v) => {
+    const end = t + HOLD;
+    const g = ac.createGain(); g.connect(top.in);
+    g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(v, t + 0.03);
+    g.gain.setValueAtTime(v, end - 0.06); g.gain.linearRampToValueAtTime(0.0001, end);
+    const hit = ac.createGain(); hit.connect(top.in);
+    hit.gain.setValueAtTime(0.0001, t); hit.gain.exponentialRampToValueAtTime(v * 0.6, t + 0.005); hit.gain.exponentialRampToValueAtTime(0.0001, t + 0.9);
+    [0, 4, 7, 12].forEach((x) => {
+      [-3, 3].forEach((det) => { const o = ac.createOscillator(); o.setPeriodicWave(wave); o.frequency.value = hz(base + x); o.detune.value = det; o.connect(g); o.start(t); o.stop(end + 0.05); nodes.push(o); });
+      const p = ac.createOscillator(); p.type = 'triangle'; p.frequency.value = hz(base + x) * 2; p.connect(hit); p.start(t); p.stop(t + 1); nodes.push(p);
+    });
   };
-  const chord = (t, base, v) => [0, 4, 7].forEach((x, i) => piano(t + i * 0.012, base + x, v));
-  for (let i = 0; i < 4; i++) chord(t0 + i * STRIKE, r, 0.9);
-  for (let i = 0; i < 4; i++) chord(t0 + (4 + i) * STRIKE, r + 12, 0.75);
-  // Worship pad underneath, quieter, holding the same chord the whole time
-  const padEnd = t0 + 8 * STRIKE + 2.5;
-  const pf = ac.createBiquadFilter(); pf.type = 'lowpass'; pf.frequency.value = 1100; pf.Q.value = 0.3;
-  const pg = ac.createGain(); pg.gain.setValueAtTime(0.0001, t0); pg.gain.linearRampToValueAtTime(0.045, t0 + 1.5); pg.gain.setValueAtTime(0.045, padEnd - 2.5); pg.gain.linearRampToValueAtTime(0.0001, padEnd);
-  pf.connect(pg); pg.connect(out); pg.connect(rev);
-  [r - 12, r - 5, r, r + 4, r + 7].forEach((m) => [-7, 0, 7].forEach((det) => {
-    const o = ac.createOscillator(); o.type = 'sawtooth'; o.frequency.value = hz(m); o.detune.value = det; o.connect(pf); o.start(t0); o.stop(padEnd + 0.1);
-  }));
-  return () => { out.gain.cancelScheduledValues(ac.currentTime); out.gain.setValueAtTime(out.gain.value, ac.currentTime); out.gain.linearRampToValueAtTime(0.0001, ac.currentTime + 0.15); setTimeout(() => out.disconnect(), 250); };
+  chord(t0, r + 12, 0.14);
+  chord(t0 + HOLD, r + 24, 0.13);
+  return () => { const t = ac.currentTime; out.gain.cancelScheduledValues(t); out.gain.setValueAtTime(out.gain.value, t); out.gain.linearRampToValueAtTime(0.0001, t + 0.1); setTimeout(() => { nodes.forEach((o) => { try { o.stop(); } catch { /* ended */ } }); out.disconnect(); }, 200); };
 }
 
 // opts: { id: rhythm id, n: loop 1-5, bpm, key, volume }

@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { RHYTHMS, KEYS, rhythmById, createLoop, loopLabel, ALL_LOOPS, playKey, loopNums, KEY_PREVIEW_SECONDS } from '../lib/loops.js';
 import { useLocal, useRows } from '../lib/useData.js';
 import { insert, update, select } from '../lib/db.js';
-import { guessLate, startLate, openTakes, softTop } from '../lib/voiceSync.js';
+import { guessLate, openTakes, softTop } from '../lib/voiceSync.js';
 import VoiceFit from './VoiceFit.jsx';
 
 const FIT_MAX = 8 * 60; // longer recordings are saved as they are (the phone's memory)
@@ -164,13 +164,13 @@ export default function Recorder({ onDone, onClose, maxSeconds = 900, name = 'Re
       const one = () => { const g = ac.createGain(); g.channelCount = 1; g.channelCountMode = 'explicit'; return g; };
       const v = one(); mic.connect(v); v.connect(both, 0, 0);
       const d2 = ac.createMediaStreamDestination(); both.connect(d2);
-      let l = null, wait = null, free = () => {}, rawMr = null, guess = 0, late = 0;
+      let l = null, wait = null, free = () => {}, rawMr = null, late = 0;
       const raw = [];
       if (rhythmById(loopCfg.id)) {
         l = ensureLoop(); l.set(loopCfg);
         if (loopCfg.mix) {
           // In the recording the loop waits as long as the voice needs to arrive.
-          guess = guessLate(ac, stream); late = startLate(guess);
+          late = guessLate(ac, stream);
           wait = ac.createDelay(1); wait.delayTime.value = late;
           l.out.connect(wait); wait.connect(top.in);
           const m = one(); l.out.connect(m); m.connect(both, 0, 1);
@@ -179,7 +179,7 @@ export default function Recorder({ onDone, onClose, maxSeconds = 900, name = 'Re
         const fresh = !l.playing;
         if (fresh) l.start();
         // Phones know the time to the speaker only once sound is playing.
-        if (wait) setTimeout(() => { guess = guessLate(ac, stream); late = startLate(guess); wait.delayTime.value = late; }, fresh ? 400 : 0);
+        if (wait) setTimeout(() => { late = guessLate(ac, stream); wait.delayTime.value = late; }, fresh ? 400 : 0);
         setTrying(true);
       }
       try { rawMr = new MediaRecorder(d2.stream, { audioBitsPerSecond: 256000 }); rawMr.ondataavailable = (e) => e.data.size && raw.push(e.data); } catch { rawMr = null; }
@@ -208,7 +208,7 @@ export default function Recorder({ onDone, onClose, maxSeconds = 900, name = 'Re
           if (secs <= FIT_MAX) { try { buf = await openTakes(new Blob(raw, { type: rawMr.mimeType }), secs, !!wait); } catch { /* keep the finished file */ } }
           setOpening(false);
           if (waiting.current !== x) return; // the page was left: already saved
-          if (buf) setTake({ ...x, buf, guess, late }); else finish(file, x);
+          if (buf) setTake({ ...x, buf, late }); else finish(file, x);
         };
         if (cancelled.current) { await rawDone; free(); if (!gone.current) setBack(() => open); return; }
         if (!rawMr || gone.current) { free(); onDone(file, secs, x.title); return; }

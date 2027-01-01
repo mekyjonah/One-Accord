@@ -80,6 +80,7 @@ export default function Shell({ ctx, route, children }) {
           {ctx.vocal && <a className={'nav area-songs' + (section === 'vocal' ? ' on' : '')} href="#/vocal"><Mic />Vocal training</a>}
           <a className={'nav area-songs' + (section === 'audio' ? ' on' : '')} href="#/audio"><Audio />My audio</a>
           <a className={'nav area-songs' + (section === 'library' ? ' on' : '')} href="#/library"><Book />Song library</a>
+          <a className={'nav area-songs' + (section === 'favorites' ? ' on' : '')} href="#/favorites"><Star />Favourite lists</a>
           <a className={'nav area-bible' + (section === 'bible' ? ' on' : '')} href="#/bible"><Cross />Bible</a>
           <a className={'nav area-events' + (section === 'events' ? ' on' : '')} href="#/events"><Star />Upcoming events</a>
           {ctx.staff && <a className={'nav' + (section === 'admin' && route[1] !== 'report' ? ' on' : '')} href="#/admin"><Gear />{ctx.admin ? 'Admin tools' : 'Leader tools'}</a>}
