@@ -56,6 +56,9 @@ export default function SongEditor({ ctx, song, onDone: done }) {
     if (!target || !window.confirm(`Replace “${song.title}” with “${target.title}${target.version_label ? ' · ' + target.version_label : ''}” in every list and delete this one?`)) return;
     const uses = await select('sunday_songs', { song_id: song.id });
     for (const u of uses) await update('sunday_songs', u.id, { song_id: target.id });
+    for (const f of await select('favorite_lists')) {
+      if (f.parts.some((p) => p.songs.some((s) => s.id === song.id))) await update('favorite_lists', f.id, { parts: f.parts.map((p) => ({ ...p, songs: p.songs.map((s) => (s.id === song.id ? { id: target.id, title: target.title } : s)) })) });
+    }
     await remove('songs', song.id); onDone(true);
   };
 

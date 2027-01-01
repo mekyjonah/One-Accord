@@ -2,7 +2,8 @@ import { useRows } from './useData.js';
 import { todayISO, addDays, parseDate } from './dates.js';
 import { fold } from './sheet.js';
 
-export const splitNames = (singer = '') => fold(singer).split(/\s*(?:,|&|\/|\band\b)\s*/).filter(Boolean);
+// Split first: fold() turns "," and "&" into spaces, so "Joshua, Dabi" would become one unknown name.
+export const splitNames = (singer) => (singer || '').split(/\s*(?:,|&|\/|\band\b)\s*/i).map(fold).filter(Boolean);
 export const isMine = (singer, me) => !!me && splitNames(singer).includes(fold(me.name));
 
 // Monday of the week (Mon–Sun) that contains the date

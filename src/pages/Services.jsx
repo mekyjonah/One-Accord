@@ -73,7 +73,7 @@ export default function Services({ ctx }) {
                   <a key={s.id} ref={isNext ? nextRef : null} href={'#/sunday/' + s.id} className={'sched-row' + (s.date < today ? ' past' : '') + (isNext ? ' next' : '') + (isEv ? ' event' : '')}>
                     <span className="sched-date"><b>{d.getDate()}</b><small>{d.toLocaleDateString(loc, { weekday: 'short' })}</small></span>
                     <span className="sched-main">
-                      <span className="sched-title">{isEv ? '★ ' + (s.title || 'Event') : serviceName(s.date)}{s.subtitle ? <span className="muted"> · {s.subtitle}</span> : null}</span>
+                      <span className="sched-title">{isEv ? '★ ' + (s.title || 'Event') : serviceName(s.date)}{s.subtitle ? <span className="muted"> · {s.subtitle}</span> : null}{s.locked_at ? <span title="Song list locked" aria-label="Song list locked"> 🔒</span> : null}</span>
                       <span className="sched-sub">{isEv ? [s.time, s.place].filter(Boolean).join(' · ') || (s.choir_sings === false ? 'Church event' : 'Choir sings') : [startOfDay(s, usual), mod && 'Moderator ' + mod, pas && (/^pastor\b/i.test(pas) ? pas : 'Pastor ' + pas)].filter(Boolean).join(' · ') || 'Nobody planned yet'}</span>
                       {!!mine.length && <span className="sched-mine">You: {mine.join(', ')}</span>}
                     </span>

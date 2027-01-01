@@ -1,20 +1,14 @@
 // Voice and loop in time. The singer hears the loop a little late (the phone's way to the speaker or headphones)
 // and the voice arrives a little late too (the way from the microphone). Mixed as it comes, the voice is behind the loop,
-// so the loop in the recording has to wait exactly as long. Phones only guess that time; the person can correct it after
-// recording, and the correction is remembered on this phone.
-import { store } from './store.js';
-
-const KEY = 'oa-voice-shift2'; // seconds on top of the phone's own guess
-export const MAX_LATE = 0.8;
+// so the loop in the recording has to wait exactly as long. Phones tell that time; 40 ms less fits (tested by Bea).
+// There is no slider for it on purpose: people should hear when they did not sing in time (Bea, 1 Jan 2027).
+const MAX_LATE = 0.8;
 const clamp = (v) => Math.min(MAX_LATE, Math.max(0, v));
-const saved = () => { const v = Number(store.get(KEY)); return Number.isFinite(v) ? v : 0; };
 export function guessLate(ac, stream) {
   const out = (ac.baseLatency || 0.01) + (ac.outputLatency || 0.04);
   const mic = stream?.getAudioTracks()[0]?.getSettings?.().latency || 0.01;
-  return Math.max(0, out + mic - 0.01); // fitted on Bea's phone (31 Dec 2026): the first guess was 40 ms too much
+  return clamp(out + mic - 0.01); // fitted on Bea's phone (31 Dec 2026): the first guess was 40 ms too much
 }
-export const startLate = (guess) => clamp(guess + saved());
-export const rememberLate = (guess, late) => store.set(KEY, String(late - guess));
 
 // ---------- After recording ----------
 // The separate recording has the voice on the left and the loop on the right. It is opened here, the voice is brought to a
