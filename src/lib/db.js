@@ -91,8 +91,8 @@ export const reloadEverything = () => TABLES.forEach(emit);
 // Same empty values the real database fills in, so the demo behaves the same.
 const DEFAULTS = {
   songs: { version_label: '', language: 'English', default_key: '', sheet: '', notes: '', status: 'ready', archived: false },
-  sundays: { subtitle: '', kind: 'service', title: '', time: '', place: '', description: '', flyer_url: '', choir_sings: true, locked_at: null, locked_by: '' },
-  sunday_parts: { singer: '', band_key: '', notes: '', kind: 'choir' },
+  sundays: { subtitle: '', kind: 'service', title: '', time: '', place: '', description: '', flyer_url: '', choir_sings: true },
+  sunday_parts: { singer: '', band_key: '', notes: '', kind: 'choir', locked_at: null, locked_by: '' },
   members: { section: '', active: true, reliable: false, permissions: [] },
   rehearsals: { time: '', place: '', notes: '', event_id: null },
   absences: { note: '' },
@@ -442,7 +442,7 @@ export async function rpc(fn, args) {
     local.swap_requests = local.swap_requests.map((x) => (x.id === r.id ? { ...x, status: 'accepted' } : x)); demoSwapStatus(r.id, 'accepted');
     saveLocal(); emit('sunday_parts'); emit('swap_requests'); return null;
   }
-  if (fn === 'set_list_lock') { local.sundays = local.sundays.map((s) => (s.id === args.p_sunday ? { ...s, locked_at: args.p_on ? new Date().toISOString() : null, locked_by: args.p_on ? 'Admin' : '' } : s)); saveLocal(); emit('sundays'); return null; }
+  if (fn === 'set_part_lock') { local.sunday_parts = local.sunday_parts.map((p) => (p.id === args.p_part ? { ...p, locked_at: args.p_on ? new Date().toISOString() : null, locked_by: args.p_on ? 'Admin' : '' } : p)); saveLocal(); emit('sunday_parts'); return null; }
   if (fn === 'set_calendar_person') { local.sunday_parts = local.sunday_parts.map((p) => (p.id === args.p_part ? { ...p, singer: args.p_name } : p)); saveLocal(); emit('sunday_parts'); return null; }
   throw new Error('Unknown function ' + fn);
 }

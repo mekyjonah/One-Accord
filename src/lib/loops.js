@@ -133,35 +133,35 @@ export async function stretchLoop(ac, buf, start, len, speed, url) {
   return res;
 }
 
-// Listen to the key: the key's chord on piano, struck twice in the middle octave and twice in the high octave, slowly, then held. Returns a stop function.
-// "Listen to the key": the key's chord held for 4 seconds in the middle octave, then for 4 seconds in the high octave.
-// A soft piano strike starts each one, and a full organ-like sound holds it at the same strength until the end.
+// "Listen to the key": the key's chord on a real piano. Three times low, then twice an octave higher,
+// each held for 4 seconds with 1 second of silence between. The sounds are in public/piano, one file for every third half-tone.
 // It is as loud as the phone allows; the Volume slider only turns it down a little.
-const HOLD = 4;
-export const KEY_PREVIEW_SECONDS = 2 * HOLD + 0.6;
-export function playKey(ac, key, volume = 0.8) {
+const HOLD = 4, REST = 1, TIMES = [0, 0, 0, 12, 12];
+const tones = {};
+const tone = (ac, m) => (tones[m] ||= fetch(`./piano/${m}.mp3`).then((r) => { if (!r.ok) throw new Error('piano'); return r.arrayBuffer(); }).then((b) => ac.decodeAudioData(b)).catch((e) => { delete tones[m]; throw e; }));
+// The low chord starts between G below middle C and the F# above it, where everyone can hear and sing it.
+export const keyRoot = (key) => { const i = Math.max(0, KEYS.indexOf(key || 'C')); return i > 6 ? 48 + i : 60 + i; };
+export function playKey(ac, key, volume = 0.8, onEnd) {
   const out = ac.createGain(); out.gain.value = 0.7 + 0.3 * Math.min(1, volume); out.connect(ac.destination);
   const top = softTop(ac); top.out.connect(out);
-  const r = 48 + KEYS.indexOf(key || 'C');
-  const t0 = ac.currentTime + 0.05;
-  const nodes = [];
-  // Waves with clear overtones, so that small phone speakers carry the sound too.
-  const wave = ac.createPeriodicWave(new Float32Array(9), new Float32Array([0, 1, 0.7, 0.45, 0.35, 0.15, 0.15, 0.06, 0.08]));
-  const chord = (t, base, v) => {
-    const end = t + HOLD;
-    const g = ac.createGain(); g.connect(top.in);
-    g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(v, t + 0.03);
-    g.gain.setValueAtTime(v, end - 0.06); g.gain.linearRampToValueAtTime(0.0001, end);
-    const hit = ac.createGain(); hit.connect(top.in);
-    hit.gain.setValueAtTime(0.0001, t); hit.gain.exponentialRampToValueAtTime(v * 0.6, t + 0.005); hit.gain.exponentialRampToValueAtTime(0.0001, t + 0.9);
-    [0, 4, 7, 12].forEach((x) => {
-      [-3, 3].forEach((det) => { const o = ac.createOscillator(); o.setPeriodicWave(wave); o.frequency.value = hz(base + x); o.detune.value = det; o.connect(g); o.start(t); o.stop(end + 0.05); nodes.push(o); });
-      const p = ac.createOscillator(); p.type = 'triangle'; p.frequency.value = hz(base + x) * 2; p.connect(hit); p.start(t); p.stop(t + 1); nodes.push(p);
+  const root = keyRoot(key), nodes = [];
+  let off = false, timer = null;
+  const near = (m) => 54 + 3 * Math.round((m - 54) / 3);
+  const notes = [...new Set(TIMES)].flatMap((up) => [0, 4, 7, 12].map((x) => root + up + x));
+  const ready = Promise.all([...new Set(notes.map(near))].map((m) => tone(ac, m).then((b) => [m, b]))).then((list) => {
+    if (off) return;
+    const bufs = Object.fromEntries(list), t0 = ac.currentTime + 0.05;
+    TIMES.forEach((up, i) => {
+      const t = t0 + i * (HOLD + REST);
+      const g = ac.createGain(); g.connect(top.in);
+      g.gain.setValueAtTime(1.9, t); g.gain.setValueAtTime(1.9, t + HOLD - 0.12); g.gain.linearRampToValueAtTime(0, t + HOLD);
+      [0, 4, 7, 12].forEach((x) => { const m = root + up + x, n = near(m), s = ac.createBufferSource(); s.buffer = bufs[n]; s.playbackRate.value = 2 ** ((m - n) / 12); s.connect(g); s.start(t); s.stop(t + HOLD + 0.02); nodes.push(s); });
     });
-  };
-  chord(t0, r + 12, 0.14);
-  chord(t0 + HOLD, r + 24, 0.13);
-  return () => { const t = ac.currentTime; out.gain.cancelScheduledValues(t); out.gain.setValueAtTime(out.gain.value, t); out.gain.linearRampToValueAtTime(0.0001, t + 0.1); setTimeout(() => { nodes.forEach((o) => { try { o.stop(); } catch { /* ended */ } }); out.disconnect(); }, 200); };
+    timer = setTimeout(() => onEnd?.(), (TIMES.length * (HOLD + REST) - REST + 0.1) * 1000);
+  }).catch(() => { if (!off) onEnd?.('The piano sound could not be loaded. Check your internet and try again.'); });
+  const stop = () => { off = true; clearTimeout(timer); const t = ac.currentTime; out.gain.cancelScheduledValues(t); out.gain.setValueAtTime(out.gain.value, t); out.gain.linearRampToValueAtTime(0.0001, t + 0.1); setTimeout(() => { nodes.forEach((o) => { try { o.stop(); } catch { /* ended */ } }); out.disconnect(); }, 200); };
+  stop.ready = ready;
+  return stop;
 }
 
 // opts: { id: rhythm id, n: loop 1-5, bpm, key, volume }

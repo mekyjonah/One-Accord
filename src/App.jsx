@@ -116,7 +116,7 @@ function AppInner() {
   else if (route[0] === 'services') page = <Services ctx={ctx} />;
   else if (route[0] === 'mysongs' || route[0] === 'mynotes') page = <MySongs ctx={ctx} />;
   else if (route[0] === 'inbox') page = <Inbox key={route[1] || ''} ctx={ctx} sub={route[1]} />;
-  else if (route[0] === 'favorites') page = <Favorites ctx={ctx} forDay={route[1]} />;
+  else if (route[0] === 'favorites') page = <Favorites ctx={ctx} forDay={route[1]} forPart={route[2]} />;
   else if (route[0] === 'audio') page = <AudioPage ctx={ctx} />;
   else if (route[0] === 'vocal' && ctx.vocal) page = <Vocal ctx={ctx} lesson={route[1]} />;
   else if (route[0] === 'loops') page = <AudioPage ctx={ctx} openLoops />;

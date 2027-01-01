@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { RHYTHMS, KEYS, rhythmById, createLoop, loopLabel, ALL_LOOPS, playKey, loopNums, KEY_PREVIEW_SECONDS } from '../lib/loops.js';
+import { RHYTHMS, KEYS, rhythmById, createLoop, loopLabel, ALL_LOOPS, playKey, loopNums } from '../lib/loops.js';
 import { useLocal, useRows } from '../lib/useData.js';
 import { insert, update, select } from '../lib/db.js';
 import { guessLate, openTakes, softTop } from '../lib/voiceSync.js';
@@ -52,15 +52,15 @@ export function useLoopPlayer() {
 export function LoopPicker({ value, onChange, playing, onPlay }) {
   const hidden = useHiddenLoops();
   const [keyOn, setKeyOn] = useState(false);
+  const [keyErr, setKeyErr] = useState('');
   const keyStop = useRef(null);
   useEffect(() => () => keyStop.current?.(), []);
   const listenKey = (k = value.key, toggle = true) => {
     keyStop.current?.();
     if (keyOn && toggle) { setKeyOn(false); return; }
-    keyStop.current = playKey(audioCtx(), k, value.volume ?? 0.8);
+    setKeyErr('');
+    keyStop.current = playKey(audioCtx(), k, value.volume ?? 0.8, (err) => { setKeyOn(false); setKeyErr(err || ''); });
     setKeyOn(true);
-    const t = setTimeout(() => setKeyOn(false), KEY_PREVIEW_SECONDS * 1000);
-    const stop = keyStop.current; keyStop.current = () => { clearTimeout(t); stop(); };
   };
   const r = rhythmById(value.id);
   const visibleNums = (x) => loopNums(x).filter((i) => !hidden.includes(`${x.id}-${i}`));
@@ -89,6 +89,7 @@ export function LoopPicker({ value, onChange, playing, onPlay }) {
           <select className="input" value={value.key} onChange={(e) => { onChange({ ...value, key: e.target.value }); listenKey(e.target.value, false); }} aria-label="Pick a key">{KEYS.map((k) => <option key={k}>{k}</option>)}</select>
           <button className={'btn small listen' + (keyOn ? ' on' : '')} onClick={() => listenKey()}>{keyOn ? '■ Stop' : '▶ Listen to the key'}</button>
         </div>
+        {keyErr && <div className="small" role="alert" style={{ color: 'var(--danger)' }}>{keyErr}</div>}
       </div>
       {r && (
         <div className="loop-ctl">

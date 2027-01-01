@@ -57,7 +57,7 @@ function NextTurn({ ctx, songById, plan, me, songs }) {
   const movePlan = (i, d) => { const ids = [...planIds]; const j = i + d; if (j < 0 || j >= ids.length) return; [ids[i], ids[j]] = [ids[j], ids[i]]; savePlan(ids); };
   const putOnSunday = async () => {
     if (!next) return;
-    if (next.s.locked_at) { setMsg('This song list is locked. Unlock it first.'); return; }
+    if (next.part.locked_at) { setMsg('This song list is locked. Unlock it first.'); return; }
     const have = new Set((entries || []).map((e) => e.song_id));
     let pos = Math.max(0, ...(entries || []).map((e) => e.position));
     let n = 0;

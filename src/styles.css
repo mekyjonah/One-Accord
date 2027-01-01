@@ -1484,12 +1484,10 @@ html[data-theme=dark] .cc-mname, html[data-theme=contrast] .cc-mname { color: va
 .online-list li { display: flex; align-items: center; gap: 10px; padding: 6px 0; }
 
 /* Lock, favourites, swap history */
-.list-bar { display: flex; flex-direction: column; gap: 10px; margin-bottom: 16px; }
-.list-bar.locked { border-color: var(--gold); }
+.part-tools { display: flex; flex-direction: column; gap: 8px; margin: 12px 0; }
+.part-tools .row { gap: 8px; }
+.card.locked { border-color: var(--gold); }
 .fav-save, .fav-use { display: flex; flex-direction: column; gap: 10px; padding-top: 10px; border-top: 1px solid var(--line2); }
-.fav-ticks { display: flex; flex-direction: column; gap: 6px; }
-.fav-ticks .row { gap: 8px; flex-wrap: nowrap; min-height: 32px; }
-.fav-ticks input { width: 20px; height: 20px; flex: none; }
 .favs { display: flex; flex-direction: column; gap: 12px; max-width: 760px; }
 .fav { display: flex; flex-direction: column; gap: 10px; }
 .fav-head { display: flex; justify-content: space-between; align-items: center; gap: 10px; border: 0; background: none; padding: 0; text-align: left; color: var(--ink); min-height: 44px; }
