@@ -3,7 +3,8 @@
 import { useMemo } from 'react';
 import { useRows } from './useData.js';
 import { insert, update, remove, select } from './db.js';
-import { addDays } from './dates.js';
+import { addDays, dayLabel } from './dates.js';
+import { isOff } from './rehearsals.js';
 import { occurrences } from './recur.js';
 import { isEvent, isModPart, isPastorPart, choirEvent } from './sundays.js';
 
@@ -12,6 +13,7 @@ export const KINDS = {
   service: { label: 'Service', many: 'Services' },
   sermon: { label: 'Sermon', many: 'Sermons' },
   moderation: { label: 'Moderation', many: 'Moderation' },
+  rehearsal: { label: 'Rehearsal', many: 'Rehearsals' },
   announcement: { label: 'Announcement', many: 'Announcements' },
   prayer: { label: 'Prayer & fasting', many: 'Prayer & fasting' },
   meeting: { label: 'Meeting or Bible study', many: 'Meetings' },
@@ -39,7 +41,7 @@ export function holidays(y) {
 }
 
 // Everything between two dates, one item per occurrence.
-export function buildItems({ sundays, parts, sermons, entries, announcements }, from, to, canEdit) {
+export function buildItems({ sundays, parts, sermons, entries, announcements, rehearsals }, from, to, canEdit) {
   const out = [];
   const of = (rows) => { const m = {}; (rows || []).forEach((r) => { (m[r.sunday_id] = m[r.sunday_id] || []).push(r); }); return m; };
   const partsOf = of(parts); const sermonOf = of(sermons); const annOf = of(announcements);
@@ -54,6 +56,12 @@ export function buildItems({ sundays, parts, sermons, entries, announcements }, 
     if (mod) out.push({ ...base, key: 'm' + s.id, kind: 'moderation', title: mod.singer || '', person: mod.singer || '' });
     // Notices the moderator typed for one service only: shown to people who may edit the calendar
     if (canEdit) (annOf[s.id] || []).filter((a) => !a.calendar_id && a.title).forEach((a) => out.push({ ...base, key: 'a' + a.id, kind: 'announcement', title: a.title, details: a.body, fromModerator: true }));
+  }
+  // Rehearsals for choir, band and media. A postponed one also leaves a note on its old day.
+  for (const r of rehearsals || []) {
+    const base = { kind: 'rehearsal', rehearsal: r };
+    if (r.date >= from && r.date <= to) out.push({ ...base, key: 'r' + r.id, start: r.date, end: r.date, time: r.time, place: r.place, off: isOff(r), title: isOff(r) ? 'Rehearsal cancelled' : 'Rehearsal', details: [r.notes, r.reason, !isOff(r) && r.moved_from && `Postponed from ${dayLabel(r.moved_from)}`].filter(Boolean).join('\n') });
+    if (r.moved_from && r.moved_from >= from && r.moved_from <= to) out.push({ ...base, key: 'm' + r.id, start: r.moved_from, end: r.moved_from, off: true, gone: true, title: 'Rehearsal postponed', details: isOff(r) ? '' : `New day: ${dayLabel(r.date)}${r.time ? ' · ' + r.time : ''}` });
   }
   for (const e of entries || []) {
     if (e.kind === 'theme') continue;
@@ -78,8 +86,9 @@ export function useCalendar(from, to, canEdit) {
   const { rows: sermons } = useRows('sermons');
   const { rows: announcements } = useRows('announcements');
   const { rows: entries, error } = useRows('calendar_entries');
-  const items = useMemo(() => (sundays && parts ? buildItems({ sundays, parts, sermons, entries, announcements }, from, to, canEdit) : null),
-    [sundays, parts, sermons, entries, announcements, from, to, canEdit]);
+  const { rows: rehearsals } = useRows('rehearsals');
+  const items = useMemo(() => (sundays && parts ? buildItems({ sundays, parts, sermons, entries, announcements, rehearsals }, from, to, canEdit) : null),
+    [sundays, parts, sermons, entries, announcements, rehearsals, from, to, canEdit]);
   const themes = useMemo(() => Object.fromEntries((entries || []).filter((e) => e.kind === 'theme').map((e) => [e.start_date.slice(0, 7), e])), [entries]);
   return { items, themes, sundays, parts, sermons, error };
 }

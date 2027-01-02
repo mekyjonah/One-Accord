@@ -1,6 +1,7 @@
 import { addDays, todayISO } from './dates.js';
 import { absenceOf, statusOf, doesVocal, isMine, weekStart } from './alerts.js';
 import { isSongPart, choirEvent } from './sundays.js';
+import { comesToRehearsal, isOff } from './rehearsals.js';
 
 // The numbers behind the faithfulness report (Admin › Faithfulness).
 // A song list is on time when its first song was in at least this many days before the service.
@@ -8,13 +9,12 @@ import { isSongPart, choirEvent } from './sundays.js';
 export const LIST_DAYS = 4;
 
 const localDay = (ts) => { const d = new Date(ts); d.setMinutes(d.getMinutes() - d.getTimezoneOffset()); return d.toISOString().slice(0, 10); };
-export const comesToRehearsal = (m) => !(m.roles || []).length || m.roles.includes('choir') || m.roles.includes('band');
 
 // Services (also events where the choir sings) and rehearsals, oldest first.
 export function dayList(sundays, rehearsals) {
   return [
     ...sundays.filter(choirEvent).map((s) => ({ id: s.id, date: s.date, kind: 'service', title: s.kind === 'event' ? s.title || '' : s.subtitle || '' })),
-    ...rehearsals.map((r) => ({ id: r.id, date: r.date, kind: 'rehearsal', title: '' })),
+    ...rehearsals.filter((r) => !isOff(r)).map((r) => ({ id: r.id, date: r.date, kind: 'rehearsal', title: '' })),
   ].sort((a, b) => a.date.localeCompare(b.date) || a.kind.localeCompare(b.kind));
 }
 

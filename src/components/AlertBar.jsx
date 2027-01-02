@@ -1,4 +1,5 @@
 import { useAlerts } from '../lib/alerts.js';
+import { useInbox } from '../lib/inbox.js';
 import { dayLabel } from '../lib/dates.js';
 import { useLocal } from '../lib/useData.js';
 import { X } from './Icons.jsx';
@@ -9,9 +10,16 @@ const box = (bg, fg) => ({ background: bg, color: fg, padding: '10px 32px', font
 // In-app reminders. (Phone notifications come once the app has its own website.)
 export default function AlertBar({ ctx }) {
   const a = useAlerts(ctx);
+  const unread = useInbox(ctx)?.unread || [];
   const [hidden, setHidden] = useLocal('choir-hidden-alerts', []);
   if (!a) return null;
   const out = [];
+  // New messages stay here until they are read (hidden while the Inbox itself is open)
+  if (unread.length && !/^#\/inbox/.test(window.location.hash)) out.push(
+    <div key="inbox" style={box('var(--info-soft)', 'var(--info-ink)')} role="status">
+      <span><b>{unread.length === 1 ? 'You have a new message in your Inbox.' : `You have ${unread.length} new messages in your Inbox.`}</b> {unread[0].title}</span>
+      <a className="btn small" href="#/inbox">Open inbox</a>
+    </div>);
   const group = (list) => Object.values(list.reduce((acc, x) => { (acc[x.service.id] = acc[x.service.id] || { service: x.service, parts: [], note: x.note }).parts.push(x.part); return acc; }, {}));
   const clashIds = new Set(a.myClashes.map((c) => c.service.id));
   const week = a.myWeek.filter((x) => !clashIds.has(x.service.id));

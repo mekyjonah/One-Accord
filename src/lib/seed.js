@@ -38,6 +38,6 @@ export function demoSeed() {
   fill('Worship songs', 'Béatrice', ['You are wonderful', 'Yahweh, your name is Yahweh', 'Eze, you are worthy of my praise', 'All glory, all honour']);
   fill('Praise songs', 'Violet', ['God of all praise', 'Joy overflow in my heart', 'Bayeti Bayeti kossi', 'Comment louer', 'Otwo ka chineke', 'Who has the final say']);
   const members = [['Sandra', 'Soprano', ['choir']], ['Béatrice', 'Alto', ['choir', 'band']], ['Violet', 'Soprano', ['choir', 'media']], ['Daniel', 'Not singing', ['moderator']], ['Pastor John', 'Not singing', ['pastor']]].map(([name, section, roles]) => ({ id: id(), name, section, roles, active: true, reliable: false, permissions: [], created_at: now }));
-  const rehearsals = [-2, 5, 12].map((n) => ({ id: id(), date: addDays(first, n), time: '19:00', place: 'Church hall', notes: '' }));
+  const rehearsals = [-2, 5, 12].map((n) => ({ id: id(), date: addDays(first, n), time: '16:30', place: 'Church hall', notes: '' }));
   return { songs, template_parts, sundays, sunday_parts, sunday_songs, members, rehearsals, attendance: [], swap_requests: [], absences: [] };
 }

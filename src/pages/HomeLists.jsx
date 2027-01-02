@@ -22,8 +22,8 @@ export function ComingPage() {
   const { items } = useCalendar(today, addDays(today, 365), false);
   const seen = new Set();
   const list = (items || []).filter((x) => {
-    const id = x.entry?.id || x.key;
-    if (!['event', 'prayer', 'meeting', 'holiday'].includes(x.kind) || seen.has(id)) return false;
+    const id = x.kind === 'rehearsal' ? x.kind : x.entry?.id || x.key;
+    if (!['event', 'prayer', 'meeting', 'rehearsal', 'holiday'].includes(x.kind) || x.off || seen.has(id)) return false;
     seen.add(id); return true;
   });
   const months = [...new Set(list.map((x) => monthKey(x.start < today ? today : x.start)))];

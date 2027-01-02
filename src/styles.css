@@ -1515,3 +1515,15 @@ a.todo-eyebrow:hover, a.sow-eyebrow:hover { text-decoration: underline; }
 .tabbar a { position: relative; }
 .favs.in-notes .fav.card { box-shadow: none; padding: 12px; }
 .sow-row .btn { white-space: nowrap; flex: none; }
+
+/* Rehearsals: attendance box on Home, cancelled and postponed days in the calendar */
+.k-rehearsal { --c: #0B6E8A; }
+html[data-theme=dark] .k-rehearsal, html[data-theme=contrast] .k-rehearsal { --c: #7FD3EA; }
+.yp-grid .k-rehearsal { --c: #0B6E8A; }
+.cc-tag.off, .cc-line.off b { text-decoration: line-through; opacity: .75; }
+.attend-card .todo-head > a:last-child { font-size: 14px; font-weight: 600; text-decoration: none; }
+.attend-row { display: flex; flex-direction: column; gap: 8px; padding: 10px 0; border-top: 1px solid var(--line2); }
+.todo-head + .attend-row { border-top: 0; }
+.attend-row small { display: block; }
+.attend-btns { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; max-width: 460px; }
+.attend-btns .btn { min-height: 44px; padding-inline: 6px; justify-content: center; }

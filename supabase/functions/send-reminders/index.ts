@@ -18,7 +18,7 @@ const NOTIFY_RULES: any[] = [
     text: 'Your list for {part} on {day} is still empty. Please add your songs today.', help: 'Only if the list is still empty.' },
   { id: 'absent_swap', title: 'Swap your away days', group: 'Singers, band, media, pastors', when: { mode: 'daily', days: 21, time: '18:00' },
     text: 'You are planned for {part} on {day}, but you are away that day. Please ask someone to swap with you.', help: 'When someone is planned on a day they marked as away (or said “not coming”) and has not asked for a swap yet. Sent once per service.' },
-  { id: 'rehearsal', title: 'Mark if you come to rehearsal', group: 'Everyone', roles: ['choir', 'band'], when: { mode: 'before', days: 3, time: '18:00' },
+  { id: 'rehearsal', title: 'Mark if you come to rehearsal', group: 'Choir, band and media', roles: ['choir', 'band', 'media'], when: { mode: 'before', days: 3, time: '18:00' },
     text: 'Rehearsal on {day} at {time}. Will you come? Tap to answer.', help: 'Only to people who have not answered yet.' },
   { id: 'mod_prepare', title: 'Prepare your moderation', group: 'Moderators', when: { mode: 'before', days: 4, time: '18:00' },
     text: 'You moderate on {day}. Please prepare the running order and the announcements.', help: 'To the moderator planned for that service.' },
@@ -53,10 +53,10 @@ const NOTIFY_RULES: any[] = [
     text: '{count} song lists for {day} are still empty: {parts}.', help: 'Only when some lists for the next service are empty.' },
   { id: 'new_event', title: 'New event added', group: 'Everyone', extra: true, roles: [], when: { mode: 'instant' },
     text: 'New event: {title} on {day}. Tap to see the details.', help: 'When an event is added to Upcoming events.' },
-  { id: 'rehearsal_today', title: 'Rehearsal today', group: 'People coming', extra: true, when: { mode: 'hours', hours: 3 },
-    text: 'Rehearsal today at {time}{place}. See you there!', help: 'To everyone who said yes or maybe.' },
+  { id: 'rehearsal_today', title: 'Rehearsal today', group: 'Choir, band and media', extra: true, when: { mode: 'hours', hours: 3 },
+    text: 'Rehearsal today at {time}{place}. See you there!', help: 'On the day of the rehearsal. To everyone who said yes or maybe, and to people who have not answered yet.' },
 ];
-const DEFAULT_ON = ['inbox', 'vocal', 'vocal_2', 'vocal_3', 'auto_encourage', 'encourage_missing', 'song_week', 'song_week_2', 'song_week_3', 'list', 'list_again', 'list_third', 'absent_swap', 'rehearsal', 'mod_prepare', 'mod_swap', 'serve_today', 'swap_asked', 'swap_answer', 'leader_empty', 'calendar'];
+const DEFAULT_ON = ['inbox', 'vocal', 'vocal_2', 'vocal_3', 'auto_encourage', 'encourage_missing', 'song_week', 'song_week_2', 'song_week_3', 'list', 'list_again', 'list_third', 'absent_swap', 'rehearsal', 'mod_prepare', 'mod_swap', 'serve_today', 'rehearsal_today', 'swap_asked', 'swap_answer', 'leader_empty', 'calendar'];
 const PLACEHOLDERS = { song: 'song title', part: 'part name', day: 'date', time: 'time', parts: 'list of parts', count: 'number', from: 'name', to: 'name', answer: 'accepted / declined', title: 'event or message title', place: 'place' };
 const DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 
@@ -396,21 +396,24 @@ async function runChurch(server: webpush.ApplicationServer, now: ReturnType<type
 
   // Rehearsals
   for (const h of rehearsals) {
+    if (h.status === 'cancelled') continue;
     const r = R.rehearsal;
+    const ref = `${h.id}|${h.date}`; // a postponed rehearsal is a new day, so its reminders go out again
     const day = dayLabel(h.date);
     if (r.on && due(addDays(h.date, -r.when.days), r.when.time))
       for (const m of withRoles(r.roles)) {
         if (attendance.some((a) => a.member_id === m.id && a.event_id === h.id) || absences.some((a) => a.member_id === m.id && a.start_date <= h.date && a.end_date >= h.date)) continue;
-        await send('rehearsal', m.id, h.id, fill(r.text, { day, time: h.time || '' }), '#/roster/attend');
+        await send('rehearsal', m.id, ref, fill(r.text, { day, time: h.time || '' }), '#/roster/attend');
       }
     const t = R.rehearsal_today;
     if (t.on && h.time && /^\d{1,2}:\d{2}/.test(h.time) && due(h.date, new Date((toMin(h.date, h.time) - t.when.hours * 60) * 60000).toISOString().slice(11, 16))
       && toMin(h.date, h.time) - t.when.hours * 60 >= toMin(h.date)) {
-      for (const m of members) {
+      for (const m of withRoles(r.roles)) {
         const a = attendance.find((x) => x.member_id === m.id && x.event_id === h.id);
-        const coming = a ? a.status !== 'no' : m.reliable;
-        if (!coming || absences.some((x) => x.member_id === m.id && x.start_date <= h.date && x.end_date >= h.date)) continue;
-        await send('rehearsal_today', m.id, h.id, fill(t.text, { time: h.time, place: h.place ? ', ' + h.place : '' }), '#/roster/attend');
+        if (a?.status === 'no' || absences.some((x) => x.member_id === m.id && x.start_date <= h.date && x.end_date >= h.date)) continue;
+        const place = h.place ? ', ' + h.place : '';
+        const body = a || m.reliable ? fill(t.text, { time: h.time, place }) : `Rehearsal today at ${h.time}${place}. Will you come? Tap to answer.`;
+        await send('rehearsal_today', m.id, ref, body, '#/roster/attend');
       }
     }
   }

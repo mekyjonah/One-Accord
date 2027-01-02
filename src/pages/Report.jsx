@@ -3,14 +3,15 @@ import { useRows } from '../lib/useData.js';
 import { insert, update, saveRollCall } from '../lib/db.js';
 import { todayISO, monthName, dayLabel } from '../lib/dates.js';
 import { shiftMonth } from '../components/AbsenceCalendar.jsx';
-import { buildReport, dayList, wasThere, comesToRehearsal, LIST_DAYS } from '../lib/faithful.js';
+import { buildReport, dayList, wasThere, LIST_DAYS } from '../lib/faithful.js';
+import { comesToRehearsal } from '../lib/rehearsals.js';
 import { Up, Down } from '../components/Icons.jsx';
 
 // Admin › Faithfulness: who comes, who puts the song list in on time. Admin and leaders with the 'report' right only.
 const THERE = { yes: ['Was there', 'ok'], no: ['Not there', 'bad'], away: ['Away, told in advance', 'warn'], none: ['No answer', 'bad'] };
 const LIST = { ontime: ['On time', 'ok'], late: ['Late', 'warn'], missing: ['No list', 'bad'], unknown: ['Time not known', ''] };
 const TRAINING = { done: ['Done', 'ok'], missed: ['Not done', 'bad'] };
-const KINDS = [['services', 'Services'], ['rehearsals', 'Rehearsals'], ['lists', 'Lists on time'], ['training', 'Vocal training']];
+const KINDS = [['services', 'Services attended'], ['rehearsals', 'Rehearsals attended'], ['lists', 'Lists on time'], ['training', 'Vocal training']];
 
 export default function Report({ ctx }) {
   const today = todayISO();
@@ -93,7 +94,7 @@ function Overview({ data, ctx, saved, openRoll }) {
               </span>
               <span className="storage-bar report-bar" aria-hidden="true"><span style={{ width: (r.pct || 0) + '%', background: 'var(--accent)' }} /></span>
               <span className="report-nums">
-                {KINDS.filter(([k]) => r.totals[k].all).map(([k, label]) => <span key={k}><b>{r.totals[k].done}/{r.totals[k].all}</b> <span>{label}</span></span>)}
+                {KINDS.filter(([k]) => r.totals[k].all).map(([k, label]) => <span key={k}><b>{r.totals[k].done} / {r.totals[k].all}</b> <span>{label}</span></span>)}
                 {!r.all && <span>Nothing planned</span>}
               </span>
             </button>
@@ -148,7 +149,7 @@ function HowItCounts({ ctx, listDays, saved }) {
       <div className="report-help">
         <span>The percentage is everything done, divided by everything planned: services, rehearsals, song lists and vocal training.</span>
         <span>Being away counts as not there, but the report shows that the person told you in advance.</span>
-        <span>Rehearsals count for choir and band. Vocal training counts for the choir.</span>
+        <span>Rehearsals count for choir, band and media. Cancelled rehearsals do not count. Vocal training counts for the choir.</span>
         <span>Someone who takes over a part at the last moment has until the service to put the list in.</span>
         <label className="field">A song list is on time when it is in
           <select className="input" style={{ maxWidth: 260 }} value={listDays} disabled={!ctx.admin} onChange={(e) => setDays(e.target.value)}>

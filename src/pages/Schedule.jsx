@@ -6,9 +6,11 @@ import AbsenceCalendar, { shiftMonth, rangeLabel, dayCount } from '../components
 import { dayLabel } from '../lib/dates.js';
 import { longLabel, todayISO, addDays, monthName, monthKey } from '../lib/dates.js';
 import { Plus } from '../components/Icons.jsx';
+import { comesToRehearsal, isOff } from '../lib/rehearsals.js';
+import RehearsalActions, { RehearsalNews } from '../components/RehearsalActions.jsx';
 
-const LABEL = { yes: 'Coming', maybe: 'Maybe', no: 'Not coming' };
-const COLOR = { yes: '#2D7A5C', maybe: '#9A6B12', no: '#A3262A' };
+export const LABEL = { yes: 'Coming', maybe: 'Maybe', no: 'Not coming' };
+export const COLOR = { yes: '#2D7A5C', maybe: '#9A6B12', no: '#A3262A' };
 
 export default function Schedule({ ctx, tabs }) {
   const { rows: rehearsals } = useRows('rehearsals');
@@ -30,11 +32,11 @@ export default function Schedule({ ctx, tabs }) {
     ...rehearsals.map((r) => ({ ...r, kind: 'rehearsal' })),
     ...sundays.filter((s) => s.kind !== 'event' || s.choir_sings !== false).map((s) => ({ id: s.id, date: s.date, time: s.time || '', place: s.place || '', notes: s.kind === 'event' ? '' : s.subtitle, kind: 'sunday', title: s.kind === 'event' ? s.title : '' })),
   ].filter((e) => (past ? e.date < today : e.date >= today)).sort((a, b) => (past ? b.date.localeCompare(a.date) : a.date.localeCompare(b.date)));
-  const active = ctx.members.filter((m) => m.active !== false);
+  const everyone = ctx.members.filter((m) => m.active !== false);
   let lastMonth = '';
   const sundayDate = Object.fromEntries(sundays.map((s) => [s.id, s.date]));
   const datedParts = parts.map((p) => ({ ...p, date: sundayDate[p.sunday_id] }));
-  const allEvents = [...rehearsals.map((r) => ({ ...r, kind: 'rehearsal' })), ...sundays.filter((s) => s.kind !== 'event' || s.choir_sings !== false).map((s) => ({ id: s.id, date: s.date, kind: 'sunday' }))];
+  const allEvents = [...rehearsals.filter((r) => !isOff(r)).map((r) => ({ ...r, kind: 'rehearsal' })), ...sundays.filter((s) => s.kind !== 'event' || s.choir_sings !== false).map((s) => ({ id: s.id, date: s.date, kind: 'sunday' }))];
   const st = (m, e) => statusOf(m, e, att, abs);
   const thisMonth = today.slice(0, 7);
   const myAway = ctx.me ? abs.filter((a) => a.member_id === ctx.me.id && a.end_date >= today).sort((a, b) => a.start_date.localeCompare(b.start_date)) : [];
@@ -74,6 +76,9 @@ export default function Schedule({ ctx, tabs }) {
         {!events.length && <div className="card muted">Nothing planned yet.</div>}
         {events.map((e) => {
           const answers = att.filter((a) => a.event_id === e.id);
+          const off = isOff(e);
+          const active = e.kind === 'rehearsal' ? everyone.filter(comesToRehearsal) : everyone; // rehearsals are for choir, band and media
+          const asked = ctx.me && !past && !off && (e.kind === 'sunday' || comesToRehearsal(ctx.me));
           const myStatus = ctx.me ? st(ctx.me, e) : null;
           const myAbs = ctx.me && absenceOf(ctx.me, e.date, abs);
           const myAnswer = ctx.me && answers.find((a) => a.member_id === ctx.me.id);
@@ -89,18 +94,19 @@ export default function Schedule({ ctx, tabs }) {
                 <div className="row" style={{ justifyContent: 'space-between', alignItems: 'flex-start' }}>
                   <div>
                     <div style={{ fontSize: 12, fontWeight: 700, color: e.kind === 'sunday' ? 'var(--accent)' : 'var(--blue)', marginBottom: 2 }}>{e.kind === 'sunday' ? (e.title ? '★ Event: ' + e.title : new Date(e.date + 'T12:00:00').getDay() === 0 ? 'Sunday service' : 'Service') : 'Rehearsal' + (e.event_id ? ' for ' + (sundays.find((s) => s.id === e.event_id)?.title || 'an event') : '')}</div>
-                    <div style={{ fontWeight: 700, fontSize: 17 }}>{longLabel(e.date)}{e.time && ` · ${e.time}`}</div>
+                    <div style={{ fontWeight: 700, fontSize: 17, textDecoration: off ? 'line-through' : 'none' }}>{longLabel(e.date)}{e.time && ` · ${e.time}`}</div>
                     {(e.place || e.notes) && <div className="muted" style={{ fontSize: 14 }}>{[e.place, e.notes].filter(Boolean).join(' · ')}</div>}
+                    <RehearsalNews r={e} />
                   </div>
-                  <div className="row" style={{ gap: 14, fontSize: 14 }}>
+                  <div className="row" style={{ gap: 14, fontSize: 14, display: off ? 'none' : undefined }}>
                     <span><b style={{ color: COLOR.yes }}>{count('yes')}</b> coming</span>
                     <span><b style={{ color: COLOR.maybe }}>{count('maybe')}</b> maybe</span>
                     <span><b style={{ color: COLOR.no }}>{count('no')}</b> not</span>
                   </div>
                 </div>
                 {!!myParts.length && <div style={{ fontSize: 14, color: myParts[0].color, fontWeight: 600 }}>You’re ministering: {myParts.map((p) => p.name).join(', ')}</div>}
-                {ctx.me && !past && myAbs && <div style={{ fontSize: 14, color: 'var(--danger)' }}>You’re away ({rangeLabel(myAbs)}{myAbs.note ? ', ' + myAbs.note : ''}), so you count as not coming. <button className="btn ghost small" onClick={() => setCal(mk)}>Change</button></div>}
-                {ctx.me && !past && !myAbs && (
+                {asked && myAbs && <div style={{ fontSize: 14, color: 'var(--danger)' }}>You’re away ({rangeLabel(myAbs)}{myAbs.note ? ', ' + myAbs.note : ''}), so you count as not coming. <button className="btn ghost small" onClick={() => setCal(mk)}>Change</button></div>}
+                {asked && !myAbs && (
                   <div className="row">
                     <span style={{ fontSize: 14 }}>Are you coming?</span>
                     {['yes', 'maybe', 'no'].map((st) => (
@@ -112,6 +118,7 @@ export default function Schedule({ ctx, tabs }) {
                 )}
                 <div className="row" style={{ justifyContent: 'space-between' }}>
                   <button className="btn ghost small" onClick={() => setOpen(open === e.id ? null : e.id)}>{open === e.id ? 'Hide names' : 'Show who’s coming'}</button>
+                  {e.kind === 'rehearsal' && <RehearsalActions ctx={ctx} r={e} />}
                   {ctx.can('rehearsals') && e.kind === 'rehearsal' && <button className="btn ghost small danger" onClick={() => window.confirm('Delete this rehearsal?') && remove('rehearsals', e.id)}>Delete</button>}
                 </div>
                 {open === e.id && (
@@ -140,7 +147,7 @@ export default function Schedule({ ctx, tabs }) {
   );
 }
 
-function NotComingDialog({ ctx, warn, onClose }) {
+export function NotComingDialog({ ctx, warn, onClose }) {
   const [told, setTold] = useState(false);
   const [handed, setHanded] = useState(false);
   const [who, setWho] = useState('');
@@ -176,7 +183,7 @@ function AwayView({ ctx, abs, parts, events, att, openCal }) {
   const byName = (id) => ctx.members.find((m) => m.id === id);
   const list = abs.filter((a) => a.start_date <= mEnd && a.end_date >= mStart && byName(a.member_id)).sort((a, b) => a.start_date.localeCompare(b.start_date));
   const inMonth = events.filter((e) => e.date >= mStart && e.date <= mEnd).sort((a, b) => a.date.localeCompare(b.date));
-  const active = ctx.members.filter((m) => m.active !== false);
+  const everyone = ctx.members.filter((m) => m.active !== false);
   return (
     <div className="content" style={{ display: 'flex', flexDirection: 'column', gap: 14, maxWidth: 860 }}>
       <div className="row" style={{ justifyContent: 'space-between' }}>
@@ -209,6 +216,7 @@ function AwayView({ ctx, abs, parts, events, att, openCal }) {
         <b>Numbers per day</b>
         {!inMonth.length && <p className="muted" style={{ margin: '8px 0 0' }}>No services or rehearsals this month.</p>}
         {inMonth.map((e) => {
+          const active = e.kind === 'rehearsal' ? everyone.filter(comesToRehearsal) : everyone;
           const away = active.filter((m) => absenceOf(m, e.date, abs));
           const coming = active.filter((m) => statusOf(m, e, att, abs) === 'yes').length;
           return (
@@ -233,7 +241,7 @@ function AdminSet({ member, eventId }) {
 }
 
 function AddRehearsal({ events = [] }) {
-  const [f, setF] = useState({ date: addDays(todayISO(), 1), time: '19:00', place: '', notes: '', weeks: 1, event_id: '' });
+  const [f, setF] = useState({ date: addDays(todayISO(), 1), time: '16:30', place: '', notes: '', weeks: 1, event_id: '' });
   const [msg, setMsg] = useState('');
   const set = (k) => (e) => setF({ ...f, [k]: e.target.value });
   const add = async () => {

@@ -14,6 +14,7 @@ import NotifyCard from '../components/NotifyCard.jsx';
 import { useVocalWeek } from '../lib/vocalWeek.js';
 import { useInbox } from '../lib/inbox.js';
 import TodoCard from '../components/TodoCard.jsx';
+import AttendanceCard from '../components/AttendanceCard.jsx';
 
 // Home: what this person needs next, in plain words. One search box finds everything.
 const hour = new Date().getHours();
@@ -64,6 +65,8 @@ export default function Home({ ctx }) {
           <HomeHero next={next} parts={nextParts} myNext={myNext} isSunday={isSunday} />
 
           <TodoCard ctx={ctx} max={3} />
+
+          <AttendanceCard ctx={ctx} />
 
           <ComingUp />
 

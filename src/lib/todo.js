@@ -8,6 +8,7 @@ import { authorKey } from './db.js';
 import { weekOf } from '../components/SongOfWeek.jsx';
 import { useVocalWeek } from './vocalWeek.js';
 import { useInbox } from './inbox.js';
+import { comesToRehearsal, nextRehearsal } from './rehearsals.js';
 
 const C = { blue: 'var(--blue)', red: 'var(--danger)', gold: 'var(--gold)', green: '#1F8A6B', plum: 'var(--accent)' };
 
@@ -61,7 +62,7 @@ export function useTodo(ctx) {
     mine.filter(({ part, s }) => kind(part) === 'choir' && s.date <= addDays(today, 14) && !count(part.id) && statusOf(me, s, att, abs) !== 'no')
       .forEach(({ part, s }) => add('ls' + part.id, C.gold, `Put your song list in: ${part.name} on ${dayLabel(s.date)}`, '#/sunday/' + s.id));
     // 4. Rehearsal: will you come?
-    const nextReh = rehearsals.filter((r) => r.date >= today).sort((a, b) => a.date.localeCompare(b.date))[0];
+    const nextReh = comesToRehearsal(me) && nextRehearsal(rehearsals, today);
     if (nextReh && !absenceOf(me, nextReh.date, abs) && !att.some((a) => a.member_id === me.id && a.event_id === nextReh.id) && !me.reliable)
       add('reh' + nextReh.id, C.blue, `Will you come to the rehearsal on ${dayLabel(nextReh.date)}${nextReh.time ? ' at ' + nextReh.time : ''}?`, '#/roster/attend');
     // 5. Song of the week: listened and learned?

@@ -10,9 +10,9 @@ export default function ComingUp() {
   if (!items) return null;
   const seen = new Set(); let feasts = 0;
   const list = items.filter((x) => {
-    if (!['event', 'prayer', 'meeting', 'holiday'].includes(x.kind)) return false;
+    if (!['event', 'prayer', 'meeting', 'rehearsal', 'holiday'].includes(x.kind) || x.off) return false;
     if (x.kind === 'holiday' && ++feasts > 2) return false; // leave room for the church's own plans
-    const id = x.entry?.id || x.key; // a weekly meeting only once
+    const id = x.kind === 'rehearsal' ? x.kind : x.entry?.id || x.key; // a weekly meeting and the rehearsals only once
     if (seen.has(id)) return false;
     seen.add(id); return true;
   }).slice(0, 5);
