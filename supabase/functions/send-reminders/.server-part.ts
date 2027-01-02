@@ -8,7 +8,7 @@ const WINDOW = 360; // minutes: a reminder that is late (e.g. server paused) sti
 const CORS = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type', 'Content-Type': 'application/json' };
 
 const fold = (s = '') => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9 ]/g, ' ').replace(/\s+/g, ' ').trim();
-const splitNames = (singer = '') => fold(singer).split(/\s*(?:,|&|\/|\band\b)\s*/).filter(Boolean);
+const splitNames = (singer = '') => (singer || '').split(/\s*(?:,|&|\/|\band\b)\s*/i).map((x) => fold(x)).filter(Boolean);
 const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 const WD = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 const toMin = (iso: string, hm = '00:00') => { const [y, m, d] = iso.split('-').map(Number); const [h, mi] = (hm || '00:00').split(':').map(Number); return Date.UTC(y, m - 1, d, h || 0, mi || 0) / 60000; };
@@ -224,21 +224,24 @@ async function runChurch(server: webpush.ApplicationServer, now: ReturnType<type
 
   // Rehearsals
   for (const h of rehearsals) {
+    if (h.status === 'cancelled') continue;
     const r = R.rehearsal;
+    const ref = `${h.id}|${h.date}`; // a postponed rehearsal is a new day, so its reminders go out again
     const day = dayLabel(h.date);
     if (r.on && due(addDays(h.date, -r.when.days), r.when.time))
       for (const m of withRoles(r.roles)) {
         if (attendance.some((a) => a.member_id === m.id && a.event_id === h.id) || absences.some((a) => a.member_id === m.id && a.start_date <= h.date && a.end_date >= h.date)) continue;
-        await send('rehearsal', m.id, h.id, fill(r.text, { day, time: h.time || '' }), '#/roster/attend');
+        await send('rehearsal', m.id, ref, fill(r.text, { day, time: h.time || '' }), '#/roster/attend');
       }
     const t = R.rehearsal_today;
     if (t.on && h.time && /^\d{1,2}:\d{2}/.test(h.time) && due(h.date, new Date((toMin(h.date, h.time) - t.when.hours * 60) * 60000).toISOString().slice(11, 16))
       && toMin(h.date, h.time) - t.when.hours * 60 >= toMin(h.date)) {
-      for (const m of members) {
+      for (const m of withRoles(r.roles)) {
         const a = attendance.find((x) => x.member_id === m.id && x.event_id === h.id);
-        const coming = a ? a.status !== 'no' : m.reliable;
-        if (!coming || absences.some((x) => x.member_id === m.id && x.start_date <= h.date && x.end_date >= h.date)) continue;
-        await send('rehearsal_today', m.id, h.id, fill(t.text, { time: h.time, place: h.place ? ', ' + h.place : '' }), '#/roster/attend');
+        if (a?.status === 'no' || absences.some((x) => x.member_id === m.id && x.start_date <= h.date && x.end_date >= h.date)) continue;
+        const place = h.place ? ', ' + h.place : '';
+        const body = a || m.reliable ? fill(t.text, { time: h.time, place }) : `Rehearsal today at ${h.time}${place}. Will you come? Tap to answer.`;
+        await send('rehearsal_today', m.id, ref, body, '#/roster/attend');
       }
     }
   }

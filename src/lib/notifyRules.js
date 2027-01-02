@@ -16,7 +16,7 @@ export const NOTIFY_RULES = [
     text: 'Your list for {part} on {day} is still empty. Please add your songs today.', help: 'Only if the list is still empty.' },
   { id: 'absent_swap', title: 'Swap your away days', group: 'Singers, band, media, pastors', when: { mode: 'daily', days: 21, time: '18:00' },
     text: 'You are planned for {part} on {day}, but you are away that day. Please ask someone to swap with you.', help: 'When someone is planned on a day they marked as away (or said “not coming”) and has not asked for a swap yet. Sent once per service.' },
-  { id: 'rehearsal', title: 'Mark if you come to rehearsal', group: 'Everyone', roles: ['choir', 'band'], when: { mode: 'before', days: 3, time: '18:00' },
+  { id: 'rehearsal', title: 'Mark if you come to rehearsal', group: 'Choir, band and media', roles: ['choir', 'band', 'media'], when: { mode: 'before', days: 3, time: '18:00' },
     text: 'Rehearsal on {day} at {time}. Will you come? Tap to answer.', help: 'Only to people who have not answered yet.' },
   { id: 'mod_prepare', title: 'Prepare your moderation', group: 'Moderators', when: { mode: 'before', days: 4, time: '18:00' },
     text: 'You moderate on {day}. Please prepare the running order and the announcements.', help: 'To the moderator planned for that service.' },
@@ -51,10 +51,10 @@ export const NOTIFY_RULES = [
     text: '{count} song lists for {day} are still empty: {parts}.', help: 'Only when some lists for the next service are empty.' },
   { id: 'new_event', title: 'New event added', group: 'Everyone', extra: true, roles: [], when: { mode: 'instant' },
     text: 'New event: {title} on {day}. Tap to see the details.', help: 'When an event is added to Upcoming events.' },
-  { id: 'rehearsal_today', title: 'Rehearsal today', group: 'People coming', extra: true, when: { mode: 'hours', hours: 3 },
-    text: 'Rehearsal today at {time}{place}. See you there!', help: 'To everyone who said yes or maybe.' },
+  { id: 'rehearsal_today', title: 'Rehearsal today', group: 'Choir, band and media', extra: true, when: { mode: 'hours', hours: 3 },
+    text: 'Rehearsal today at {time}{place}. See you there!', help: 'On the day of the rehearsal. To everyone who said yes or maybe, and to people who have not answered yet.' },
 ];
-export const DEFAULT_ON = ['inbox', 'vocal', 'vocal_2', 'vocal_3', 'auto_encourage', 'encourage_missing', 'song_week', 'song_week_2', 'song_week_3', 'list', 'list_again', 'list_third', 'absent_swap', 'rehearsal', 'mod_prepare', 'mod_swap', 'serve_today', 'swap_asked', 'swap_answer', 'leader_empty', 'calendar'];
+export const DEFAULT_ON = ['inbox', 'vocal', 'vocal_2', 'vocal_3', 'auto_encourage', 'encourage_missing', 'song_week', 'song_week_2', 'song_week_3', 'list', 'list_again', 'list_third', 'absent_swap', 'rehearsal', 'mod_prepare', 'mod_swap', 'serve_today', 'rehearsal_today', 'swap_asked', 'swap_answer', 'leader_empty', 'calendar'];
 export const PLACEHOLDERS = { song: 'song title', part: 'part name', day: 'date', time: 'time', parts: 'list of parts', count: 'number', from: 'name', to: 'name', answer: 'accepted / declined', title: 'event or message title', place: 'place' };
 export const DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 

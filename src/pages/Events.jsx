@@ -1,3 +1,5 @@
+import { isOff } from '../lib/rehearsals.js';
+import { RehearsalNews } from '../components/RehearsalActions.jsx';
 import { useState } from 'react';
 import { useRows, go } from '../lib/useData.js';
 import { update, remove, insert, select, uploadFlyer, deleteFlyer, upsertAttendance } from '../lib/db.js';
@@ -230,7 +232,8 @@ export function EventHeader({ ctx, ev }) {
             {mine.map((r) => (
               <div key={r.id} style={{ borderTop: '1px solid var(--line2)', paddingTop: 8, opacity: r.date < today ? 0.6 : 1 }}>
                 <div style={{ fontWeight: 600, fontSize: 15 }}>{dayLabel(r.date)}{r.time && ' · ' + r.time}{r.place && <span className="muted" style={{ fontWeight: 400 }}> · {r.place}</span>}</div>
-                {answerRow({ ...r, kind: 'rehearsal' })}
+                <RehearsalNews r={r} />
+                {!isOff(r) && answerRow({ ...r, kind: 'rehearsal' })}
               </div>
             ))}
             <div style={{ borderTop: '1px solid var(--line2)', paddingTop: 8 }}>

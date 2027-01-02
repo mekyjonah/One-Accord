@@ -10,6 +10,7 @@ import { rolesOf } from '../lib/perms.js';
 import { KINDS, KIND_IDS, REPEATS, useCalendar, onDay, isGap, syncAnnouncement, googleLink, downloadIcs } from '../lib/calendar.js';
 import { saveSermon } from './Pastor.jsx';
 import { Plus } from '../components/Icons.jsx';
+import RehearsalActions from '../components/RehearsalActions.jsx';
 
 const pad = (n) => String(n).padStart(2, '0');
 const monthDays = (y, m) => new Date(y, m + 1, 0).getDate();
@@ -119,7 +120,7 @@ function Month({ year, month, items, day, today, onDay: open }) {
             <b>{parseDate(d).getDate()}</b>
             <span className="cc-dots">{lines.slice(0, 6).map((x) => <i key={x.key} className={'cc-dot k-' + x.kind} />)}</span>
             <span className="cc-tags">
-              {lines.slice(0, max).map((x) => <span key={x.key} className={'cc-tag k-' + x.kind}>{calTitle(x)}</span>)}
+              {lines.slice(0, max).map((x) => <span key={x.key} className={'cc-tag k-' + x.kind + (x.off ? ' off' : '')}>{calTitle(x)}</span>)}
               {lines.length > max && <small className="muted">+{lines.length - max}</small>}
             </span>
           </button>
@@ -135,7 +136,7 @@ function DayPanel({ ctx, day, items, canEdit, data, onAdd, onEdit }) {
     <section className="card cc-panel" aria-label="The chosen day">
       <h2>{longLabel(day)}</h2>
       {!items.length && <p className="muted">Nothing planned on this day.</p>}
-      {items.map((x) => <Item key={x.key} x={x} canEdit={canEdit} onEdit={onEdit} />)}
+      {items.map((x) => <Item key={x.key} ctx={ctx} x={x} canEdit={canEdit} onEdit={onEdit} />)}
       {services.map((s) => (
         <div key={s.id} className="cc-service">
           <a className="btn small" href={'#/sunday/' + s.id}>{s.kind === 'event' ? 'Open the event' : 'Open the service'}</a>
@@ -147,12 +148,12 @@ function DayPanel({ ctx, day, items, canEdit, data, onAdd, onEdit }) {
   );
 }
 
-function Item({ x, canEdit, onEdit }) {
+function Item({ ctx, x, canEdit, onEdit }) {
   const e = x.entry;
   const gap = isGap(x);
   const later = e?.visible_from && e.visible_from > todayISO();
   const text = gap ? (x.kind === 'sermon' ? 'Title not set yet' : 'No moderator yet') : calTitle(x);
-  const canExport = !gap && ['event', 'service', 'prayer', 'meeting'].includes(x.kind);
+  const canExport = !gap && !x.off && ['event', 'service', 'prayer', 'meeting', 'rehearsal'].includes(x.kind);
   const del = async () => {
     if (e.repeat !== 'none' && window.confirm(t('This entry repeats. Remove only this day?\n\nOK = only this day · Cancel = more choices'))) {
       await update('calendar_entries', e.id, { skip_dates: [...(e.skip_dates || []), x.start] }); return;
@@ -160,7 +161,7 @@ function Item({ x, canEdit, onEdit }) {
     if (window.confirm(t(e.repeat !== 'none' ? 'Delete this entry on all days?' : 'Delete this entry?'))) await remove('calendar_entries', e.id);
   };
   return (
-    <div className={'cc-item k-' + x.kind + (gap ? ' gap' : '')}>
+    <div className={'cc-item k-' + x.kind + (gap ? ' gap' : '') + (x.off ? ' off' : '')}>
       <i className="cc-dot" />
       <div>
         <small className="cc-kind">{KINDS[x.kind].label}</small>
@@ -170,6 +171,8 @@ function Item({ x, canEdit, onEdit }) {
         {x.details && <div className="cc-sub" style={{ whiteSpace: 'pre-wrap' }}>{x.details}</div>}
         {e && e.repeat !== 'none' && <div className="cc-sub">{REPEATS[e.repeat].replace(/ \(.*/, '')}</div>}
         {later && <div className="cc-sub cc-later"><span>Members see it from</span> {shortDay(e.visible_from)}</div>}
+        {x.rehearsal && <div className="cc-sub">Choir, band and media</div>}
+        {x.rehearsal && !x.gone && <div className="row" style={{ gap: 6, marginTop: 6 }}>{!x.off && <a className="btn small" href="#/roster/attend">Are you coming?</a>}<RehearsalActions ctx={ctx} r={x.rehearsal} /></div>}
         {(canExport || (e && canEdit)) && (
           <details className="cc-more">
             <summary>Options</summary>
@@ -296,7 +299,7 @@ function List({ items, from, canEdit, onDay: open }) {
           <span className="sched-date"><b>{parseDate(d).getDate()}</b><small>{fmt(d, { weekday: 'short' })}</small><small>{fmt(d, { month: 'short' })}</small></span>
           <span className="cc-lines">
             {byDay[d].filter((x) => !(x.plain && byDay[d].length > 1)).filter((x) => canEdit || !(isGap(x) && !x.person)).map((x) => (
-              <span key={x.key} className={'cc-line k-' + x.kind}><i className="cc-dot" />
+              <span key={x.key} className={'cc-line k-' + x.kind + (x.off ? ' off' : '')}><i className="cc-dot" />
                 <span>{canEdit && isGap(x) ? <b className="cc-missing">{x.kind === 'sermon' ? 'Sermon title missing' : 'Moderator missing'}</b> : <b>{calTitle(x)}</b>} <small className="muted">{[KINDS[x.kind].label, x.kind === 'sermon' && (x.title || canEdit) && x.person, rangeText(x)].filter(Boolean).join(' · ')}</small></span>
               </span>
             ))}
@@ -387,11 +390,11 @@ function YearPlan({ year, items, themes, onClose }) {
         <div className="yp-grid">
           {Array.from({ length: 12 }, (_, m) => {
             const key = `${year}-${pad(m + 1)}`;
-            const mine = items.filter((x) => x.start.startsWith(key) && !x.fromModerator);
+            const mine = items.filter((x) => x.start.startsWith(key) && !x.fromModerator && !x.off);
             // Sermon, moderator and service of one Sunday share a line
             const svc = Object.fromEntries(mine.filter((x) => x.service).map((x) => [x.start, x.service.id]));
             const days = {};
-            mine.forEach((x) => { const k = x.service || (x.kind === 'holiday' && svc[x.start]) ? 'svc' + (x.service?.id || svc[x.start]) : x.kind === 'announcement' ? 'a' + x.entry.id : x.entry && x.entry.repeat !== 'none' ? 'r' + x.entry.id : x.key; (days[k] = days[k] || []).push(x); });
+            mine.forEach((x) => { const k = x.service || (x.kind === 'holiday' && svc[x.start]) ? 'svc' + (x.service?.id || svc[x.start]) : x.kind === 'announcement' ? 'a' + x.entry.id : x.rehearsal ? 'reh' + x.time : x.entry && x.entry.repeat !== 'none' ? 'r' + x.entry.id : x.key; (days[k] = days[k] || []).push(x); });
             return (
               <section key={m}>
                 <h2>{monthName(key).replace(/ \d{4}$/, '')}{themes[key] && <em> {themes[key].title}</em>}</h2>

@@ -94,7 +94,7 @@ const DEFAULTS = {
   sundays: { subtitle: '', kind: 'service', title: '', time: '', place: '', description: '', flyer_url: '', choir_sings: true },
   sunday_parts: { singer: '', band_key: '', notes: '', kind: 'choir', locked_at: null, locked_by: '' },
   members: { section: '', active: true, reliable: false, permissions: [] },
-  rehearsals: { time: '', place: '', notes: '', event_id: null },
+  rehearsals: { time: '', place: '', notes: '', event_id: null, status: 'planned', moved_from: null, reason: '' },
   absences: { note: '' },
   template_parts: { color: '#6B2E6B', kind: 'choir' },
   programme_items: { title: '', kind: 'item', part_id: null, person: '', start_time: '', minutes: 5 },
@@ -444,6 +444,18 @@ export async function rpc(fn, args) {
   }
   if (fn === 'set_part_lock') { local.sunday_parts = local.sunday_parts.map((p) => (p.id === args.p_part ? { ...p, locked_at: args.p_on ? new Date().toISOString() : null, locked_by: args.p_on ? 'Admin' : '' } : p)); saveLocal(); emit('sunday_parts'); return null; }
   if (fn === 'set_calendar_person') { local.sunday_parts = local.sunday_parts.map((p) => (p.id === args.p_part ? { ...p, singer: args.p_name } : p)); saveLocal(); emit('sunday_parts'); return null; }
+  if (fn === 'change_rehearsal') {
+    const r = (local.rehearsals || []).find((x) => x.id === args.p_id);
+    if (!r) throw new Error('This rehearsal is no longer there');
+    const was = r.moved_from || r.date;
+    const patch = args.p_action === 'cancel' ? { status: 'cancelled', reason: args.p_reason } : args.p_action === 'restore' ? { status: 'planned', reason: '' }
+      : { status: 'planned', date: args.p_date, time: args.p_time, place: args.p_place, reason: args.p_reason, moved_from: was === args.p_date ? null : was };
+    local.rehearsals = local.rehearsals.map((x) => (x.id === r.id ? { ...x, ...patch } : x));
+    if (args.p_action === 'postpone') local.attendance = (local.attendance || []).filter((a) => a.event_id !== r.id);
+    const now = new Date().toISOString();
+    local.inbox_messages = [...(local.inbox_messages || []), { id: uid(), created_at: now, send_at: now, kind: 'message', title: args.p_title, body: args.p_body, roles: ['choir', 'band', 'media'], author_name: args.p_author, to_member: null }];
+    saveLocal(); ['rehearsals', 'attendance', 'inbox_messages'].forEach(emit); return null;
+  }
   throw new Error('Unknown function ' + fn);
 }
 
